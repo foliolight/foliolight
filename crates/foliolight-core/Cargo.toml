@@ -14,6 +14,7 @@ publish.workspace = true
 csv = "1.4.0"
 flate2 = "1.1.11"
 globset = "0.4.22"
+jsonschema = { version = "0.67.0", default-features = false }
 quick-xml = "0.43"
 regex = "1.13"
 saphyr-parser = "0.4.1"

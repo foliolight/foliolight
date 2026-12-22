@@ -6,8 +6,9 @@
 #![allow(clippy::unwrap_used)]
 
 use foliolight_core::Limits;
-use foliolight_core::detect::{Difference, Format, Recognition, SchemaSet, recognize};
-use foliolight_core::open::open_document;
+use foliolight_core::detect::{Difference, Format, Known, Recognition, SchemaSet, recognize};
+use foliolight_core::document::Document;
+use foliolight_core::parsers::node::Flow;
 use foliolight_core::parsers::node::Kind;
 use foliolight_core::parsers::root_scan::{Budget, root_fields};
 use serde_json::{Map, Value, json};
@@ -94,7 +95,7 @@ fn schema_id(name: &str) -> String {
     format!("https://fedramp.gov/schemas/fedramp-{name}-schema-2026-06-24.json")
 }
 
-fn formats() -> Vec<Format> {
+fn known() -> Known {
     let folder =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/bundled/fedramp-json/structure");
     let mut set = SchemaSet::default();
@@ -102,10 +103,15 @@ fn formats() -> Vec<Format> {
         let text = std::fs::read(entry.unwrap().path()).unwrap();
         assert!(set.add(serde_json::from_slice(&text).unwrap()));
     }
-    REQUIRED
+    let formats = REQUIRED
         .iter()
         .map(|(name, _)| set.format(&schema_id(name), name, name).unwrap())
-        .collect()
+        .collect();
+    Known::new(set, formats)
+}
+
+fn formats() -> Vec<Format> {
+    known().formats
 }
 
 /// A document with every required field, using the types the schema gives.
@@ -267,21 +273,23 @@ fn local_samples_are_recognized() {
     };
     let samples: Vec<Sample> = serde_json::from_slice(&std::fs::read(list).unwrap()).unwrap();
     assert!(!samples.is_empty());
+    let known = known();
     for (i, sample) in samples.iter().enumerate() {
-        let limits = Limits::default();
-        let open = || open_document(&sample.path, &limits).unwrap();
-        let found = root_fields(open(), &limits, &Budget::default()).unwrap();
+        let document = open(&sample.path);
+        let findings = known.examine(&document, &Budget::default()).unwrap();
+        assert_eq!(findings.issues.len(), 0, "sample {i} has differences");
         let expected = match &sample.format {
             Some(format) => Recognition::Matches {
                 format: format.clone(),
             },
             None => Recognition::NotRecognized,
         };
-        assert!(
-            recognize(&found, None, &formats()) == expected,
-            "sample {i}"
-        );
-        let value: Value = serde_json::from_reader(open()).unwrap();
+        assert!(findings.recognition == expected, "sample {i}");
+        let value = document
+            .tree(document.root().unwrap().at)
+            .unwrap()
+            .unwrap()
+            .to_json();
         for (pointer, count) in &sample.counts {
             let records = value.pointer(pointer).and_then(Value::as_array).unwrap();
             assert_eq!(records.len(), *count, "sample {i} count");
@@ -290,6 +298,71 @@ fn local_samples_are_recognized() {
             let records = value.pointer(pointer).and_then(Value::as_array).unwrap();
             let lacking = records.iter().filter(|r| r.get(field).is_none()).count();
             assert_eq!(lacking, *count, "sample {i} lacking");
+        }
+    }
+}
+
+fn open(path: &Path) -> Document {
+    Document::open(path, &Limits::default(), &mut |_| Flow::Continue)
+        .unwrap()
+        .unwrap()
+}
+
+fn fixtures() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/formats")
+}
+
+#[test]
+fn generated_files_of_every_format() {
+    let known = known();
+    for (name, _) in REQUIRED {
+        let examine = |variant: &str| {
+            let path = fixtures().join(name).join(format!("{variant}.json"));
+            known.examine(&open(&path), &Budget::default()).unwrap()
+        };
+        for variant in ["valid", "no-schema", "future-version"] {
+            let found = examine(variant);
+            assert!(found.is_match(), "{name} {variant}: {found:?}");
+            assert_eq!(
+                found.other_version.is_some(),
+                variant == "future-version",
+                "{name} {variant}"
+            );
+        }
+        for variant in ["missing-field", "wrong-type", "extra-field"] {
+            let found = examine(variant);
+            assert!(!found.is_match(), "{name} {variant}: {found:?}");
+            let first = match &found.recognition {
+                Recognition::Matches { format } => format.as_str(),
+                Recognition::LooksLike { candidates, .. } => candidates[0].format.as_str(),
+                Recognition::NotRecognized => "not recognized",
+            };
+            assert_eq!(first, *name, "{variant}");
+        }
+    }
+}
+
+#[test]
+fn generated_ties_are_never_a_match() {
+    let known = known();
+    let folder = fixtures().join("ties");
+    let list = std::fs::read(folder.join("expected.json")).unwrap();
+    let list: Value = serde_json::from_slice(&list).unwrap();
+    for case in list["cases"].as_array().unwrap() {
+        let file = case["file"].as_str().unwrap();
+        let found = known
+            .examine(&open(&folder.join(file)), &Budget::default())
+            .unwrap();
+        let tied: Vec<_> = case["tiedFormats"].as_array().unwrap().iter().collect();
+        match &found.recognition {
+            Recognition::LooksLike { candidates, .. } => {
+                for format in tied {
+                    let listed = candidates.iter().any(|c| *format == c.format.as_str());
+                    assert!(listed, "{file}: {format} in {candidates:?}");
+                }
+            }
+            Recognition::NotRecognized => assert!(tied.is_empty(), "{file}"),
+            Recognition::Matches { format } => panic!("{file} matched {format}"),
         }
     }
 }

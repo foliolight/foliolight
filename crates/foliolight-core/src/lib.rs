@@ -17,6 +17,7 @@ pub mod open;
 pub mod parsers;
 pub mod paths;
 pub mod source;
+pub mod structure;
 pub mod tree;
 pub mod versions;
 

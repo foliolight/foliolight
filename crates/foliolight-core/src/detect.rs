@@ -6,10 +6,14 @@
 //! in packs. A result describes structure only, never whether a file is
 //! acceptable to anyone.
 
+use crate::ReadError;
+use crate::document::Document;
 use crate::parsers::node::Kind;
-use crate::parsers::root_scan::RootFields;
+use crate::parsers::root_scan::{Budget, RootFields};
+use crate::structure::{Checker, Effort, Issue};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, PoisonError};
 
 /// `$ref` chains longer than this are treated as unknown.
 const MAX_REFS: usize = 16;
@@ -74,6 +78,10 @@ impl SchemaSet {
         };
         self.0.insert(id.to_owned(), schema);
         true
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Value> {
+        self.0.get(id)
     }
 
     fn follow<'a>(&'a self, base: &'a Value, reference: &str) -> Option<(&'a Value, &'a Value)> {
@@ -205,10 +213,7 @@ impl Format {
 
 /// A schema identifier without its host prefix, date and extension.
 fn undated(id: &str) -> &str {
-    let id = id.trim().trim_end_matches('#');
-    let id = id.strip_prefix("https://").unwrap_or(id);
-    let id = id.strip_prefix("www.").unwrap_or(id);
-    let id = id.strip_suffix(".json").unwrap_or(id);
+    let id = plain_id(id);
     let Some((stem, date)) = id
         .len()
         .checked_sub(11)
@@ -283,6 +288,87 @@ fn conclude(best: Vec<&Format>, found: &RootFields) -> Recognition {
             partial: found.partial,
         },
     }
+}
+
+/// The formats this copy of Foliolight knows, ready to compare files with.
+#[derive(Default)]
+pub struct Known {
+    pub schemas: Arc<SchemaSet>,
+    pub formats: Vec<Format>,
+    checkers: Mutex<BTreeMap<String, Option<Arc<Checker>>>>,
+}
+
+/// What a file looks like, after comparing its top level and a sample of its
+/// records.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Findings {
+    pub recognition: Recognition,
+    /// Differences found inside a file whose top level matches one format.
+    pub issues: Vec<Issue>,
+    /// The version the file names, when this copy does not have that version.
+    pub other_version: Option<String>,
+}
+
+impl Findings {
+    /// The only case shown in green: one format and no differences.
+    pub fn is_match(&self) -> bool {
+        matches!(self.recognition, Recognition::Matches { .. }) && self.issues.is_empty()
+    }
+}
+
+impl Known {
+    pub fn new(schemas: SchemaSet, formats: Vec<Format>) -> Self {
+        Self {
+            schemas: Arc::new(schemas),
+            formats,
+            checkers: Mutex::default(),
+        }
+    }
+
+    pub fn format(&self, id: &str) -> Option<&Format> {
+        self.formats.iter().find(|f| f.id == id)
+    }
+
+    /// Building a checker takes a moment, so each is kept.
+    pub fn checker(&self, format: &str) -> Option<Arc<Checker>> {
+        let schema_id = &self.format(format)?.schema_id;
+        let mut checkers = self.checkers.lock().unwrap_or_else(PoisonError::into_inner);
+        checkers
+            .entry(format.to_owned())
+            .or_insert_with(|| Checker::new(&self.schemas, schema_id).map(Arc::new))
+            .clone()
+    }
+
+    /// Compare a file with every known format.
+    pub fn examine(&self, document: &Document, budget: &Budget) -> Result<Findings, ReadError> {
+        let found = document.root_fields(budget)?;
+        let declared = document.declared_schema(&found)?;
+        let declared = declared.as_deref();
+        let recognition = recognize(&found, declared, &self.formats);
+        let mut findings = Findings {
+            recognition,
+            issues: Vec::new(),
+            other_version: None,
+        };
+        if let Recognition::Matches { format } = &findings.recognition {
+            if let Some(checker) = self.checker(format) {
+                findings.issues = checker.check(document, Effort::SAMPLE)?.issues;
+            }
+            let known = self.format(format).map(|f| plain_id(&f.schema_id));
+            findings.other_version = declared
+                .filter(|d| known.is_some_and(|k| k != plain_id(d)))
+                .map(str::to_owned);
+        }
+        Ok(findings)
+    }
+}
+
+/// An identifier without the parts that do not change its meaning.
+fn plain_id(id: &str) -> &str {
+    let id = id.trim().trim_end_matches('#');
+    let id = id.strip_prefix("https://").unwrap_or(id);
+    let id = id.strip_prefix("www.").unwrap_or(id);
+    id.strip_suffix(".json").unwrap_or(id)
 }
 
 #[cfg(test)]

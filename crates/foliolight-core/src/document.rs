@@ -7,6 +7,7 @@
 use crate::fpath::{Path as FPath, Step};
 use crate::parsers::csv::{self, Encoding};
 use crate::parsers::node::{Child, Flow, Kind, OffsetIndex, Request};
+use crate::parsers::root_scan::{Budget, RootField, RootFields, root_fields};
 use crate::parsers::{json_index, xml, yaml};
 use crate::source::{Source, Stamp, stamp};
 use crate::tree::{self, Tree};
@@ -821,6 +822,83 @@ impl Document {
                 })
             }
         }
+    }
+
+    /// Give the items of a list from position `first` on, one at a time.
+    /// Returns false when `each` stopped early.
+    pub fn each_item(
+        &self,
+        list: &Node,
+        first: u64,
+        each: &mut dyn FnMut(Tree) -> Flow,
+    ) -> Result<bool, ReadError> {
+        let mut index = 0;
+        let mut whole = true;
+        self.each_child(&Some(list.clone()), &mut |tree| {
+            index += 1;
+            if index <= first {
+                return Flow::Continue;
+            }
+            let flow = each(tree);
+            whole &= flow == Flow::Continue;
+            flow
+        })?;
+        Ok(whole)
+    }
+
+    /// Top-level field names and types. In XML this is the main element.
+    pub fn root_fields(&self, budget: &Budget) -> Result<RootFields, ReadError> {
+        if self.format == Format::Json {
+            return root_fields(self.source.reader(), &self.limits, budget);
+        }
+        let root = self.root()?;
+        let field = |node: &Node| RootField {
+            name: node.name.clone().unwrap_or_default(),
+            kind: match node.kind {
+                Kind::Element => Kind::Object,
+                kind => kind,
+            },
+            start: node.start,
+            end: node.end,
+        };
+        let fields = match self.format {
+            Format::Xml => vec![field(&root)],
+            _ => {
+                let page = self.children(root.at, 0, budget.max_fields, NO_HURRY)?;
+                page.items.iter().map(field).collect()
+            }
+        };
+        Ok(RootFields {
+            root: Some(match root.kind {
+                Kind::Element => Kind::Object,
+                kind => kind,
+            }),
+            fields,
+            partial: false,
+        })
+    }
+
+    /// The file's own `$schema` value. Only ever compared as text.
+    pub fn declared_schema(&self, found: &RootFields) -> Result<Option<String>, ReadError> {
+        const LONGEST: u64 = 2048;
+        let Some(field) = found.fields.iter().find(|f| f.name == "$schema") else {
+            return Ok(None);
+        };
+        if field.kind != Kind::String || !matches!(self.format, Format::Json | Format::Yaml) {
+            return Ok(None);
+        }
+        let length = field.end.map_or(0, |end| end - field.start);
+        if length > LONGEST {
+            return Ok(None);
+        }
+        let bytes = self.bytes(field.start, length)?;
+        let text = match self.format {
+            Format::Json => tree::json_text(Kind::String, &bytes),
+            _ => String::from_utf8_lossy(&bytes)
+                .trim_matches(['"', '\''])
+                .to_owned(),
+        };
+        Ok(Some(text))
     }
 
     fn line_index(&self) -> Result<&(Vec<u64>, u64), ReadError> {
