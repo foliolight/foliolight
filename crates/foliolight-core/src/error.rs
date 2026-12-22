@@ -10,6 +10,11 @@ pub enum Reason {
     TooDeep,
     StringTooLong,
     NameTooLong,
+    TooManyAttributes,
+    /// An XML DTD. Blocked for safety.
+    Dtd,
+    /// An XML entity other than the five built-in ones. Blocked for safety.
+    Entity,
     UnexpectedEnd,
     Syntax,
     Io,

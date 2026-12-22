@@ -5,36 +5,9 @@
 //! and end, without building a tree. Nesting is tracked on an explicit stack,
 //! so hostile depth cannot exhaust the call stack.
 
+pub use super::node::{Flow, Kind, Outcome, Position};
 use crate::{Limits, ReadError, Reason};
 use std::io::Read;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    Object,
-    Array,
-    String,
-    Number,
-    Bool,
-    Null,
-}
-
-/// Whether the scan should go on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Flow {
-    Continue,
-    Stop,
-}
-
-/// Where a value starts. `depth` is 0 for the document root.
-#[derive(Debug, Clone, Copy)]
-pub struct Position {
-    pub depth: usize,
-    pub start: u64,
-    pub line: u64,
-    /// Start of the field name for object members, otherwise same as `start`.
-    pub entry: u64,
-    pub entry_line: u64,
-}
 
 /// Receives values as the scanner meets them. `key` is the raw key text
 /// between the quotes, still escaped. Use [`decode_key`] to read it.
@@ -52,12 +25,6 @@ pub trait Sink {
     fn tick(&mut self, _bytes_read: u64) -> Flow {
         Flow::Continue
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Outcome {
-    Complete,
-    Stopped,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

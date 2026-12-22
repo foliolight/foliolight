@@ -6,112 +6,33 @@
 //! [`STRIDE`] children so a page deep in a long list opens without rereading
 //! the list from its start.
 
-use super::json_scan::{Flow, Kind, Outcome, Position, Sink, Start, decode_key, scan, scan_from};
-use crate::{Limits, ReadError, Reason};
-use std::collections::HashMap;
-use std::io::{Read, Seek, SeekFrom};
-use std::time::{Duration, Instant};
+use super::json_scan::{Sink, Start, decode_key, scan, scan_from};
+use super::node::{
+    Child, Flow, IndexBuilder, Kind, OffsetIndex, Outcome, Page, Position, Request, STRIDE,
+    io_error, seek,
+};
+use crate::{Limits, ReadError};
+use std::io::{Read, Seek};
+use std::time::Instant;
 
-const STRIDE: u64 = 1000;
-/// Containers deeper than this are found on demand.
-const INDEX_DEPTH: usize = 4;
-/// Containers with fewer children are quick to rescan, so are not recorded.
-const MIN_CHILDREN: u64 = 64;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Child {
-    pub name: Option<String>,
-    pub kind: Kind,
-    pub start: u64,
-    /// `None` when the page was returned before the end was reached.
-    pub end: Option<u64>,
-    pub line: u64,
-    /// Direct children, for a container whose end was reached.
-    pub children: Option<u64>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Page {
-    pub items: Vec<Child>,
-    /// True when the time budget ran out before the page was full.
-    pub partial: bool,
-}
-
-#[derive(Debug, Clone)]
-struct Container {
-    children: u64,
-    /// Offset and line of child 0, 1000, 2000 and so on.
-    checkpoints: Vec<(u64, u64)>,
-}
-
-#[derive(Debug, Default)]
-pub struct JsonIndex {
-    containers: HashMap<u64, Container>,
-}
-
-impl JsonIndex {
-    /// Direct children of the container that starts at `offset`, if recorded.
-    pub fn child_count(&self, offset: u64) -> Option<u64> {
-        self.containers.get(&offset).map(|c| c.children)
-    }
-
-    /// Approximate memory used, for the budget in the parsers spec.
-    pub fn bytes(&self) -> usize {
-        self.containers
-            .values()
-            .map(|c| size_of::<(u64, Container)>() + c.checkpoints.capacity() * 16)
-            .sum()
-    }
-}
-
-struct Builder<'a> {
-    index: JsonIndex,
-    open: Vec<(u64, Container)>,
-    progress: &'a mut dyn FnMut(u64) -> Flow,
-}
-
-impl Builder<'_> {
-    fn child(&mut self, at: Position) {
-        if at.depth == 0 || at.depth > INDEX_DEPTH + 1 {
-            return;
-        }
-        if let Some((_, parent)) = self.open.get_mut(at.depth - 1) {
-            if parent.children.is_multiple_of(STRIDE) {
-                parent.checkpoints.push((at.entry, at.entry_line));
-            }
-            parent.children += 1;
-        }
-    }
-}
+struct Builder<'a>(IndexBuilder<'a>);
 
 impl Sink for Builder<'_> {
     fn enter(&mut self, _kind: Kind, _key: Option<&[u8]>, at: Position) -> Flow {
-        self.child(at);
-        if at.depth <= INDEX_DEPTH {
-            let empty = Container {
-                children: 0,
-                checkpoints: Vec::new(),
-            };
-            self.open.push((at.start, empty));
-        }
+        self.0.child(at);
+        self.0.open(at);
         Flow::Continue
     }
     fn leave(&mut self, depth: usize, _end: u64) -> Flow {
-        if depth <= INDEX_DEPTH
-            && let Some((start, mut container)) = self.open.pop()
-            && container.children >= MIN_CHILDREN
-        {
-            container.checkpoints.shrink_to_fit();
-            self.index.containers.insert(start, container);
-        }
+        self.0.close(depth);
         Flow::Continue
     }
     fn scalar(&mut self, _kind: Kind, _key: Option<&[u8]>, at: Position, _end: u64) -> Flow {
-        self.child(at);
+        self.0.child(at);
         Flow::Continue
     }
     fn tick(&mut self, bytes_read: u64) -> Flow {
-        (self.progress)(bytes_read)
+        self.0.tick(bytes_read)
     }
 }
 
@@ -121,14 +42,10 @@ pub fn build<R: Read>(
     reader: R,
     limits: &Limits,
     progress: &mut dyn FnMut(u64) -> Flow,
-) -> Result<Option<JsonIndex>, ReadError> {
-    let mut builder = Builder {
-        index: JsonIndex::default(),
-        open: Vec::new(),
-        progress,
-    };
+) -> Result<Option<OffsetIndex>, ReadError> {
+    let mut builder = Builder(IndexBuilder::new(progress));
     Ok(match scan(reader, limits, &mut builder)? {
-        Outcome::Complete => Some(builder.index),
+        Outcome::Complete => Some(builder.0.finish()),
         Outcome::Stopped => None,
     })
 }
@@ -161,6 +78,7 @@ impl Pager {
             end,
             line: at.line,
             children: None,
+            attributes: Vec::new(),
         });
         Flow::Continue
     }
@@ -214,22 +132,11 @@ impl Sink for Pager {
     }
 }
 
-/// Which children to return.
-#[derive(Debug, Clone, Copy)]
-pub struct Request {
-    /// Start offset and line of the container.
-    pub container: u64,
-    pub line: u64,
-    pub first: u64,
-    pub count: usize,
-    pub budget: Duration,
-}
-
 /// Read one page of a container's children. Works without an index, which is
 /// how the first page appears while indexing is still running.
 pub fn children<R: Read + Seek>(
     reader: &mut R,
-    index: Option<&JsonIndex>,
+    index: Option<&OffsetIndex>,
     request: Request,
     limits: &Limits,
 ) -> Result<Page, ReadError> {
@@ -238,7 +145,7 @@ pub fn children<R: Read + Seek>(
         line: request.line,
     };
     let mut skip = request.first;
-    if let Some(container) = index.and_then(|i| i.containers.get(&request.container)) {
+    if let Some(container) = index.and_then(|i| i.get(request.container)) {
         if request.first >= container.children {
             return Ok(Page {
                 items: Vec::new(),
@@ -283,22 +190,6 @@ pub fn children<R: Read + Seek>(
     })
 }
 
-fn io_error(offset: u64, error: &std::io::Error) -> ReadError {
-    ReadError {
-        reason: Reason::Io,
-        offset,
-        line: 0,
-        detail: format!("read failed ({})", error.kind()),
-    }
-}
-
-fn seek<R: Seek>(reader: &mut R, offset: u64) -> Result<(), ReadError> {
-    reader
-        .seek(SeekFrom::Start(offset))
-        .map(|_| ())
-        .map_err(|e| io_error(offset, &e))
-}
-
 fn byte_at<R: Read + Seek>(reader: &mut R, offset: u64) -> Result<u8, ReadError> {
     seek(reader, offset)?;
     let mut byte = [0u8];
@@ -312,8 +203,9 @@ fn byte_at<R: Read + Seek>(reader: &mut R, offset: u64) -> Result<u8, ReadError>
 mod tests {
     use super::*;
     use std::io::Cursor;
+    use std::time::Duration;
 
-    fn page(text: &str, index: Option<&JsonIndex>, container: u64, first: u64, n: usize) -> Page {
+    fn page(text: &str, index: Option<&OffsetIndex>, container: u64, first: u64, n: usize) -> Page {
         let request = Request {
             container,
             line: 1,
@@ -330,7 +222,7 @@ mod tests {
         .unwrap()
     }
 
-    fn index(text: &str) -> JsonIndex {
+    fn index(text: &str) -> OffsetIndex {
         build(text.as_bytes(), &Limits::default(), &mut |_| Flow::Continue)
             .unwrap()
             .unwrap()

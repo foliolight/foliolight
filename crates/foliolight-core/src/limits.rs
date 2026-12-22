@@ -8,6 +8,7 @@ pub struct Limits {
     pub max_depth: usize,
     pub max_string_bytes: u64,
     pub max_name_bytes: usize,
+    pub max_attributes: usize,
 }
 
 impl Default for Limits {
@@ -17,6 +18,7 @@ impl Default for Limits {
             max_depth: 256,
             max_string_bytes: 64 * 1024 * 1024,
             max_name_bytes: 1024,
+            max_attributes: 1024,
         }
     }
 }
