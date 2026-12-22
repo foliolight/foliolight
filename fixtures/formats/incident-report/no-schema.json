@@ -1,0 +1,46 @@
+{
+  "certificationPackageOverviewUri": "https://example.com/packages/aster/certification-package-overview.json",
+  "reportType": "Final",
+  "providerTrackingId": "EX-INC-2026-0042",
+  "federalIncidentCoordinator": "Quinn Example-Bauer <quinn.example-bauer@example.com> 202-555-0106",
+  "incidentDescription": "Synthetic misconfigured webhook relay exposed non-sensitive status metadata to an authenticated test tenant.",
+  "timeline": {
+    "startedAt": "2026-09-10T10:00:00Z",
+    "detectedAt": "2026-09-10T10:25:00Z",
+    "detectionSource": "Automated Anomaly Alert",
+    "evaluationCompletedAt": "2026-09-10T11:30:00Z",
+    "milestones": [
+      {
+        "occurredAt": "2026-09-10T10:40:00Z",
+        "milestoneDescription": "Disabled affected webhook route and rotated token."
+      },
+      {
+        "occurredAt": "2026-09-10T14:00:00Z",
+        "milestoneDescription": "Deployed tenant isolation regression check."
+      }
+    ]
+  },
+  "potentialImpact": {
+    "historicalRating": [
+      2,
+      1
+    ],
+    "currentRating": 0,
+    "evaluationNotes": "Containment completed within 40 minutes; no customer data modified."
+  },
+  "functionalImpact": "Minimal temporary delay in webhook delivery notifications.",
+  "recoveryPlan": "Webhook queue drained after verification of tenant scoping filter.",
+  "affectedAgencies": [
+    "Example Federal Transit Agency"
+  ],
+  "observedActivity": "Automated health probe triggered duplicate status payload.",
+  "indicatorsOfCompromise": [
+    "192.0.2.44"
+  ],
+  "relatedCveIds": [
+    "CVE-2026-0001"
+  ],
+  "rootCause": "Missing tenant filter predicate in canary route configuration.",
+  "responseAndRecoveryActivities": "Revoked canary route, audited logs, added unit test.",
+  "resolvedAt": "2026-09-10T15:00:00Z"
+}

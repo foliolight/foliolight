@@ -28,6 +28,9 @@ step "dependency policy" cargo deny --log-level error check
 step "known vulnerabilities" cargo audit --quiet
 step "license headers" reuse --no-multiprocessing lint --lines
 step "bundled schema provenance" python3 tools/refresh-bundled-schemas.py --verify
+step "fixtures match their generator" python3 fixtures/generator/generate.py --check
+step "fixture data scan" python3 scripts/check-fixtures
+step "color contrast" python3 tools/check-contrast.py
 
 if [ "$quick" -eq 0 ]; then
   step "release build" cargo build --workspace --release --locked

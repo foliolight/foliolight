@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plan-of-action-and-milestones xmlns="http://csrc.nist.gov/ns/oscal/1.0" uuid="725dc534-5dfb-4943-aa1a-2785d0da6e26">
+  <metadata>
+    <title>Brightwater Example Hosting Plan of Action and Milestones (v1)</title>
+    <published>2026-10-19T12:00:00Z</published>
+    <last-modified>2026-10-19T12:00:00Z</last-modified>
+    <version>v1</version>
+    <oscal-version>1.1.2</oscal-version>
+    <prop name="example-system-tier" ns="https://example.org/ns/oscal-ext" value="moderate"/>
+    <role id="system-owner">
+      <title>System Owner</title>
+    </role>
+    <role id="security-lead">
+      <title>Information System Security Lead</title>
+    </role>
+    <party uuid="c9468376-b0c5-4abb-b128-e56256c49e2b" type="organization">
+      <name>Brightwater Example Hosting</name>
+      <email-address>avery.example-chen@example.org</email-address>
+      <telephone-number type="office">202-555-0100</telephone-number>
+    </party>
+    <responsible-party role-id="system-owner">
+      <party-uuid>c9468376-b0c5-4abb-b128-e56256c49e2b</party-uuid>
+    </responsible-party>
+  </metadata>
+  <import-ssp href="../01 - System Security Plan/ssp_v4.xml"/>
+  <poam-item uuid="64beb05d-6b0e-4dce-b727-a4a56aac0ff5">
+    <title>POAM-001: Automate stale account disablement checks</title>
+    <description><p>Tracking remediation for control AC-2 (open).</p></description>
+    <prop name="poam-id" value="POAM-001"/>
+    <prop name="control-id" value="ac-2"/>
+    <prop name="status" value="open"/>
+    <link href="../01 - System Security Plan/ssp_v4.xml#ac-2" rel="related"><text>Control AC-2</text></link>
+  </poam-item>
+  <poam-item uuid="d62a6ffe-a32c-40ad-89fe-e5c4ce67dcbd">
+    <title>POAM-002: Expand log correlation rule set for API gateways</title>
+    <description><p>Tracking remediation for control AU-6 (open).</p></description>
+    <prop name="poam-id" value="POAM-002"/>
+    <prop name="control-id" value="au-6"/>
+    <prop name="status" value="open"/>
+    <link href="../01 - System Security Plan/ssp_v4.xml#au-6" rel="related"><text>Control AU-6</text></link>
+  </poam-item>
+  <poam-item uuid="9ee443f7-d8d6-4392-a033-c5a209e1415c">
+    <title>POAM-003: Enforce baseline CIS checks on batch workers</title>
+    <description><p>Tracking remediation for control CM-6 (open).</p></description>
+    <prop name="poam-id" value="POAM-003"/>
+    <prop name="control-id" value="cm-6"/>
+    <prop name="status" value="open"/>
+    <link href="../01 - System Security Plan/ssp_v4.xml#cm-6" rel="related"><text>Control CM-6</text></link>
+  </poam-item>
+  <poam-item uuid="3bbd6661-edfd-415d-a093-1d1441b69f5e">
+    <title>POAM-004: Migrate legacy service token rotation to short-lived keys</title>
+    <description><p>Tracking remediation for control IA-2 (open).</p></description>
+    <prop name="poam-id" value="POAM-004"/>
+    <prop name="control-id" value="ia-2"/>
+    <prop name="status" value="open"/>
+    <link href="../01 - System Security Plan/ssp_v4.xml#ia-2" rel="related"><text>Control IA-2</text></link>
+  </poam-item>
+  <poam-item uuid="57149470-5085-463b-b2f1-2e77d24f70c1">
+    <title>POAM-005: Conduct tabletop exercise for regional failover</title>
+    <description><p>Tracking remediation for control IR-4 (open).</p></description>
+    <prop name="poam-id" value="POAM-005"/>
+    <prop name="control-id" value="ir-4"/>
+    <prop name="status" value="open"/>
+    <link href="../01 - System Security Plan/ssp_v4.xml#ir-4" rel="related"><text>Control IR-4</text></link>
+  </poam-item>
+  <poam-item uuid="0a9ac763-6676-405e-aec3-6b727f7b484f">
+    <title>POAM-006: Upgrade container base images to patched runtime</title>
+    <description><p>Tracking remediation for control RA-5 (open).</p></description>
+    <prop name="poam-id" value="POAM-006"/>
+    <prop name="control-id" value="ra-5"/>
+    <prop name="status" value="open"/>
+    <link href="../01 - System Security Plan/ssp_v4.xml#ra-5" rel="related"><text>Control RA-5</text></link>
+  </poam-item>
+  <poam-item uuid="ccf17972-396a-429c-9eca-0cb0e25a06a0">
+    <title>POAM-007: Tighten egress allowlist on reporting subnet</title>
+    <description><p>Tracking remediation for control SC-7 (open).</p></description>
+    <prop name="poam-id" value="POAM-007"/>
+    <prop name="control-id" value="sc-7"/>
+    <prop name="status" value="open"/>
+    <link href="../01 - System Security Plan/ssp_v4.xml#sc-7" rel="related"><text>Control SC-7</text></link>
+  </poam-item>
+  <poam-item uuid="243de62d-1327-4bfb-8ace-fa6ad28c75ff">
+    <title>POAM-008: Disable deprecated cipher suites on internal proxy</title>
+    <description><p>Tracking remediation for control SC-8 (closed).</p></description>
+    <prop name="poam-id" value="POAM-008"/>
+    <prop name="control-id" value="sc-8"/>
+    <prop name="status" value="closed"/>
+    <link href="../01 - System Security Plan/ssp_v4.xml#sc-8" rel="related"><text>Control SC-8</text></link>
+  </poam-item>
+  <poam-item uuid="7d31e651-dcb9-4da6-8675-ea4e614dfc5b">
+    <title>POAM-009: Reduce median patch deployment window for worker nodes</title>
+    <description><p>Tracking remediation for control SI-2 (open).</p></description>
+    <prop name="poam-id" value="POAM-009"/>
+    <prop name="control-id" value="si-2"/>
+    <prop name="status" value="open"/>
+    <link href="../01 - System Security Plan/ssp_v4.xml#si-2" rel="related"><text>Control SI-2</text></link>
+  </poam-item>
+  <poam-item uuid="202dba9b-e267-40f9-9029-1752ce211080">
+    <title>POAM-010: Remediate unmapped control reference (missing control test)</title>
+    <description><p>Tracking remediation for control ZZ-99 (open).</p></description>
+    <prop name="poam-id" value="POAM-010"/>
+    <prop name="control-id" value="zz-99"/>
+    <prop name="status" value="open"/>
+    <link href="../01 - System Security Plan/ssp_v4.xml#zz-99" rel="related"><text>Control ZZ-99</text></link>
+  </poam-item>
+</plan-of-action-and-milestones>

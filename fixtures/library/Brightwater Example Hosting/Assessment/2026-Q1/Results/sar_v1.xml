@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assessment-results xmlns="http://csrc.nist.gov/ns/oscal/1.0" uuid="6d8ed2f9-524f-4cde-a9c2-67358b8e7915">
+  <metadata>
+    <title>Brightwater Example Hosting Security Assessment Results (v1)</title>
+    <published>2026-03-22T17:00:00Z</published>
+    <last-modified>2026-03-22T17:00:00Z</last-modified>
+    <version>v1</version>
+    <oscal-version>1.1.2</oscal-version>
+    <prop name="example-system-tier" ns="https://example.org/ns/oscal-ext" value="moderate"/>
+    <role id="system-owner">
+      <title>System Owner</title>
+    </role>
+    <role id="security-lead">
+      <title>Information System Security Lead</title>
+    </role>
+    <party uuid="8c7fc0a0-40e4-4798-b39f-86c83b1a37c4" type="organization">
+      <name>Brightwater Example Hosting</name>
+      <email-address>avery.example-chen@example.org</email-address>
+      <telephone-number type="office">202-555-0100</telephone-number>
+    </party>
+    <responsible-party role-id="system-owner">
+      <party-uuid>8c7fc0a0-40e4-4798-b39f-86c83b1a37c4</party-uuid>
+    </responsible-party>
+  </metadata>
+  <import-ap href="../Plan/sap_v1.xml"/>
+  <result uuid="6c9f633b-347e-42c6-863e-65235379f92f">
+    <title>Annual Assessment Result (v1)</title>
+    <description><p>Synthetic assessment findings for viewer testing.</p></description>
+    <start>2026-03-22T17:00:00Z</start>
+    <observation uuid="c6c9d822-ef21-4c36-bcb5-124a23e8cb9b">
+      <title>Scanner Coverage Verification</title>
+      <description><p>Automated scans ran on schedule across test hosts.</p></description>
+      <method>EXAMINE</method>
+      <method>TEST</method>
+      <collected>2026-03-22T17:00:00Z</collected>
+    </observation>
+    <finding uuid="48d91e0e-f909-4ecf-ad93-76ed6c6b3f97">
+      <title>Delayed Configuration Baseline Verification</title>
+      <description><p>One test environment lagged behind baseline enforcement.</p></description>
+      <target type="objective-id" target-id="cm-6_obj">
+        <status state="not-satisfied"/>
+      </target>
+    </finding>
+  </result>
+</assessment-results>

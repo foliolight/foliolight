@@ -1,0 +1,7 @@
+Finding ID,Disposition,Notes
+F-001,open,"=cmd|' /C calc'!A0"
+F-002,open,"=HYPERLINK(""https://example.com/click"",""Open"")"
+F-003,accepted,+cmd
+F-004,fixed,-1+1
+F-005,open,@SUM(A1:A5)
+F-006,open,	=1+1

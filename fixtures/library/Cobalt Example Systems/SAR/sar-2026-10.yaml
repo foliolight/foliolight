@@ -1,0 +1,64 @@
+assessment-results:
+  uuid: 9996571e-ef50-45df-87c5-8ef1d9f16eb1
+  metadata:
+    title: Cobalt Example Systems Security Assessment Results (2026.10)
+    version: "2026.10"
+    oscal-version: 1.1.2
+    props:
+      - name: example-system-tier
+        ns: https://example.net/ns/oscal-ext
+        value: moderate
+    roles:
+      - id: system-owner
+        title: System Owner
+      - id: security-lead
+        title: Information System Security Lead
+    parties:
+      - uuid: d7740399-40ba-45e2-90fb-afdc187c9f58
+        type: organization
+        name: Cobalt Example Systems
+        email-addresses:
+          - avery.example-chen@example.net
+        telephone-numbers:
+          - type: office
+            number: 202-555-0100
+        links:
+          - href: https://example.net
+            rel: homepage
+    responsible-parties:
+      - role-id: system-owner
+        party-uuids:
+          - d7740399-40ba-45e2-90fb-afdc187c9f58
+    last-modified: 2026-10-10T10:00:00Z
+    published: 2026-10-10T10:00:00Z
+  import-ap:
+    href: ../SAP/sap-2026-09.yaml
+  results:
+    - uuid: 17235aec-aec7-466a-88e7-a21b01f1d557
+      title: Annual Assessment Result (2026.10)
+      description: Synthetic assessment findings for viewer testing.
+      start: 2026-10-10T10:00:00Z
+      reviewed-controls:
+        control-selections:
+          - include-controls:
+              - control-id: ac-2
+              - control-id: ra-5
+      observations:
+        - uuid: feaeb9a2-0140-4406-87e0-b6fa31f4a845
+          title: Scanner Coverage Verification
+          description: Automated scans ran on schedule across test hosts.
+          methods:
+            - EXAMINE
+            - TEST
+          collected: 2026-10-10T10:00:00Z
+      findings:
+        - uuid: 18110642-ecf3-4745-adc5-76a412e3aad3
+          title: Delayed Configuration Baseline Verification
+          description: One test environment lagged behind baseline enforcement.
+          target:
+            type: objective-id
+            target-id: cm-6_obj
+            status:
+              state: not-satisfied
+          related-observations:
+            - observation-uuid: feaeb9a2-0140-4406-87e0-b6fa31f4a845

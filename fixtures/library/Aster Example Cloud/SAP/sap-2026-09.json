@@ -1,0 +1,103 @@
+{
+  "assessment-plan": {
+    "uuid": "38740800-d299-4c3a-9a91-3b4dbc4d797b",
+    "metadata": {
+      "title": "Aster Example Cloud Security Assessment Plan (2026.09)",
+      "version": "2026.09",
+      "oscal-version": "1.1.2",
+      "props": [
+        {
+          "name": "example-system-tier",
+          "ns": "https://example.com/ns/oscal-ext",
+          "value": "moderate"
+        }
+      ],
+      "roles": [
+        {
+          "id": "system-owner",
+          "title": "System Owner"
+        },
+        {
+          "id": "security-lead",
+          "title": "Information System Security Lead"
+        }
+      ],
+      "parties": [
+        {
+          "uuid": "c3578159-8f62-43f3-a664-dfb48c0c7d74",
+          "type": "organization",
+          "name": "Aster Example Cloud",
+          "email-addresses": [
+            "avery.example-chen@example.com"
+          ],
+          "telephone-numbers": [
+            {
+              "type": "office",
+              "number": "202-555-0100"
+            }
+          ],
+          "links": [
+            {
+              "href": "https://example.com",
+              "rel": "homepage"
+            }
+          ]
+        }
+      ],
+      "responsible-parties": [
+        {
+          "role-id": "system-owner",
+          "party-uuids": [
+            "c3578159-8f62-43f3-a664-dfb48c0c7d74"
+          ]
+        }
+      ],
+      "last-modified": "2026-09-20T11:00:00Z",
+      "published": "2026-09-20T11:00:00Z"
+    },
+    "import-ssp": {
+      "href": "../SSP/ssp-2026-10.json"
+    },
+    "reviewed-controls": {
+      "description": "Controls selected for annual independent verification.",
+      "control-selections": [
+        {
+          "include-controls": [
+            {
+              "control-id": "ac-1"
+            },
+            {
+              "control-id": "ac-2"
+            },
+            {
+              "control-id": "ac-3"
+            },
+            {
+              "control-id": "au-2"
+            },
+            {
+              "control-id": "au-6"
+            },
+            {
+              "control-id": "cm-2"
+            },
+            {
+              "control-id": "cm-6"
+            },
+            {
+              "control-id": "ia-2"
+            }
+          ]
+        }
+      ]
+    },
+    "tasks": [
+      {
+        "uuid": "63ed8848-87d9-404c-89a4-19efa2073714",
+        "type": "action",
+        "title": "Technical Verification and Interview Cycle",
+        "description": "Review configuration evidence and interview system operators."
+      }
+    ]
+  }
+}

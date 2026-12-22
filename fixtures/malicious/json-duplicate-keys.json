@@ -1,0 +1,9 @@
+{
+  "status": "approved",
+  "owner": "first-value",
+  "status": "rejected",
+  "nested": {
+    "rating": 1,
+    "rating": 5
+  }
+}

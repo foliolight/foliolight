@@ -1,0 +1,25 @@
+{
+  "description": "Intended modification timestamps (UTC) for fixtures whose tests depend on file mtime.",
+  "files": {
+    "Aster Example Cloud/SSP/ssp-2026-07.json": {
+      "iso8601": "2026-11-01T12:00:00Z",
+      "unix": 1793534400,
+      "reason": "Newer mtime than ssp-2026-10.json despite older metadata/last-modified (2026-07-10)."
+    },
+    "Aster Example Cloud/SSP/ssp-2026-10.json": {
+      "iso8601": "2026-08-01T12:00:00Z",
+      "unix": 1785585600,
+      "reason": "Older mtime than ssp-2026-07.json despite newer metadata/last-modified (2026-10-15)."
+    },
+    "Aster Example Cloud/SSP/ssp-undated.json": {
+      "iso8601": "2026-06-01T12:00:00Z",
+      "unix": 1780315200,
+      "reason": "No in-document last-modified date and no filename date; ranked by mtime as estimated."
+    },
+    "Cobalt Example Systems/POAM/poam-working-copy.yaml": {
+      "iso8601": "2026-06-15T12:00:00Z",
+      "unix": 1781524800,
+      "reason": "No in-document last-modified date or filename date; exercises estimated ordering."
+    }
+  }
+}

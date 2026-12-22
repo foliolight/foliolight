@@ -1,0 +1,7 @@
+country: no
+switch: on
+other: off
+hex_number: 0x1F
+octal_number: 0o17
+bool_true: true
+bool_false: false

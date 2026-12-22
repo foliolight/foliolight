@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component-definition xmlns="http://csrc.nist.gov/ns/oscal/1.0" uuid="4ac13238-5f4a-4fc1-af0e-a0766ea935b2">
+  <metadata>
+    <title>Brightwater Example Hosting Reusable Component Definition</title>
+    <published>2026-03-01T08:00:00Z</published>
+    <last-modified>2026-03-01T08:00:00Z</last-modified>
+    <version>1.0</version>
+    <oscal-version>1.1.2</oscal-version>
+    <prop name="example-system-tier" ns="https://example.org/ns/oscal-ext" value="moderate"/>
+    <role id="system-owner">
+      <title>System Owner</title>
+    </role>
+    <role id="security-lead">
+      <title>Information System Security Lead</title>
+    </role>
+    <party uuid="e8464f3a-6a24-48d8-a233-afe345341ca3" type="organization">
+      <name>Brightwater Example Hosting</name>
+      <email-address>avery.example-chen@example.org</email-address>
+      <telephone-number type="office">202-555-0100</telephone-number>
+    </party>
+    <responsible-party role-id="system-owner">
+      <party-uuid>e8464f3a-6a24-48d8-a233-afe345341ca3</party-uuid>
+    </responsible-party>
+  </metadata>
+  <component uuid="633321ef-434f-4b73-919f-e65f3783d30b" type="software">
+    <title>Brightwater Example Hosting Identity Broker</title>
+    <description><p>Centralized synthetic identity and policy enforcement component.</p></description>
+    <prop name="component-tier" ns="https://example.org/ns/oscal-ext" value="core"/>
+  </component>
+</component-definition>

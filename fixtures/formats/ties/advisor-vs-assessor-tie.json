@@ -1,0 +1,25 @@
+{
+  "advisorName": "Summit Example Advisory Group",
+  "assessorName": "Northwind Example Assessment Services",
+  "logo": "https://example.net/assets/northwind-assessor-logo.png",
+  "a2laId": "4421.01",
+  "a2laAccreditationDate": "2024-03-15",
+  "serviceDescription": "Synthetic independent assessment organization performing verification and testing.",
+  "contactInformation": {
+    "pointOfContactName": "Drew Example-Kowalski",
+    "jobTitle": "Assessor Lead",
+    "email": "drew.example-kowalski@example.net",
+    "phone": "202-555-0108",
+    "companyWebsite": "https://example.net/assessment"
+  },
+  "servicesOffered": [
+    {
+      "serviceName": "Initial Certification Assessment",
+      "serviceDescription": "Full independent verification of cloud service offerings."
+    },
+    {
+      "serviceName": "Annual Assessment",
+      "serviceDescription": "Recurring independent assessment of core security controls."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="80" onload="alert(1)">
+  <script>alert('inert-svg-script')</script>
+  <image href="https://example.com/tracker.png" width="10" height="10"/>
+  <use href="https://example.com/external.svg#shape"/>
+  <rect x="4" y="4" width="192" height="72" fill="#e2e8f0" stroke="#334155"/>
+</svg>

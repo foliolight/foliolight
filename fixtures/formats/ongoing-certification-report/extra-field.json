@@ -1,0 +1,47 @@
+{
+  "$schema": "https://fedramp.gov/schemas/fedramp-ongoing-certification-report-schema-2026-06-24.json",
+  "certificationPackageOverviewUri": "https://example.com/packages/aster/certification-package-overview.json",
+  "reportPeriod": {
+    "from": "2026-07-01",
+    "to": "2026-09-30"
+  },
+  "certificationDataChanges": [
+    "Updated container scanning coverage to include worker nodes.",
+    "Rotated external boundary TLS certificates."
+  ],
+  "plannedCertificationDataChanges": {
+    "planningHorizonThrough": "2027-01-15",
+    "changes": [
+      "Expand regional backup verification cadence.",
+      "Introduce automated configuration drift alerts."
+    ]
+  },
+  "acceptedVulnerabilities": "Two low-impact vulnerabilities remain accepted under documented compensating controls.",
+  "transformativeChanges": [
+    "Migrated telemetry ingestion to isolated processing subnet."
+  ],
+  "updatedRecommendations": [
+    "Agency administrators should enable phishing-resistant MFA for all users."
+  ],
+  "activeAgencies": [
+    "Example Federal Transit Agency",
+    "Example National Weather Office",
+    "Example General Records Bureau"
+  ],
+  "reportableIncidents": {
+    "incidents": [
+      {
+        "summary": "Brief synthetic API rate-limit misconfiguration during maintenance.",
+        "occurredAt": "2026-08-12T04:15:00Z",
+        "resolvedAt": "2026-08-12T05:00:00Z",
+        "incidentLessonsLearned": [
+          "Added pre-deployment canary validation for rate-limit rules."
+        ]
+      }
+    ]
+  },
+  "xExampleExtraField": "synthetic-extra-value",
+  "xExampleNotes": [
+    "Added to test extra-field detection."
+  ]
+}

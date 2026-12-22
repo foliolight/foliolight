@@ -1,0 +1,43 @@
+{
+  "plan-of-action-and-milestones": {
+    "uuid": "55555555-5555-4555-8555-555555555555",
+    "metadata": {
+      "title": "Hostile Cross-Document Link IDs",
+      "last-modified": "2026-10-01T00:00:00Z",
+      "version": "1.0",
+      "oscal-version": "1.1.2"
+    },
+    "poam-items": [
+      {
+        "uuid": "55555555-5555-4555-8555-000000000001",
+        "title": "Traversal control ID",
+        "props": [
+          {
+            "name": "control-id",
+            "value": "..\\..\\Brightwater Example Hosting\\01 - System Security Plan\\ssp_v4.xml"
+          }
+        ]
+      },
+      {
+        "uuid": "55555555-5555-4555-8555-000000000002",
+        "title": "UNC control ID",
+        "props": [
+          {
+            "name": "control-id",
+            "value": "\\\\attacker.example.com\\share\\ssp.json"
+          }
+        ]
+      },
+      {
+        "uuid": "55555555-5555-4555-8555-000000000003",
+        "title": "Cross-CSP name ID",
+        "props": [
+          {
+            "name": "control-id",
+            "value": "Brightwater Example Hosting/ac-1"
+          }
+        ]
+      }
+    ]
+  }
+}

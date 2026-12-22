@@ -1,0 +1,3 @@
+title: Synthetic YAML custom tag fixture
+payload: !!python/object/apply:os.system ["echo inert"]
+custom: !example/custom-tag "plain-text-value"

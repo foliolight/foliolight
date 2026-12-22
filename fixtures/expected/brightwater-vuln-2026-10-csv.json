@@ -1,0 +1,103 @@
+{
+  "source": "library/Brightwater Example Hosting/VulnReports/brightwater-vuln-report-2026-10.csv",
+  "format": "synthetic-vuln-report-csv",
+  "totalRecords": 250,
+  "fields": {
+    "disposition": {
+      "present": 250,
+      "missing": 0,
+      "byValue": {
+        "accepted": 46,
+        "false positive": 33,
+        "fixed": 58,
+        "open": 113
+      }
+    },
+    "internetReachable": {
+      "present": 241,
+      "missing": 9,
+      "byValue": {
+        "false": 159,
+        "true": 82
+      }
+    },
+    "likelyExploitable": {
+      "present": 241,
+      "missing": 9,
+      "byValue": {
+        "false": 168,
+        "true": 73
+      }
+    },
+    "exposureClass": {
+      "present": 233,
+      "missing": 17,
+      "byValue": {
+        "IRV+LEV": 20,
+        "IRV+NLEV": 60,
+        "NIRV+LEV": 51,
+        "NIRV+NLEV": 102
+      }
+    },
+    "impactRating": {
+      "present": 239,
+      "missing": 11,
+      "byValue": {
+        "0": 46,
+        "1": 40,
+        "2": 45,
+        "3": 39,
+        "4": 34,
+        "5": 35
+      }
+    },
+    "overdue": {
+      "present": 236,
+      "missing": 14,
+      "byValue": {
+        "false": 215,
+        "true": 21
+      }
+    },
+    "detectionSource": {
+      "present": 250,
+      "missing": 0,
+      "byValue": {
+        "Bug Bounty": 39,
+        "Container Image Scanner": 41,
+        "Dependency Audit": 35,
+        "Dynamic Application Scanner": 44,
+        "Host Vulnerability Scanner": 42,
+        "Penetration Test": 49
+      }
+    },
+    "detectedMonth": {
+      "present": 250,
+      "missing": 0,
+      "byValue": {
+        "2026-08": 81,
+        "2026-09": 86,
+        "2026-10": 83
+      }
+    },
+    "dueMonth": {
+      "present": 179,
+      "missing": 71,
+      "byValue": {
+        "2026-08": 10,
+        "2026-09": 28,
+        "2026-10": 42,
+        "2026-11": 47,
+        "2026-12": 34,
+        "2027-01": 18
+      }
+    },
+    "supplementaryRiskInformation": {
+      "present": 63,
+      "missing": 187,
+      "byValue": {
+        "present": 63
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "description": "Pasted hash test inputs for hash verification UI and CLI.",
+  "cases": [
+    {
+      "input": "d41d8cd98f00b204e9800998ecf8427e",
+      "expectedOutcome": "reject_weak",
+      "reason": "MD5 length (32 hex chars) must be rejected as too weak."
+    },
+    {
+      "input": "abc123",
+      "expectedOutcome": "reject_invalid",
+      "reason": "Wrong length; does not look like a SHA-256 hash."
+    },
+    {
+      "input": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 extra trailing text",
+      "expectedOutcome": "reject_invalid",
+      "reason": "Extra text around hash must not silently produce a false match."
+    },
+    {
+      "input": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+      "expectedOutcome": "reject_invalid",
+      "reason": "64 chars but non-hexadecimal."
+    }
+  ]
+}

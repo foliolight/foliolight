@@ -1,0 +1,134 @@
+{
+  "certificationPackageOverviewUri": "https://example.com/packages/aster/certification-package-overview.json",
+  "reportPeriod": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  },
+  "vulnerabilities": [
+    {
+      "providerTrackingId": "EX-VDR-0001",
+      "detection": {
+        "detectedAt": "2026-10-14T15:00:00Z",
+        "detectionSource": "Container Image Scanner"
+      },
+      "vulnerabilityDescription": "Synthetic dependency exposure on api-gateway detected during container image scanner run.",
+      "isInternetReachable": true,
+      "isLikelyExploitable": true,
+      "finalDisposition": "Fully Mitigated",
+      "overdueStatus": {
+        "isOverdue": true,
+        "explanation": "Awaiting coordinated upstream library release and regression verification."
+      },
+      "painReductionEvents": [
+        {
+          "reducedAt": "2026-10-21T15:00:00Z",
+          "rating": 2
+        }
+      ],
+      "supplementaryRiskInformation": "Compensating WAF policy applied while upstream runtime upgrade is staged."
+    },
+    {
+      "providerTrackingId": "EX-VDR-0002",
+      "detection": {
+        "detectedAt": "2026-10-06T14:00:00Z",
+        "detectionSource": "Host Vulnerability Scanner"
+      },
+      "vulnerabilityDescription": "Synthetic dependency exposure on auth-broker detected during host vulnerability scanner run.",
+      "potentialAgencyImpact": "Potential limited impact to auth-broker telemetry availability.",
+      "evaluationCompletedAt": "2026-10-10T14:00:00Z",
+      "isInternetReachable": true,
+      "isLikelyExploitable": true,
+      "currentRating": 3,
+      "finalDisposition": "Partially Mitigated",
+      "overdueStatus": {
+        "isOverdue": false
+      },
+      "painReductionEvents": []
+    },
+    {
+      "providerTrackingId": "EX-VDR-0003",
+      "detection": {
+        "detectedAt": "2026-10-05T07:00:00Z",
+        "detectionSource": "Dynamic Application Scanner"
+      },
+      "vulnerabilityDescription": "Synthetic dependency exposure on batch-worker detected during dynamic application scanner run.",
+      "potentialAgencyImpact": "Potential limited impact to batch-worker telemetry availability.",
+      "evaluationCompletedAt": "2026-10-10T07:00:00Z",
+      "isInternetReachable": true,
+      "isLikelyExploitable": false,
+      "currentRating": 2,
+      "finalDisposition": "Remediated",
+      "overdueStatus": {
+        "isOverdue": false
+      }
+    }
+  ],
+  "acceptedVulnerabilities": [
+    {
+      "vulnerabilityDetail": {
+        "providerTrackingId": "EX-AVI-0001",
+        "detection": {
+          "detectedAt": "2026-10-14T18:00:00Z",
+          "detectionSource": "Container Image Scanner"
+        },
+        "vulnerabilityDescription": "Synthetic dependency exposure on api-gateway detected during container image scanner run.",
+        "isInternetReachable": true,
+        "isLikelyExploitable": true,
+        "finalDisposition": "Fully Mitigated",
+        "overdueStatus": {
+          "isOverdue": true,
+          "explanation": "Awaiting coordinated upstream library release and regression verification."
+        },
+        "painReductionEvents": [
+          {
+            "reducedAt": "2026-10-21T18:00:00Z",
+            "rating": 2
+          }
+        ],
+        "supplementaryRiskInformation": "Compensating WAF policy applied while upstream runtime upgrade is staged."
+      },
+      "acceptanceRationale": "Risk accepted for synthetic test scope with compensating boundary controls (review ticket EX-RISK-001)."
+    },
+    {
+      "vulnerabilityDetail": {
+        "providerTrackingId": "EX-AVI-0002",
+        "detection": {
+          "detectedAt": "2026-10-09T22:00:00Z",
+          "detectionSource": "Host Vulnerability Scanner"
+        },
+        "vulnerabilityDescription": "Synthetic dependency exposure on auth-broker detected during host vulnerability scanner run.",
+        "potentialAgencyImpact": "Potential limited impact to auth-broker telemetry availability.",
+        "evaluationCompletedAt": "2026-10-14T22:00:00Z",
+        "isInternetReachable": true,
+        "isLikelyExploitable": true,
+        "currentRating": 1,
+        "finalDisposition": "Partially Mitigated",
+        "overdueStatus": {
+          "isOverdue": false
+        },
+        "painReductionEvents": []
+      },
+      "acceptanceRationale": "Risk accepted for synthetic test scope with compensating boundary controls (review ticket EX-RISK-002)."
+    },
+    {
+      "vulnerabilityDetail": {
+        "providerTrackingId": "EX-AVI-0003",
+        "detection": {
+          "detectedAt": "2026-10-09T09:00:00Z",
+          "detectionSource": "Dynamic Application Scanner"
+        },
+        "vulnerabilityDescription": "Synthetic dependency exposure on batch-worker detected during dynamic application scanner run.",
+        "potentialAgencyImpact": "Potential limited impact to batch-worker telemetry availability.",
+        "evaluationCompletedAt": "2026-10-14T09:00:00Z",
+        "isInternetReachable": true,
+        "isLikelyExploitable": false,
+        "currentRating": 2,
+        "finalDisposition": "Remediated",
+        "overdueStatus": {
+          "isOverdue": false
+        }
+      },
+      "acceptanceRationale": "Risk accepted for synthetic test scope with compensating boundary controls (review ticket EX-RISK-003)."
+    }
+  ]
+}

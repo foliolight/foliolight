@@ -1,0 +1,15 @@
+{
+  "system-security-plan": {
+    "uuid": "11111111-1111-4111-8111-111111111111",
+    "metadata": {
+      "title": "Hostile Markdown \" onmouseover=\"alert(1)",
+      "last-modified": "2026-10-01T00:00:00Z",
+      "version": "1.0",
+      "oscal-version": "1.1.2"
+    },
+    "control-implementation": {
+      "description": "<script>alert(1)</script>\n<img src=x onerror=alert(1)>\n[Click here](javascript:alert(1))\n\" onclick=\"alert(1)\" data-x=\"\n",
+      "implemented-requirements": []
+    }
+  }
+}

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalog xmlns="http://csrc.nist.gov/ns/oscal/1.0" uuid="c1a957b1-61c5-4b5c-a209-d615da19ee62">
+  <metadata>
+    <title>Brightwater Example Hosting Example Control Catalog</title>
+    <published>2026-01-15T08:00:00Z</published>
+    <last-modified>2026-01-15T08:00:00Z</last-modified>
+    <version>1.0</version>
+    <oscal-version>1.1.2</oscal-version>
+    <prop name="example-system-tier" ns="https://example.org/ns/oscal-ext" value="moderate"/>
+    <role id="system-owner">
+      <title>System Owner</title>
+    </role>
+    <role id="security-lead">
+      <title>Information System Security Lead</title>
+    </role>
+    <party uuid="1e8aaf8a-aec0-447d-a39a-db6392f86565" type="organization">
+      <name>Brightwater Example Hosting</name>
+      <email-address>avery.example-chen@example.org</email-address>
+      <telephone-number type="office">202-555-0100</telephone-number>
+    </party>
+    <responsible-party role-id="system-owner">
+      <party-uuid>1e8aaf8a-aec0-447d-a39a-db6392f86565</party-uuid>
+    </responsible-party>
+  </metadata>
+  <group id="ac">
+    <title>Access Control</title>
+    <control id="ac-1">
+      <title>Access Control Policy and Procedures</title>
+      <part id="ac-1_smt" name="statement"><p>Written access control policies are reviewed every 365 days by the security team.</p></part>
+    </control>
+    <control id="ac-2">
+      <title>Account Management</title>
+      <part id="ac-2_smt" name="statement"><p>Accounts are provisioned through centralized identity workflows with quarterly access reviews.</p></part>
+    </control>
+    <control id="ac-3">
+      <title>Access Enforcement</title>
+      <part id="ac-3_smt" name="statement"><p>Role-based authorization policies enforce least privilege across every service endpoint.</p></part>
+    </control>
+  </group>
+  <group id="ra">
+    <title>Risk Assessment</title>
+    <control id="ra-5">
+      <title>Vulnerability Monitoring and Scanning</title>
+      <part id="ra-5_smt" name="statement"><p>Container images and hosts are scanned continuously for known vulnerabilities.</p></part>
+    </control>
+  </group>
+</catalog>

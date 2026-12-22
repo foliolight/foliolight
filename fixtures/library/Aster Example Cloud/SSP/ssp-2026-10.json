@@ -1,0 +1,755 @@
+{
+  "system-security-plan": {
+    "uuid": "5a0ce570-12f7-4374-8c2f-699a6aec0835",
+    "metadata": {
+      "title": "Aster Example Cloud System Security Plan (2026.10)",
+      "version": "2026.10",
+      "oscal-version": "1.1.2",
+      "props": [
+        {
+          "name": "example-system-tier",
+          "ns": "https://example.com/ns/oscal-ext",
+          "value": "moderate"
+        }
+      ],
+      "roles": [
+        {
+          "id": "system-owner",
+          "title": "System Owner"
+        },
+        {
+          "id": "security-lead",
+          "title": "Information System Security Lead"
+        }
+      ],
+      "parties": [
+        {
+          "uuid": "7e387386-6496-4990-b82a-477a5aca1fd3",
+          "type": "organization",
+          "name": "Aster Example Cloud",
+          "email-addresses": [
+            "avery.example-chen@example.com"
+          ],
+          "telephone-numbers": [
+            {
+              "type": "office",
+              "number": "202-555-0100"
+            }
+          ],
+          "links": [
+            {
+              "href": "https://example.com",
+              "rel": "homepage"
+            }
+          ]
+        }
+      ],
+      "responsible-parties": [
+        {
+          "role-id": "system-owner",
+          "party-uuids": [
+            "7e387386-6496-4990-b82a-477a5aca1fd3"
+          ]
+        }
+      ],
+      "last-modified": "2026-10-15T14:00:00Z",
+      "published": "2026-10-15T14:00:00Z"
+    },
+    "import-profile": {
+      "href": "../Other/profile-moderate.json"
+    },
+    "system-characteristics": {
+      "system-ids": [
+        {
+          "identifier-type": "https://example.com/ns/sys-id",
+          "id": "SYS-AST-001"
+        }
+      ],
+      "system-name": "Aster Example Cloud Core Platform",
+      "system-name-short": "ASTER-CORE",
+      "description": "Synthetic cloud platform operated by Aster Example Cloud for automated viewer testing.\n\nPrimary ingress documentation IP: `192.0.2.220`.",
+      "security-sensitivity-level": "moderate",
+      "system-information": {
+        "information-types": [
+          {
+            "uuid": "910a394e-40ed-4dfb-a2f1-9ae2f7eecc69",
+            "title": "Synthetic Operational Telemetry",
+            "description": "Non-sensitive synthetic records generated for viewer tests.",
+            "confidentiality-impact": {
+              "base": "fips-199-moderate"
+            },
+            "integrity-impact": {
+              "base": "fips-199-moderate"
+            },
+            "availability-impact": {
+              "base": "fips-199-low"
+            }
+          }
+        ]
+      },
+      "security-impact-level": {
+        "security-objective-confidentiality": "fips-199-moderate",
+        "security-objective-integrity": "fips-199-moderate",
+        "security-objective-availability": "fips-199-low"
+      },
+      "status": {
+        "state": "operational"
+      },
+      "authorization-boundary": {
+        "description": "All compute and storage services within the Aster Example Cloud synthetic enclave.",
+        "diagrams": [
+          {
+            "uuid": "6b23be2a-2666-4019-863e-b0d498c0cb81",
+            "description": "System authorization boundary diagram",
+            "links": [
+              {
+                "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+                "rel": "diagram"
+              }
+            ],
+            "caption": "Aster Example Cloud Authorization Boundary"
+          }
+        ]
+      }
+    },
+    "system-implementation": {
+      "users": [
+        {
+          "uuid": "c15e5041-a455-42a6-be1f-9be707eac75b",
+          "title": "Platform Administrator",
+          "role-ids": [
+            "security-lead"
+          ],
+          "authorized-privileges": [
+            {
+              "title": "Configuration Management",
+              "functions-performed": [
+                "Review baselines",
+                "Approve changes"
+              ]
+            }
+          ]
+        }
+      ],
+      "components": [
+        {
+          "uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+          "type": "this-system",
+          "title": "Aster Example Cloud Application Plane",
+          "description": "Primary workload services and management API.",
+          "status": {
+            "state": "operational"
+          },
+          "responsible-roles": [
+            {
+              "role-id": "system-owner",
+              "party-uuids": [
+                "7e387386-6496-4990-b82a-477a5aca1fd3"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "control-implementation": {
+      "description": "Control implementation statements for Aster Example Cloud (2026.10).",
+      "implemented-requirements": [
+        {
+          "uuid": "12863253-5dab-497d-9002-8e7aebaaf40c",
+          "control-id": "ac-1",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Access Control Policy and Procedures"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "ac-1_smt.a",
+              "uuid": "fb2c2fd9-bd8f-44f6-a6a8-08420ee5d84d",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "6957e736-d460-4a5c-8dc5-1d3100e034b0",
+                  "description": "Written access control policies are reviewed every 365 days by the security team.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "2d2d51a4-a719-42f8-864c-aab4ff47dcbd",
+          "control-id": "ac-2",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Account Management"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "ac-2_smt.a",
+              "uuid": "a512e80c-f9cc-414f-99dd-413e22f2d895",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "2ad80213-ce7a-4325-883c-014da2088875",
+                  "description": "Accounts are provisioned through automated identity federation with monthly privileged access reviews and 15-minute idle session timeouts.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "b5e3c930-1dca-4482-ac96-b52ab81b7324",
+          "control-id": "ac-3",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Access Enforcement"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "ac-3_smt.a",
+              "uuid": "1c296269-45f1-474d-b24b-13026bb05c57",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "cc83b0ee-4e5f-4880-a859-a9489ee2c0bb",
+                  "description": "Role-based authorization policies enforce least privilege across every service endpoint.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "7f8be84f-ed8a-444a-839b-245e17aafbb6",
+          "control-id": "au-2",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Event Logging"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "au-2_smt.a",
+              "uuid": "499fde99-c734-4228-957d-e1bc58038133",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "47af4e25-7db9-4adf-8199-e2b4fc88085f",
+                  "description": "Authentication, authorization, and administrative changes emit structured audit events.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "a2fd233f-fe54-4e2c-93ed-7d1355b3812b",
+          "control-id": "au-6",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Audit Record Review"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "au-6_smt.a",
+              "uuid": "89581154-86a1-4e32-b6a1-db60e627419d",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "e018dd63-e7df-4ab2-9462-62e0c282d9d8",
+                  "description": "Automated alerts correlate anomalous audit patterns and create incident tickets.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "e45a8536-8651-45da-9b7c-45178522901c",
+          "control-id": "cm-2",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Baseline Configuration"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "cm-2_smt.a",
+              "uuid": "3d88d5a4-284d-48fd-8db3-66736dec9961",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "1d5e54b1-98dd-4472-8be9-6fd05903fac1",
+                  "description": "Immutable infrastructure templates maintain versioned system baselines.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "a029be77-4cac-447b-b239-7c08a38b0850",
+          "control-id": "cm-6",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Configuration Settings"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "cm-6_smt.a",
+              "uuid": "b9aa83b6-62ed-4a68-bf5e-0ed1ab6812f6",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "e35e199a-feca-4015-88e5-e66781e36fe6",
+                  "description": "Hardening benchmarks are continuously verified and enforced across all nodes.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "300c64ef-0f22-4e31-91dd-f0d62a49395e",
+          "control-id": "ia-2",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Identification and Authentication"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "ia-2_smt.a",
+              "uuid": "efaea9fc-59ed-4ad4-b6ec-7762e750bb71",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "ee783669-43f7-4570-b0f0-573932e64b3c",
+                  "description": "Phishing-resistant multi-factor authentication is mandatory for all privileged access.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "63859b97-5571-45f1-a97e-ddaab554b09d",
+          "control-id": "ir-4",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "partial"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Incident Handling"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "ir-4_smt.a",
+              "uuid": "e4f856e7-3257-48b3-a775-c381fa061e1b",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "738720f5-7e5c-49cf-bb6c-51a7745c4674",
+                  "description": "Runbooks cover detection, containment, eradication, and post-incident review.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "partial"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "900d9b3b-daa5-4cf5-99e4-bdde9a3c93e8",
+          "control-id": "ra-5",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Vulnerability Monitoring and Scanning"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "ra-5_smt.a",
+              "uuid": "d275483e-a2c6-46fc-9875-9a415db223a0",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "1f62a79c-166f-4f42-84bd-0d43ebea1da7",
+                  "description": "Container images and hosts are scanned continuously for known vulnerabilities.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "32414f06-bdbe-4705-a72e-f26468c805d6",
+          "control-id": "sc-7",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Boundary Protection"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "sc-7_smt.a",
+              "uuid": "72333bd1-351c-4729-bebc-bfc31d54016e",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "c1f79fd4-0ab4-4172-b208-a988fde8a4d4",
+                  "description": "Ingress and egress traffic passes through inspected gateway subnets with deny-by-default rules.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "af45e9bf-b956-4cb5-b12a-26f8aa5e18ef",
+          "control-id": "sc-8",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Transmission Confidentiality"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "sc-8_smt.a",
+              "uuid": "3ba42b67-1f44-427a-a64e-d50b912b5dc1",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "451629da-a986-41a3-839c-324afc7ad670",
+                  "description": "All external and internal service connections require TLS 1.3 with managed certificates.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "da0528dc-3e5b-445a-a501-16ad7d742502",
+          "control-id": "si-2",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "alternative"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "Flaw Remediation"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "si-2_smt.a",
+              "uuid": "a57cabdd-ae34-4e8a-9213-be45605c1bc2",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "d362410e-69ed-46e3-9099-00e64b3dd996",
+                  "description": "Compensating runtime controls mitigate vulnerabilities pending scheduled patch windows.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "alternative"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "uuid": "ac8c9510-a466-48bf-8cd4-c68b6fd85e9a",
+          "control-id": "si-4",
+          "props": [
+            {
+              "name": "implementation-status",
+              "value": "implemented"
+            },
+            {
+              "name": "control-title",
+              "ns": "https://example.com/ns/oscal-ext",
+              "value": "System Monitoring"
+            }
+          ],
+          "links": [
+            {
+              "href": "#b448234e-0c0a-4635-914b-59f47ac7a2a1",
+              "rel": "reference",
+              "text": "Boundary diagram"
+            }
+          ],
+          "statements": [
+            {
+              "statement-id": "si-4_smt.a",
+              "uuid": "81a3d96d-3295-4c36-8e4f-43d9e14f8d56",
+              "by-components": [
+                {
+                  "component-uuid": "b8968bab-cccc-473d-b18c-3585ddce09f7",
+                  "uuid": "e71e4f64-abac-4d5f-9dc5-2a3c57fe1146",
+                  "description": "Continuous telemetry monitors endpoints, containers, and ingress traffic.\n\n- Verified by automated checks.\n- Reviewed in 2026.10.",
+                  "implementation-status": {
+                    "state": "implemented"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "b448234e-0c0a-4635-914b-59f47ac7a2a1",
+          "title": "Authorization Boundary Diagram (Inline PNG)",
+          "description": "Embedded base64 PNG placeholder diagram.",
+          "base64": {
+            "filename": "boundary-inline.png",
+            "media-type": "image/png",
+            "value": "iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAIAAADbtmxLAAAAMUlEQVR42u3OoQ0AAAgDsHn+t3yJ5wuCaNIDmul6JUJCQkJCQkJCQkJCQkJCQkJClxb1t7SIkZaMXwAAAABJRU5ErkJggg=="
+          },
+          "rlinks": [
+            {
+              "href": "boundary-diagram.png",
+              "media-type": "image/png"
+            }
+          ]
+        },
+        {
+          "uuid": "e18f3b81-146c-451e-9971-aa7a831b770b",
+          "title": "Data Flow Diagram (Inline SVG)",
+          "description": "Embedded base64 SVG diagram without scripts.",
+          "base64": {
+            "filename": "data-flow.svg",
+            "media-type": "image/svg+xml",
+            "value": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMjAiIGhlaWdodD0iMTIwIiB2aWV3Qm94PSIwIDAgMzIwIDEyMCI+CiAgPHRpdGxlPkFzdGVyIEV4YW1wbGUgQ2xvdWQgRGF0YSBGbG93PC90aXRsZT4KICA8cmVjdCB4PSI4IiB5PSI4IiB3aWR0aD0iMzA0IiBoZWlnaHQ9IjEwNCIgcng9IjgiIGZpbGw9IiNmOGZhZmMiIHN0cm9rZT0iIzMzNDE1NSIgc3Ryb2tlLXdpZHRoPSIyIi8+CiAgPHJlY3QgeD0iMjQiIHk9IjM2IiB3aWR0aD0iMTEwIiBoZWlnaHQ9IjQ4IiByeD0iNCIgZmlsbD0iI2UyZThmMCIgc3Ryb2tlPSIjNDc1NTY5Ii8+CiAgPHJlY3QgeD0iMTg2IiB5PSIzNiIgd2lkdGg9IjExMCIgaGVpZ2h0PSI0OCIgcng9IjQiIGZpbGw9IiNlMmU4ZjAiIHN0cm9rZT0iIzQ3NTU2OSIvPgogIDxsaW5lIHgxPSIxMzQiIHkxPSI2MCIgeDI9IjE4NiIgeTI9IjYwIiBzdHJva2U9IiM0NzU1NjkiIHN0cm9rZS13aWR0aD0iMiIvPgogIDx0ZXh0IHg9IjE2MCIgeT0iMjYiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmaWxsPSIjMGYxNzJhIj5Bc3RlciBFeGFtcGxlIENsb3VkIERhdGEgRmxvdzwvdGV4dD4KICA8dGV4dCB4PSIxNjAiIHk9IjEwMiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiIGZvbnQtc2l6ZT0iMTAiIGZpbGw9IiM0NzU1NjkiPlN5bnRoZXRpYyBkaWFncmFtICgyMDI2LjEwKSAtIDIwMy4wLjExMy4yNTI8L3RleHQ+Cjwvc3ZnPgo="
+          }
+        },
+        {
+          "uuid": "e3bfeb23-1c45-4d70-921c-70c867ea4c29",
+          "title": "System Overview Document (PDF)",
+          "description": "Relative link to local PDF placeholder.",
+          "rlinks": [
+            {
+              "href": "system-overview.pdf",
+              "media-type": "application/pdf"
+            }
+          ]
+        },
+        {
+          "uuid": "02e62559-dba5-4c3b-abf7-39eeaae09e9c",
+          "title": "Control Appendix (DOCX)",
+          "description": "Relative link to local DOCX placeholder.",
+          "rlinks": [
+            {
+              "href": "control-appendix.docx",
+              "media-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            }
+          ]
+        },
+        {
+          "uuid": "58f37740-7ccc-42d2-82de-7dd6fb569e0a",
+          "title": "External Policy Reference (Copyable URL Only)",
+          "description": "Remote URL shown as copyable text, never fetched.",
+          "rlinks": [
+            {
+              "href": "https://example.com/docs/security-overview.pdf",
+              "media-type": "application/pdf"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

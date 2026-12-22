@@ -1,0 +1,280 @@
+{
+  "description": "Expected outcomes for hostile-input corpus (test-strategy section 4).",
+  "staticCases": [
+    {
+      "file": "xml-xxe-local.xml",
+      "category": "xml",
+      "expectedOutcome": "reject",
+      "expectedCode": "xml_dtd_not_supported",
+      "description": "XML with DOCTYPE and external entity referencing a local file path."
+    },
+    {
+      "file": "xml-billion-laughs.xml",
+      "category": "xml",
+      "expectedOutcome": "reject",
+      "expectedCode": "xml_dtd_not_supported",
+      "description": "XML billion laughs recursive entity expansion."
+    },
+    {
+      "file": "xml-xxe-unc.xml",
+      "category": "xml",
+      "expectedOutcome": "reject",
+      "expectedCode": "xml_dtd_not_supported",
+      "description": "XML external entity pointing to a UNC path; must reject with zero SMB connection."
+    },
+    {
+      "file": "json-deep-nesting-300.json",
+      "category": "json",
+      "expectedOutcome": "reject",
+      "expectedCode": "depth_limit_exceeded",
+      "description": "JSON nested 300 levels deep (exceeds default 256 limit)."
+    },
+    {
+      "file": "xml-deep-nesting-300.xml",
+      "category": "xml",
+      "expectedOutcome": "reject",
+      "expectedCode": "depth_limit_exceeded",
+      "description": "XML nested 300 levels deep (exceeds default 256 limit)."
+    },
+    {
+      "file": "yaml-alias-bomb.yaml",
+      "category": "yaml",
+      "expectedOutcome": "reject",
+      "expectedCode": "yaml_aliases_not_supported",
+      "description": "YAML alias expansion bomb; aliases must be rejected."
+    },
+    {
+      "file": "yaml-custom-tags.yaml",
+      "category": "yaml",
+      "expectedOutcome": "render_safe",
+      "expectedCode": "yaml_custom_tag_as_string",
+      "description": "YAML custom tags ignored and values displayed as plain strings."
+    },
+    {
+      "file": "yaml-core-schema-scalars.yaml",
+      "category": "yaml",
+      "expectedOutcome": "render_safe",
+      "expectedCode": "yaml_1_2_core_schema",
+      "description": "YAML 1.2 core schema scalars ('no' and 'on' stay strings; 0x1F is 31)."
+    },
+    {
+      "file": "json-duplicate-keys.json",
+      "category": "json",
+      "expectedOutcome": "warn_and_render",
+      "expectedCode": "duplicate_keys_warning",
+      "description": "JSON with duplicate keys; last value shown with warning listing both locations."
+    },
+    {
+      "file": "invalid-utf8-mixed.json",
+      "category": "encoding",
+      "expectedOutcome": "warn_and_render",
+      "expectedCode": "invalid_utf8_replacement",
+      "description": "Invalid UTF-8 and Windows-1252 bytes; rendered with U+FFFD replacement characters and warning."
+    },
+    {
+      "file": "markdown-xss-oscal.json",
+      "category": "markdown",
+      "expectedOutcome": "render_safe",
+      "expectedCode": "markdown_inert_text",
+      "description": "Markdown with script tags, onerror img, javascript: link, and attribute-breakout quotes."
+    },
+    {
+      "file": "markdown-remote-image.json",
+      "category": "markdown",
+      "expectedOutcome": "render_safe",
+      "expectedCode": "remote_image_placeholder",
+      "description": "Markdown referencing a remote image; renders placeholder URL with zero network requests."
+    },
+    {
+      "file": "svg-script-and-external.svg",
+      "category": "svg",
+      "expectedOutcome": "render_safe",
+      "expectedCode": "svg_inert_img_element",
+      "description": "SVG containing script element, onload handler, and external href references."
+    },
+    {
+      "file": "oscal-mismatched-base64.json",
+      "category": "attachment",
+      "expectedOutcome": "warn_and_block_render",
+      "expectedCode": "media_type_mismatch",
+      "description": "Base64 claims image/png but decoded magic bytes are MZ (inert test payload)."
+    },
+    {
+      "file": "polyglot-png-html.png",
+      "category": "image",
+      "expectedOutcome": "render_safe",
+      "expectedCode": "image_only_no_script",
+      "description": "Valid PNG with trailing inert HTML text; must render strictly as image."
+    },
+    {
+      "file": "oscal-hostile-links.json",
+      "category": "links",
+      "expectedOutcome": "block_links",
+      "expectedCode": "unsafe_link_blocked",
+      "description": "Traversal, UNC, file://, absolute Windows path, device name CON, ADS, trailing dot, double extension."
+    },
+    {
+      "file": "sidecar-malformed.yaml",
+      "category": "sidecar",
+      "expectedOutcome": "reject_or_skip_with_warning",
+      "expectedCode": "invalid_sidecar_yaml",
+      "description": "Malformed comments sidecar YAML; must warn and keep app working."
+    },
+    {
+      "file": "sidecar-aliases.yaml",
+      "category": "sidecar",
+      "expectedOutcome": "reject_or_skip_with_warning",
+      "expectedCode": "yaml_aliases_not_supported",
+      "description": "Comments sidecar using YAML aliases."
+    },
+    {
+      "file": "sidecar-huge-comment.yaml",
+      "category": "sidecar",
+      "expectedOutcome": "reject_or_skip_with_warning",
+      "expectedCode": "sidecar_comment_too_large",
+      "description": "Comments sidecar containing an oversized 200 KB single comment."
+    },
+    {
+      "file": "forbidden-pack",
+      "category": "pack",
+      "expectedOutcome": "reject",
+      "expectedCode": "forbidden_pack_contents",
+      "description": "Pack containing forbidden extensions (.exe, .js, .html), hidden file, and '..' path."
+    },
+    {
+      "file": "mapping-pathological-regex.yaml",
+      "category": "mapping",
+      "expectedOutcome": "linear_time_or_reject_length",
+      "expectedCode": "regex_limit_enforced",
+      "description": "Mapping rule with catastrophic-backtracking regex and pattern exceeding 512 chars."
+    },
+    {
+      "file": "csv-formula-injection.csv",
+      "category": "csv",
+      "expectedOutcome": "render_safe_and_escape_export",
+      "expectedCode": "csv_formula_neutralized",
+      "description": "CSV containing spreadsheet formula cells; shown as text and quote-prefixed on CSV export, text-typed on XLSX export."
+    },
+    {
+      "file": "csv-malformed-quotes-delims-nul.csv",
+      "category": "csv",
+      "expectedOutcome": "reject_or_flag",
+      "expectedCode": "csv_malformed_or_nul",
+      "description": "CSV with unbalanced quotes, mixed delimiters, and NUL byte."
+    },
+    {
+      "file": "export-hostile-names.json",
+      "category": "export",
+      "expectedOutcome": "sanitize_filename",
+      "expectedCode": "valid_windows_filename",
+      "description": "Hostile source names testing Windows export filename sanitization and length caps."
+    },
+    {
+      "file": "table-base64-export.json",
+      "category": "export",
+      "expectedOutcome": "omit_on_export",
+      "expectedCode": "base64_omitted_in_export",
+      "description": "Table row with inline base64 image and attachment; export replaces with omission markers."
+    },
+    {
+      "file": "schema-remote-and-file-ref.json",
+      "category": "schema",
+      "expectedOutcome": "partial_check_no_fetch",
+      "expectedCode": "external_ref_blocked",
+      "description": "JSON Schema with remote HTTP and file: $ref; must not fetch and must report partial check."
+    },
+    {
+      "file": "cross-doc-hostile-ids.json",
+      "category": "links",
+      "expectedOutcome": "treat_as_plain_id",
+      "expectedCode": "no_cross_csp_path_traversal",
+      "description": "Cross-document IDs containing traversal, UNC path, and another CSP name; never build paths from them."
+    },
+    {
+      "file": "hash-paste-cases.json",
+      "category": "hash",
+      "expectedOutcome": "reject_invalid_or_weak_hash",
+      "expectedCode": "never_false_match",
+      "description": "Pasted MD5, short string, extra text, and non-hex inputs."
+    },
+    {
+      "file": "archive-path-traversal.zip",
+      "category": "archive",
+      "expectedOutcome": "reject",
+      "expectedCode": "archive_unsafe_entry_path",
+      "description": "ZIP containing '..' traversal and absolute entry paths."
+    },
+    {
+      "file": "archive-nested.zip",
+      "category": "archive",
+      "expectedOutcome": "reject",
+      "expectedCode": "archive_nesting_limit",
+      "description": "ZIP nested 6 archives deep."
+    }
+  ],
+  "onDemandHostileCases": [
+    {
+      "file": "json-nested-100k.json",
+      "category": "json",
+      "expectedOutcome": "reject",
+      "expectedCode": "depth_limit_exceeded",
+      "description": "JSON nested 100,000 levels deep (generated by --hostile)."
+    },
+    {
+      "file": "xml-nested-100k.xml",
+      "category": "xml",
+      "expectedOutcome": "reject",
+      "expectedCode": "depth_limit_exceeded",
+      "description": "XML nested 100,000 levels deep (generated by --hostile)."
+    },
+    {
+      "file": "oversized-600mb.json",
+      "category": "size",
+      "expectedOutcome": "reject",
+      "expectedCode": "file_size_limit_exceeded",
+      "description": "600 MB JSON file exceeding default 512 MB limit (generated by --hostile)."
+    },
+    {
+      "file": "string-70mb.json",
+      "category": "size",
+      "expectedOutcome": "reject",
+      "expectedCode": "string_length_limit_exceeded",
+      "description": "70 MB single JSON string exceeding default 64 MB limit (generated by --hostile)."
+    },
+    {
+      "file": "csv-100k-columns.csv",
+      "category": "csv",
+      "expectedOutcome": "reject",
+      "expectedCode": "csv_column_limit_exceeded",
+      "description": "CSV with 100,000 columns exceeding 1,024 column limit (generated by --hostile)."
+    },
+    {
+      "file": "csv-50mb-cell.csv",
+      "category": "csv",
+      "expectedOutcome": "reject",
+      "expectedCode": "csv_cell_limit_exceeded",
+      "description": "CSV with 50 MB single cell exceeding 1 MB cell limit (generated by --hostile)."
+    },
+    {
+      "file": "archive-zip-bomb.zip",
+      "category": "archive",
+      "expectedOutcome": "reject",
+      "expectedCode": "archive_expansion_limit",
+      "description": "ZIP bomb with 100 MB of zeros compressed to ~100 KB (generated by --hostile)."
+    },
+    {
+      "file": "archive-huge-entry-count.zip",
+      "category": "archive",
+      "expectedOutcome": "reject",
+      "expectedCode": "archive_entry_count_limit",
+      "description": "ZIP with 20,000 entries exceeding entry count limit (generated by --hostile)."
+    },
+    {
+      "file": "symlinks/loop-a",
+      "category": "filesystem",
+      "expectedOutcome": "skip_and_mark",
+      "expectedCode": "symlink_not_followed",
+      "description": "Symlink loop and symlink pointing outside root (generated by --hostile)."
+    }
+  ]
+}

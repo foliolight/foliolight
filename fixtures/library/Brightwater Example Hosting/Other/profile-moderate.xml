@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<profile xmlns="http://csrc.nist.gov/ns/oscal/1.0" uuid="2a7d6b0f-a25b-4e43-a699-74ca3c84c246">
+  <metadata>
+    <title>Brightwater Example Hosting Moderate Baseline Profile</title>
+    <published>2026-02-01T08:00:00Z</published>
+    <last-modified>2026-02-01T08:00:00Z</last-modified>
+    <version>1.0</version>
+    <oscal-version>1.1.2</oscal-version>
+    <prop name="example-system-tier" ns="https://example.org/ns/oscal-ext" value="moderate"/>
+    <role id="system-owner">
+      <title>System Owner</title>
+    </role>
+    <role id="security-lead">
+      <title>Information System Security Lead</title>
+    </role>
+    <party uuid="7de77ae4-9766-4e3c-a569-f63b40f5428e" type="organization">
+      <name>Brightwater Example Hosting</name>
+      <email-address>avery.example-chen@example.org</email-address>
+      <telephone-number type="office">202-555-0100</telephone-number>
+    </party>
+    <responsible-party role-id="system-owner">
+      <party-uuid>7de77ae4-9766-4e3c-a569-f63b40f5428e</party-uuid>
+    </responsible-party>
+  </metadata>
+  <import href="catalog-baseline.xml">
+    <include-controls>
+      <with-id>ac-1</with-id>
+      <with-id>ac-2</with-id>
+      <with-id>ac-3</with-id>
+      <with-id>au-2</with-id>
+      <with-id>au-6</with-id>
+      <with-id>cm-2</with-id>
+    </include-controls>
+  </import>
+</profile>

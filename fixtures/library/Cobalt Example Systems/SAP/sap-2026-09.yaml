@@ -1,0 +1,52 @@
+assessment-plan:
+  uuid: f638b666-3a14-4d26-b980-9d4bf7f3578b
+  metadata:
+    title: Cobalt Example Systems Security Assessment Plan (2026.09)
+    version: "2026.09"
+    oscal-version: 1.1.2
+    props:
+      - name: example-system-tier
+        ns: https://example.net/ns/oscal-ext
+        value: moderate
+    roles:
+      - id: system-owner
+        title: System Owner
+      - id: security-lead
+        title: Information System Security Lead
+    parties:
+      - uuid: 3a1c51e0-4bd2-4c1f-a852-fe759c46b551
+        type: organization
+        name: Cobalt Example Systems
+        email-addresses:
+          - avery.example-chen@example.net
+        telephone-numbers:
+          - type: office
+            number: 202-555-0100
+        links:
+          - href: https://example.net
+            rel: homepage
+    responsible-parties:
+      - role-id: system-owner
+        party-uuids:
+          - 3a1c51e0-4bd2-4c1f-a852-fe759c46b551
+    last-modified: 2026-09-10T10:00:00Z
+    published: 2026-09-10T10:00:00Z
+  import-ssp:
+    href: ../SSP/ssp-2026-10.yaml
+  reviewed-controls:
+    description: Controls selected for annual independent verification.
+    control-selections:
+      - include-controls:
+          - control-id: ac-1
+          - control-id: ac-2
+          - control-id: ac-3
+          - control-id: au-2
+          - control-id: au-6
+          - control-id: cm-2
+          - control-id: cm-6
+          - control-id: ia-2
+  tasks:
+    - uuid: 7b082fe2-70e7-42fd-906c-92a3f80e2214
+      type: action
+      title: Technical Verification and Interview Cycle
+      description: Review configuration evidence and interview system operators.

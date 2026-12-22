@@ -1,0 +1,103 @@
+{
+  "source": "library/Cobalt Example Systems/VulnReports/vuln-report-2026-09.csv",
+  "format": "synthetic-vuln-report-csv",
+  "totalRecords": 1000,
+  "fields": {
+    "disposition": {
+      "present": 1000,
+      "missing": 0,
+      "byValue": {
+        "accepted": 192,
+        "false positive": 169,
+        "fixed": 219,
+        "open": 420
+      }
+    },
+    "internetReachable": {
+      "present": 965,
+      "missing": 35,
+      "byValue": {
+        "false": 585,
+        "true": 380
+      }
+    },
+    "likelyExploitable": {
+      "present": 967,
+      "missing": 33,
+      "byValue": {
+        "false": 659,
+        "true": 308
+      }
+    },
+    "exposureClass": {
+      "present": 934,
+      "missing": 66,
+      "byValue": {
+        "IRV+LEV": 124,
+        "IRV+NLEV": 245,
+        "NIRV+LEV": 171,
+        "NIRV+NLEV": 394
+      }
+    },
+    "impactRating": {
+      "present": 956,
+      "missing": 44,
+      "byValue": {
+        "0": 137,
+        "1": 151,
+        "2": 176,
+        "3": 163,
+        "4": 164,
+        "5": 165
+      }
+    },
+    "overdue": {
+      "present": 947,
+      "missing": 53,
+      "byValue": {
+        "false": 867,
+        "true": 80
+      }
+    },
+    "detectionSource": {
+      "present": 1000,
+      "missing": 0,
+      "byValue": {
+        "Bug Bounty": 169,
+        "Container Image Scanner": 164,
+        "Dependency Audit": 173,
+        "Dynamic Application Scanner": 158,
+        "Host Vulnerability Scanner": 161,
+        "Penetration Test": 175
+      }
+    },
+    "detectedMonth": {
+      "present": 1000,
+      "missing": 0,
+      "byValue": {
+        "2026-07": 305,
+        "2026-08": 363,
+        "2026-09": 332
+      }
+    },
+    "dueMonth": {
+      "present": 704,
+      "missing": 296,
+      "byValue": {
+        "2026-07": 32,
+        "2026-08": 126,
+        "2026-09": 180,
+        "2026-10": 193,
+        "2026-11": 118,
+        "2026-12": 55
+      }
+    },
+    "supplementaryRiskInformation": {
+      "present": 250,
+      "missing": 750,
+      "byValue": {
+        "present": 250
+      }
+    }
+  }
+}

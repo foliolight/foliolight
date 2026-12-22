@@ -1,0 +1,24 @@
+{
+  "system-security-plan": {
+    "uuid": "33333333-3333-4333-8333-333333333333",
+    "metadata": {
+      "title": "Mismatched Base64 Media Type Fixture",
+      "last-modified": "2026-10-01T00:00:00Z",
+      "version": "1.0",
+      "oscal-version": "1.1.2"
+    },
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "33333333-3333-4333-8333-444444444444",
+          "title": "Spoofed PNG Resource",
+          "base64": {
+            "filename": "spoofed.png",
+            "media-type": "image/png",
+            "value": "TVqQAElORVJULVRFU1QtRklYVFVSRS1OT1QtQU4tRVhFQ1VUQUJMRS1CSU5BUlk="
+          }
+        }
+      ]
+    }
+  }
+}

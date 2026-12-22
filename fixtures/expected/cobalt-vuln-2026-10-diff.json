@@ -1,0 +1,96 @@
+{
+  "source": "library/Cobalt Example Systems/VulnReports/vuln-report-2026-10-diff.json",
+  "format": "synthetic-vuln-report-json",
+  "totalRecords": 1000,
+  "fields": {
+    "disposition": {
+      "present": 1000,
+      "missing": 0,
+      "byValue": {
+        "accepted": 192,
+        "false positive": 156,
+        "fixed": 217,
+        "open": 435
+      }
+    },
+    "internetReachable": {
+      "present": 965,
+      "missing": 35,
+      "byValue": {
+        "false": 593,
+        "true": 372
+      }
+    },
+    "likelyExploitable": {
+      "present": 967,
+      "missing": 33,
+      "byValue": {
+        "false": 662,
+        "true": 305
+      }
+    },
+    "exposureClass": {
+      "present": 934,
+      "missing": 66,
+      "byValue": {
+        "IRV+LEV": 113,
+        "IRV+NLEV": 247,
+        "NIRV+LEV": 177,
+        "NIRV+NLEV": 397
+      }
+    },
+    "impactRating": {
+      "present": 956,
+      "missing": 44,
+      "byValue": {
+        "0": 161,
+        "1": 156,
+        "2": 147,
+        "3": 155,
+        "4": 183,
+        "5": 154
+      }
+    },
+    "overdue": {
+      "present": 947,
+      "missing": 53,
+      "byValue": {
+        "false": 839,
+        "true": 108
+      }
+    },
+    "detectionSource": {
+      "present": 1000,
+      "missing": 0,
+      "byValue": {
+        "Bug Bounty": 165,
+        "Container Image Scanner": 158,
+        "Dependency Audit": 172,
+        "Dynamic Application Scanner": 180,
+        "Host Vulnerability Scanner": 162,
+        "Penetration Test": 163
+      }
+    },
+    "detectedMonth": {
+      "present": 1000,
+      "missing": 0,
+      "byValue": {
+        "2026-08": 334,
+        "2026-09": 306,
+        "2026-10": 360
+      }
+    },
+    "dueMonth": {
+      "present": 0,
+      "missing": 1000,
+      "byValue": {}
+    },
+    "supplementaryRiskInformation": {
+      "present": 250,
+      "missing": 750,
+      "byValue": {
+        "present": 250
+      }
+    }
+  }
+}

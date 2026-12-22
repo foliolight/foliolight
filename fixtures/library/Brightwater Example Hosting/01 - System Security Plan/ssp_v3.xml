@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<system-security-plan xmlns="http://csrc.nist.gov/ns/oscal/1.0" uuid="1b9aeb99-8717-4499-ad64-22553ab50ac9">
+  <metadata>
+    <title>Brightwater Example Hosting System Security Plan (v3)</title>
+    <published>2026-07-15T10:00:00Z</published>
+    <last-modified>2026-07-15T10:00:00Z</last-modified>
+    <version>v3</version>
+    <oscal-version>1.1.2</oscal-version>
+    <prop name="example-system-tier" ns="https://example.org/ns/oscal-ext" value="moderate"/>
+    <role id="system-owner">
+      <title>System Owner</title>
+    </role>
+    <role id="security-lead">
+      <title>Information System Security Lead</title>
+    </role>
+    <party uuid="5ea1d131-01a8-4c57-b510-5c8ec9b73342" type="organization">
+      <name>Brightwater Example Hosting</name>
+      <email-address>avery.example-chen@example.org</email-address>
+      <telephone-number type="office">202-555-0100</telephone-number>
+    </party>
+    <responsible-party role-id="system-owner">
+      <party-uuid>5ea1d131-01a8-4c57-b510-5c8ec9b73342</party-uuid>
+    </responsible-party>
+  </metadata>
+  <import-profile href="../Other/profile-moderate.xml"/>
+  <system-characteristics>
+    <system-id identifier-type="https://example.org/ns/sys-id">SYS-BRI-001</system-id>
+    <system-name>Brightwater Example Hosting Core Platform</system-name>
+    <system-name-short>BRIGHTWATER-CORE</system-name-short>
+    <description><p>Synthetic cloud platform operated by Brightwater Example Hosting for automated viewer testing.
+
+Primary ingress documentation IP: `192.0.2.98`.</p></description>
+    <security-sensitivity-level>moderate</security-sensitivity-level>
+    <status state="operational"/>
+  </system-characteristics>
+  <system-implementation>
+    <component uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" type="this-system">
+      <title>Brightwater Example Hosting Application Plane</title>
+      <description><p>Primary workload services and management API.</p></description>
+      <status state="operational"/>
+    </component>
+  </system-implementation>
+  <control-implementation>
+    <description><p>Control implementation statements for Brightwater Example Hosting (v3).</p></description>
+    <implemented-requirement uuid="cafe8197-0817-4fcf-8106-9221dc113ca2" control-id="ac-1">
+      <prop name="implementation-status" value="implemented"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Access Control Policy and Procedures"/>
+      <statement statement-id="ac-1_smt.a" uuid="48bde053-9f67-4ba1-87f5-d2c853b9b863">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="dffe6008-0b0f-41fa-ac08-18a87ecea441">
+          <description><p>Written access control policies are reviewed every 365 days by the security team.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="implemented"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="af9ebe0a-fa2b-4afb-a615-e4ea4de62e1b" control-id="ac-2">
+      <prop name="implementation-status" value="implemented"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Account Management"/>
+      <statement statement-id="ac-2_smt.a" uuid="8f61c31b-1448-4a48-8dc0-399397f73f1f">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="a9c24fac-0a3a-4717-b22f-9a903c636e51">
+          <description><p>Accounts are provisioned through centralized identity workflows with quarterly access reviews.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="implemented"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="ad33b16d-3f59-4d38-980c-79ab0744dc45" control-id="ac-3">
+      <prop name="implementation-status" value="implemented"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Access Enforcement"/>
+      <statement statement-id="ac-3_smt.a" uuid="edfe5c39-79e1-41ae-aeab-8bed8cc98816">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="50772a49-dbe0-4b0b-8d80-7fd2a60e6068">
+          <description><p>Role-based authorization policies enforce least privilege across every service endpoint.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="implemented"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="43e8b615-7a7e-41f6-90c2-057bcaf9b6a0" control-id="au-2">
+      <prop name="implementation-status" value="implemented"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Event Logging"/>
+      <statement statement-id="au-2_smt.a" uuid="31e1f5b4-fe22-4fb0-a0eb-fd9988ffb567">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="ff68ef4e-a29c-4a15-8525-53e6dcc14084">
+          <description><p>Authentication, authorization, and administrative changes emit structured audit events.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="implemented"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="e8eea96a-9f3f-4d76-b0b9-d70565c6a6b5" control-id="au-6">
+      <prop name="implementation-status" value="implemented"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Audit Record Review"/>
+      <statement statement-id="au-6_smt.a" uuid="5e14d612-2263-46f3-a3dd-cc189cd9b2fe">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="59803672-3c13-4113-87be-ce55310e4bdb">
+          <description><p>Automated alerts correlate anomalous audit patterns and create incident tickets.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="implemented"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="9103aa3b-6bf9-43ee-9c93-475e7230b76f" control-id="cm-2">
+      <prop name="implementation-status" value="implemented"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Baseline Configuration"/>
+      <statement statement-id="cm-2_smt.a" uuid="0212f05d-b426-4b2e-a646-d5df984e7d57">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="b50c68ce-64c6-4656-aa87-94469c354d0b">
+          <description><p>Immutable infrastructure templates maintain versioned system baselines.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="implemented"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="4702fed2-28c3-4df8-a083-d2eb72930039" control-id="cm-6">
+      <prop name="implementation-status" value="planned"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Configuration Settings"/>
+      <statement statement-id="cm-6_smt.a" uuid="bfb805de-0fd6-4ede-9247-a4a76ad4321d">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="986814e2-a89a-4c31-a0be-5ad6302c9bcd">
+          <description><p>Hardening benchmarks are enforced through automated compliance checks.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="planned"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="8dbded07-699b-4840-bda6-d024191bdccf" control-id="ia-2">
+      <prop name="implementation-status" value="implemented"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Identification and Authentication"/>
+      <statement statement-id="ia-2_smt.a" uuid="00f470fc-a848-49e2-9131-2a5ce5041afc">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="550c8227-7134-49c2-9511-5aaa5863d501">
+          <description><p>Phishing-resistant multi-factor authentication is mandatory for all privileged access.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="implemented"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="fc68cae8-91d6-4788-998e-9eca9d8f619c" control-id="ir-4">
+      <prop name="implementation-status" value="partial"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Incident Handling"/>
+      <statement statement-id="ir-4_smt.a" uuid="038d6396-73d9-4069-8fe8-c6e3d5954c62">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="af0e8191-971b-4b33-9dc9-a0f2ff1545e8">
+          <description><p>Runbooks cover detection, containment, eradication, and post-incident review.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="partial"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="c0cf38d8-0e64-4ef9-801d-164da530bd21" control-id="pe-3">
+      <prop name="implementation-status" value="not-applicable"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Physical Access Control"/>
+      <statement statement-id="pe-3_smt.a" uuid="f78addaa-9e13-4fee-98d2-52be67b180a9">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="7a75dca1-deaa-4df7-9fe0-44c08478a8dc">
+          <description><p>Inherited from the underlying hosting facility physical security boundary.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="not-applicable"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="b63db695-fc8e-4bd2-bb76-11e58503dcb9" control-id="ra-5">
+      <prop name="implementation-status" value="implemented"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Vulnerability Monitoring and Scanning"/>
+      <statement statement-id="ra-5_smt.a" uuid="7b2f07e3-9b1b-406e-b52e-6767b0fd90ae">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="379545d2-4ae3-4b7f-89c1-d558918bc136">
+          <description><p>Container images and hosts are scanned continuously for known vulnerabilities.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="implemented"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="2ef93ef9-337e-463e-bf02-8577a5335c9f" control-id="sc-7">
+      <prop name="implementation-status" value="implemented"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Boundary Protection"/>
+      <statement statement-id="sc-7_smt.a" uuid="977076c5-ee21-43a7-927a-edfaf8294d2c">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="d7d742e0-3fb6-45f8-8e11-b0a8f44d6e95">
+          <description><p>Ingress and egress traffic passes through inspected gateway subnets with deny-by-default rules.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="implemented"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="faefbaf5-5811-4c19-ad45-cd09e5358a2a" control-id="sc-8">
+      <prop name="implementation-status" value="implemented"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Transmission Confidentiality"/>
+      <statement statement-id="sc-8_smt.a" uuid="0e48eaa7-7382-4c77-901a-93808562fb70">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="a18de2c2-c91a-4c74-b274-31f6ca790761">
+          <description><p>All external and internal service connections require TLS 1.3 with managed certificates.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="implemented"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+    <implemented-requirement uuid="49342ff1-92db-4ee8-895b-ecfae144c1f6" control-id="si-2">
+      <prop name="implementation-status" value="alternative"/>
+      <prop name="control-title" ns="https://example.org/ns/oscal-ext" value="Flaw Remediation"/>
+      <statement statement-id="si-2_smt.a" uuid="e3c75646-893b-4540-bf22-70afeb8246ea">
+        <by-component component-uuid="6aaf4848-43ca-4900-aa20-6a351f725d7e" uuid="dc2147f5-834e-4840-b93e-699a699e58c4">
+          <description><p>Compensating runtime controls mitigate vulnerabilities pending scheduled patch windows.
+
+- Verified by automated checks.
+- Reviewed in v3.</p></description>
+          <implementation-status state="alternative"/>
+        </by-component>
+      </statement>
+    </implemented-requirement>
+  </control-implementation>
+</system-security-plan>

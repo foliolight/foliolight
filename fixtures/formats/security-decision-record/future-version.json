@@ -1,0 +1,433 @@
+{
+  "$schema": "https://fedramp.gov/schemas/fedramp-security-decision-record-schema-2027-01-15.json",
+  "certificationPackageOverviewUri": "https://example.com/packages/aster/certification-package-overview.json",
+  "metadata": {
+    "version": "2026.10",
+    "lastUpdated": "2026-10-15T12:00:00Z",
+    "updateSource": "Aster Example Cloud Compliance Automation"
+  },
+  "portsAndProtocols": [
+    {
+      "serviceName": "HTTPS API Gateway",
+      "portNumber": "443",
+      "transportProtocol": "TCP",
+      "encryption": "TLS 1.3",
+      "purpose": "Agency web console and REST API access."
+    },
+    {
+      "serviceName": "Internal Telemetry Mesh",
+      "portNumber": "8443-8450",
+      "transportProtocol": "TCP",
+      "encryption": "mTLS",
+      "purpose": "Service-to-service metrics and audit forwarding."
+    }
+  ],
+  "securityControls": [
+    {
+      "controlId": "AC-2",
+      "parameterValues": [
+        {
+          "parameterId": "ac-2_prm_1",
+          "parameterValue": "30 days"
+        }
+      ],
+      "controlImplementationStatus": "Implemented",
+      "controlImplementationDescription": "Centralized identity provisioning and periodic review."
+    },
+    {
+      "controlId": "RA-5",
+      "parameterValues": [
+        {
+          "parameterId": "ra-5_prm_1",
+          "parameterValue": "7 days"
+        }
+      ],
+      "controlImplementationStatus": "Partially Implemented",
+      "controlImplementationDescription": "Continuous container scanning active; legacy host migration underway."
+    }
+  ],
+  "fedRampRequirements": [
+    {
+      "frrID": "VER-CSO-001",
+      "frrImplementation": [
+        "Synthetic implementation narrative for VER-CSO-001 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [],
+      "frrAssessment": [],
+      "frrImplementationStatus": "Implemented"
+    },
+    {
+      "frrID": "SCN-CSO-001",
+      "frrImplementation": [
+        "Synthetic implementation narrative for SCN-CSO-001 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms SCN-CSO-001 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for SCN-CSO-001 with no exceptions."
+      ],
+      "frrImplementationStatus": "Partially Implemented"
+    },
+    {
+      "frrID": "CCM-CSO-001",
+      "frrImplementation": [
+        "Synthetic implementation narrative for CCM-CSO-001 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms CCM-CSO-001 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for CCM-CSO-001 with no exceptions."
+      ],
+      "frrImplementationStatus": "Not Implemented"
+    },
+    {
+      "frrID": "IEC-CSO-001",
+      "frrImplementation": [
+        "Synthetic implementation narrative for IEC-CSO-001 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms IEC-CSO-001 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for IEC-CSO-001 with no exceptions."
+      ]
+    },
+    {
+      "frrID": "SDR-CSO-001",
+      "frrImplementation": [
+        "Synthetic implementation narrative for SDR-CSO-001 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms SDR-CSO-001 policy enforcement."
+      ],
+      "frrAssessment": [],
+      "frrImplementationStatus": "Implemented"
+    },
+    {
+      "frrID": "MAS-CSO-001",
+      "frrImplementation": [
+        "Synthetic implementation narrative for MAS-CSO-001 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for MAS-CSO-001 with no exceptions."
+      ],
+      "frrImplementationStatus": "Partially Implemented"
+    },
+    {
+      "frrID": "VER-CSO-002",
+      "frrImplementation": [
+        "Synthetic implementation narrative for VER-CSO-002 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms VER-CSO-002 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for VER-CSO-002 with no exceptions."
+      ],
+      "frrImplementationStatus": "Not Implemented"
+    },
+    {
+      "frrID": "SCN-CSO-002",
+      "frrImplementation": [
+        "Synthetic implementation narrative for SCN-CSO-002 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms SCN-CSO-002 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for SCN-CSO-002 with no exceptions."
+      ]
+    },
+    {
+      "frrID": "CCM-CSO-002",
+      "frrImplementation": [
+        "Synthetic implementation narrative for CCM-CSO-002 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms CCM-CSO-002 policy enforcement."
+      ],
+      "frrAssessment": [],
+      "frrImplementationStatus": "Implemented"
+    },
+    {
+      "frrID": "IEC-CSO-002",
+      "frrImplementation": [
+        "Synthetic implementation narrative for IEC-CSO-002 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms IEC-CSO-002 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for IEC-CSO-002 with no exceptions."
+      ],
+      "frrImplementationStatus": "Partially Implemented"
+    },
+    {
+      "frrID": "SDR-CSO-002",
+      "frrImplementation": [
+        "Synthetic implementation narrative for SDR-CSO-002 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for SDR-CSO-002 with no exceptions."
+      ],
+      "frrImplementationStatus": "Not Implemented"
+    },
+    {
+      "frrID": "MAS-CSO-002",
+      "frrImplementation": [
+        "Synthetic implementation narrative for MAS-CSO-002 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms MAS-CSO-002 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for MAS-CSO-002 with no exceptions."
+      ]
+    },
+    {
+      "frrID": "VER-CSO-003",
+      "frrImplementation": [
+        "Synthetic implementation narrative for VER-CSO-003 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms VER-CSO-003 policy enforcement."
+      ],
+      "frrAssessment": [],
+      "frrImplementationStatus": "Implemented"
+    },
+    {
+      "frrID": "SCN-CSO-003",
+      "frrImplementation": [
+        "Synthetic implementation narrative for SCN-CSO-003 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms SCN-CSO-003 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for SCN-CSO-003 with no exceptions."
+      ],
+      "frrImplementationStatus": "Partially Implemented"
+    },
+    {
+      "frrID": "CCM-CSO-003",
+      "frrImplementation": [
+        "Synthetic implementation narrative for CCM-CSO-003 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms CCM-CSO-003 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for CCM-CSO-003 with no exceptions."
+      ],
+      "frrImplementationStatus": "Not Implemented"
+    },
+    {
+      "frrID": "IEC-CSO-003",
+      "frrImplementation": [
+        "Synthetic implementation narrative for IEC-CSO-003 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for IEC-CSO-003 with no exceptions."
+      ]
+    },
+    {
+      "frrID": "SDR-CSO-003",
+      "frrImplementation": [
+        "Synthetic implementation narrative for SDR-CSO-003 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms SDR-CSO-003 policy enforcement."
+      ],
+      "frrAssessment": [],
+      "frrImplementationStatus": "Implemented"
+    },
+    {
+      "frrID": "MAS-CSO-003",
+      "frrImplementation": [
+        "Synthetic implementation narrative for MAS-CSO-003 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms MAS-CSO-003 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for MAS-CSO-003 with no exceptions."
+      ],
+      "frrImplementationStatus": "Partially Implemented"
+    },
+    {
+      "frrID": "VER-CSO-004",
+      "frrImplementation": [
+        "Synthetic implementation narrative for VER-CSO-004 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms VER-CSO-004 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for VER-CSO-004 with no exceptions."
+      ],
+      "frrImplementationStatus": "Not Implemented"
+    },
+    {
+      "frrID": "SCN-CSO-004",
+      "frrImplementation": [
+        "Synthetic implementation narrative for SCN-CSO-004 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms SCN-CSO-004 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for SCN-CSO-004 with no exceptions."
+      ]
+    },
+    {
+      "frrID": "CCM-CSO-004",
+      "frrImplementation": [
+        "Synthetic implementation narrative for CCM-CSO-004 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [],
+      "frrAssessment": [],
+      "frrImplementationStatus": "Implemented"
+    },
+    {
+      "frrID": "IEC-CSO-004",
+      "frrImplementation": [
+        "Synthetic implementation narrative for IEC-CSO-004 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms IEC-CSO-004 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for IEC-CSO-004 with no exceptions."
+      ],
+      "frrImplementationStatus": "Partially Implemented"
+    },
+    {
+      "frrID": "SDR-CSO-004",
+      "frrImplementation": [
+        "Synthetic implementation narrative for SDR-CSO-004 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms SDR-CSO-004 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for SDR-CSO-004 with no exceptions."
+      ],
+      "frrImplementationStatus": "Not Implemented"
+    },
+    {
+      "frrID": "MAS-CSO-004",
+      "frrImplementation": [
+        "Synthetic implementation narrative for MAS-CSO-004 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms MAS-CSO-004 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for MAS-CSO-004 with no exceptions."
+      ]
+    },
+    {
+      "frrID": "VER-CSO-005",
+      "frrImplementation": [
+        "Synthetic implementation narrative for VER-CSO-005 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms VER-CSO-005 policy enforcement."
+      ],
+      "frrAssessment": [],
+      "frrImplementationStatus": "Implemented"
+    },
+    {
+      "frrID": "SCN-CSO-005",
+      "frrImplementation": [
+        "Synthetic implementation narrative for SCN-CSO-005 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for SCN-CSO-005 with no exceptions."
+      ],
+      "frrImplementationStatus": "Partially Implemented"
+    },
+    {
+      "frrID": "CCM-CSO-005",
+      "frrImplementation": [
+        "Synthetic implementation narrative for CCM-CSO-005 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms CCM-CSO-005 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for CCM-CSO-005 with no exceptions."
+      ],
+      "frrImplementationStatus": "Not Implemented"
+    },
+    {
+      "frrID": "IEC-CSO-005",
+      "frrImplementation": [
+        "Synthetic implementation narrative for IEC-CSO-005 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms IEC-CSO-005 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for IEC-CSO-005 with no exceptions."
+      ]
+    },
+    {
+      "frrID": "SDR-CSO-005",
+      "frrImplementation": [
+        "Synthetic implementation narrative for SDR-CSO-005 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms SDR-CSO-005 policy enforcement."
+      ],
+      "frrAssessment": [],
+      "frrImplementationStatus": "Implemented"
+    },
+    {
+      "frrID": "MAS-CSO-005",
+      "frrImplementation": [
+        "Synthetic implementation narrative for MAS-CSO-005 operated by Aster Example Cloud."
+      ],
+      "frrValidation": [
+        "Automated weekly verification confirms MAS-CSO-005 policy enforcement."
+      ],
+      "frrAssessment": [
+        "Independent assessor sampled evidence for MAS-CSO-005 with no exceptions."
+      ],
+      "frrImplementationStatus": "Partially Implemented"
+    }
+  ],
+  "keySecurityIndicators": [
+    {
+      "ksiId": "KSI-CNA-01",
+      "ksiImplementationStatus": "Implemented",
+      "ksiImplementation": [
+        "Immutable container builds deployed from signed manifests."
+      ],
+      "ksiValidation": [
+        "Daily admission controller policy checks."
+      ],
+      "ksiAssessment": [
+        "Assessor inspected deployment pipeline logs."
+      ],
+      "ksiTests": [
+        "Admission signature rejection test"
+      ],
+      "ksiEvidence": [
+        {
+          "evidenceType": "Log",
+          "evidenceDescription": "Admission controller summary output.",
+          "evidenceLocation": "https://example.com/evidence/ksi-cna-01.txt",
+          "evidenceText": "Verified 100% signed deployments in Q3 2026.",
+          "lastUpdated": "2026-10-10"
+        }
+      ]
+    }
+  ]
+}
