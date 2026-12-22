@@ -108,6 +108,7 @@ const FAILURES: Record<string, [string, string]> = {
   ],
   'setting-refused': ['That setting could not be changed.', 'Check the value and try again.'],
   cancelled: ['Opening was cancelled.', 'Open the file again when you are ready.'],
+  'no-view': ['This view is not installed any more.', 'Choose another view for this file.'],
 }
 
 const UNKNOWN: [string, string] = [

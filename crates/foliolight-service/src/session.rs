@@ -5,12 +5,15 @@
 //! thread, so the first page never waits for them.
 
 use crate::failure::{Answer, Failure};
+use crate::tables::Records;
 use foliolight_core::Limits;
+use foliolight_core::dataset::Definition;
 use foliolight_core::document::{Document, Format, Node, NodeRef, Notice, Shared};
 use foliolight_core::oscal::{self, Oscal};
 use foliolight_core::parsers::node::{Flow, Kind};
 use foliolight_core::source::{Stamp, hash_file, stamp};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -45,6 +48,8 @@ pub struct Session {
     cancelled: AtomicBool,
     /// The number of the newest search. Older ones stop.
     search: AtomicU64,
+    /// Records read for views, by view and dataset.
+    records: Mutex<HashMap<String, Arc<Records>>>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -70,6 +75,7 @@ impl Session {
             progress: AtomicU64::new(0),
             cancelled: AtomicBool::new(false),
             search: AtomicU64::new(0),
+            records: Mutex::default(),
         });
         let worker = Arc::clone(&session);
         std::thread::Builder::new()
@@ -131,6 +137,25 @@ impl Session {
     /// Stop reading ahead. Pages can still be asked for.
     pub fn cancel(&self) {
         self.cancelled.store(true, Relaxed);
+    }
+
+    /// Stop everything that still runs for this file.
+    pub fn close(&self) {
+        self.cancel();
+        self.stop_search();
+        lock(&self.records).values().for_each(|r| r.stop());
+    }
+
+    /// The records of a dataset. Reading them starts with the first request.
+    pub fn records(&self, key: String, definition: &Definition) -> Answer<Arc<Records>> {
+        let document = self.document()?;
+        let mut records = lock(&self.records);
+        if let Some(known) = records.get(&key) {
+            return Ok(Arc::clone(known));
+        }
+        let started = Records::start(document, definition.clone())?;
+        records.insert(key, Arc::clone(&started));
+        Ok(started)
     }
 
     pub fn document(&self) -> Answer<Shared> {

@@ -900,6 +900,16 @@ impl Document {
             return Ok(!stopped.get());
         }
         let fixed = steps.iter().take_while(|s| s.is_plain_name()).count();
+        // A single place is read alone, however large its neighbours are.
+        if fixed == steps.len() && self.format != Format::Xml {
+            for node in self.lists(steps)?.into_iter().flatten() {
+                if let Some(mut tree) = self.tree(node.at)? {
+                    tree.name = node.name;
+                    visit(tree, &[]);
+                }
+            }
+            return Ok(!stopped.get());
+        }
         let mut lead = fixed.min(steps.len() - 1);
         // XML attributes belong to their element and are not its children.
         if self.format == Format::Xml && steps[lead].is_attribute() {

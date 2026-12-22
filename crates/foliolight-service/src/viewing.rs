@@ -1,0 +1,736 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Showing an open file with a view: which views suit it, its records, the
+//! numbers on a dashboard, and one record in full.
+
+use crate::failure::{Answer, Failure};
+use crate::libraries::{self, LOOSE};
+use crate::session::{Session, at};
+use crate::tables::{conditions, now, unknown};
+use crate::{Service, read, shelf};
+use foliolight_core::condition::Condition;
+use foliolight_core::config::{Binding, BindingMatch};
+use foliolight_core::dataset::{Cell, Field, Group, GroupKind, Grouping, Measure, Table};
+use foliolight_core::detect::{Difference, Findings, Recognition};
+use foliolight_core::document::{Document, Format};
+use foliolight_core::fpath::Path as FPath;
+use foliolight_core::pack::{Installed, Shelf, Trust};
+use foliolight_core::parsers::node::Flow;
+use foliolight_core::parsers::root_scan::Budget;
+use foliolight_core::structure::Effort;
+use foliolight_core::tree::Tree;
+use foliolight_core::view::{Body, Chart, Dataset, Facts, Section, Shown, View, Widget};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+const MAX_ROWS: usize = 500;
+/// Groups shown for one field. The rest are counted together.
+const MAX_GROUPS: usize = 200;
+/// Values shown for one label, and items in one list or set of cards.
+const MAX_VALUES: usize = 200;
+
+#[derive(Deserialize)]
+struct OfView {
+    view: String,
+}
+
+#[derive(Deserialize)]
+struct OfSection {
+    view: String,
+    section: String,
+    #[serde(default)]
+    filters: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+struct Bind {
+    /// `None` forgets the choice.
+    view: Option<String>,
+    /// Only files with this name pattern, not the whole folder.
+    #[serde(default)]
+    pattern: Option<String>,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct RowsAsked {
+    pub view: String,
+    pub dataset: String,
+    #[serde(default)]
+    pub filters: Vec<Value>,
+    #[serde(default)]
+    pub search: String,
+    /// A field, and whether the largest comes first.
+    #[serde(default)]
+    pub sort: Option<(String, bool)>,
+    #[serde(default)]
+    pub fields: Vec<String>,
+    #[serde(default)]
+    from: usize,
+    #[serde(default)]
+    count: usize,
+}
+
+#[derive(Deserialize)]
+struct ValuesAsked {
+    view: String,
+    dataset: String,
+    field: String,
+    #[serde(default)]
+    filters: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+struct RecordAsked {
+    view: String,
+    section: String,
+    row: usize,
+}
+
+#[derive(Deserialize)]
+struct CheckAsked {
+    format: String,
+}
+
+/// A value for the window. Not stated is null, and a value of the wrong type
+/// is marked, so neither can be mistaken for the real thing.
+fn cell(cell: &Cell) -> Value {
+    match cell {
+        Cell::Missing => Value::Null,
+        Cell::Unreadable(text) => json!({ "unreadable": text }),
+        _ => json!(cell.text()),
+    }
+}
+
+fn group(found: &Group) -> Value {
+    json!({
+        "kind": match found.kind {
+            GroupKind::Value => "value",
+            GroupKind::NotStated => "not-stated",
+            GroupKind::Unreadable => "unreadable",
+        },
+        "value": found.value,
+        "rows": found.rows,
+        "measure": found.measure,
+        "filter": found.condition.to_json(),
+        "parts": found.parts.iter().map(group).collect::<Vec<_>>(),
+    })
+}
+
+fn field_type(field: &Field) -> &'static str {
+    use foliolight_core::dataset::FieldType;
+    match field.kind {
+        FieldType::Text | FieldType::Family => "text",
+        FieldType::Number | FieldType::Count => "number",
+        FieldType::Boolean => "boolean",
+        FieldType::Date => "date",
+    }
+}
+
+fn describe_dataset(dataset: &Dataset) -> Value {
+    let fields = dataset.definition.fields.iter();
+    let fields =
+        fields.map(|f| json!({"id": f.id, "label": dataset.label(&f.id), "type": field_type(f)}));
+    let derived = dataset.definition.derived.iter();
+    let derived =
+        derived.map(|d| json!({"id": d.id, "label": dataset.label(&d.id), "type": "text"}));
+    json!({
+        "id": dataset.id,
+        "label": dataset.label,
+        "key": dataset.key,
+        "fields": fields.chain(derived).collect::<Vec<_>>(),
+    })
+}
+
+fn describe_view(installed: &Installed) -> Value {
+    json!({
+        "id": installed.view.id,
+        "name": installed.view.name,
+        "description": installed.view.description,
+        "version": installed.view.version,
+        "pack": installed.pack,
+        "own": installed.pack.is_none(),
+        "trust": match installed.trust {
+            Trust::BuiltIn => "built-in",
+            Trust::Signed => "signed",
+            Trust::Pinned => "pinned",
+            Trust::Unsigned => "unsigned",
+        },
+    })
+}
+
+fn plain(tree: &Tree) -> Value {
+    tree.scalar().map_or_else(|| tree.to_json(), |t| json!(t))
+}
+
+/// Every value a path leads to. Lists give their items.
+fn values(path: &FPath, record: &Tree) -> Vec<Value> {
+    let found = path.select(record).into_iter();
+    let each = found.flat_map(|tree| match tree.kind {
+        foliolight_core::parsers::node::Kind::Array => tree.children.iter().collect(),
+        _ => vec![tree],
+    });
+    let each = each.map(plain).filter(|v| !is_empty(v));
+    each.take(MAX_VALUES).collect()
+}
+
+fn is_empty(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::String(text) => text.trim().is_empty(),
+        Value::Array(items) => items.is_empty(),
+        Value::Object(fields) => fields.is_empty(),
+        _ => false,
+    }
+}
+
+fn in_record(fields: &[Shown], record: &Tree) -> Value {
+    let each = fields.iter().map(|f| {
+        let mut value = json!(f);
+        value["values"] = json!(values(&f.path, record));
+        value
+    });
+    each.collect()
+}
+
+/// Values a path leads to from the top of the file.
+fn from_top(document: &Document, path: &FPath) -> Answer<Vec<Value>> {
+    let mut found = Vec::new();
+    document.records(path, &mut |tree| {
+        let value = plain(&tree);
+        if !is_empty(&value) {
+            found.push(value);
+        }
+        if found.len() < MAX_VALUES {
+            Flow::Continue
+        } else {
+            Flow::Stop
+        }
+    })?;
+    Ok(found)
+}
+
+fn difference(found: &Difference) -> Value {
+    match found {
+        Difference::Missing(field) => json!({"kind": "missing", "field": field}),
+        Difference::WrongType { field, found } => json!({
+            "kind": "wrong-type", "field": field, "found": crate::session::kind_name(*found),
+        }),
+        Difference::Unknown(field) => json!({"kind": "unknown", "field": field}),
+    }
+}
+
+/// What a file looks like, for the window.
+pub fn describe_findings(shelf: &Shelf, findings: &Findings) -> Value {
+    let name = |id: &str| {
+        let found = shelf.known.format(id);
+        found.map_or_else(|| id.to_owned(), |f| f.name.clone())
+    };
+    let mut value = match &findings.recognition {
+        Recognition::Matches { format } => json!({
+            "result": if findings.issues.is_empty() { "matches" } else { "looks-like" },
+            "formats": [{"id": format, "name": name(format), "differences": []}],
+            "partial": false,
+        }),
+        Recognition::LooksLike {
+            candidates,
+            partial,
+        } => json!({
+            "result": "looks-like",
+            "formats": candidates.iter().map(|c| json!({
+                "id": c.format,
+                "name": name(&c.format),
+                "differences": c.differences.iter().map(difference).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+            "partial": partial,
+        }),
+        Recognition::NotRecognized => {
+            json!({"result": "not-recognized", "formats": [], "partial": false})
+        }
+    };
+    value["otherVersion"] = json!(findings.other_version);
+    let issues = findings.issues.iter().take(20);
+    value["issues"] = issues.map(issue).collect();
+    value
+}
+
+fn issue(issue: &foliolight_core::structure::Issue) -> Value {
+    json!({"address": issue.address, "line": issue.line, "message": issue.message})
+}
+
+/// Formats a file has the structure of, as view rules see it. A file that only
+/// resembles a format is offered its view, and the window says how it differs.
+fn structures(findings: &Findings) -> Vec<String> {
+    match &findings.recognition {
+        Recognition::Matches { format } => vec![format.clone()],
+        Recognition::LooksLike { candidates, .. } => {
+            candidates.iter().map(|c| c.format.clone()).collect()
+        }
+        Recognition::NotRecognized => Vec::new(),
+    }
+}
+
+/// How a file compares with the known formats, and the views made for it.
+pub fn suit<'s>(
+    shelf: &'s Shelf,
+    document: &Document,
+    file_name: &str,
+    document_type: Option<&str>,
+) -> Answer<(Findings, Vec<&'s Installed>)> {
+    let budget = Budget::default();
+    let findings = shelf.known.examine(document, &budget)?;
+    let root = document.root_fields(&budget)?;
+    let declared = document.declared_schema(&root)?;
+    let oscal = foliolight_core::oscal::identify(document).ok().flatten();
+    let matching = shelf.matching(&Facts {
+        document,
+        file_name,
+        document_type,
+        oscal: oscal.as_ref(),
+        root: &root,
+        declared: declared.as_deref(),
+        structures: &structures(&findings),
+    })?;
+    Ok((findings, matching))
+}
+
+fn find_view<'s>(shelf: &'s Shelf, id: &str) -> Answer<&'s View> {
+    let found = shelf.get(id).map(|i| &i.view);
+    found.ok_or_else(|| Failure::with("no-view", id))
+}
+
+fn find_dataset<'v>(view: &'v View, id: &str) -> Answer<&'v Dataset> {
+    let found = view.dataset(id);
+    found.ok_or_else(|| Failure::with("bad-request", format!("no dataset {id}")))
+}
+
+fn find_section<'v>(view: &'v View, id: &str) -> Answer<&'v Section> {
+    let found = view.sections().into_iter().find(|s| s.id == id);
+    found.ok_or_else(|| Failure::with("bad-request", format!("no section {id}")))
+}
+
+fn waiting(read: u64) -> Value {
+    json!({ "waiting": true, "read": read })
+}
+
+/// Rows a question selects, in order.
+pub fn select(table: &Table, dataset: &Dataset, asked: &RowsAsked) -> Answer<Vec<u32>> {
+    let mut mask = table
+        .select(&conditions(&asked.filters)?)
+        .map_err(unknown)?;
+    let text = asked.search.trim();
+    if !text.is_empty() {
+        let fields = dataset.definition.fields.iter().map(|f| f.id.as_str());
+        let derived = dataset.definition.derived.iter().map(|d| d.id.as_str());
+        let fields: Vec<&str> = fields.chain(derived).collect();
+        let found = table.search(text, &fields).map_err(unknown)?;
+        for (slot, fits) in mask.iter_mut().zip(found) {
+            *slot &= fits;
+        }
+    }
+    let sort = asked.sort.as_ref().map(|(f, down)| (f.as_str(), *down));
+    table.rows(&mask, sort).map_err(unknown)
+}
+
+fn widget(table: &Table, widget: &Widget, base: &Condition) -> Answer<Value> {
+    let mut all = vec![base.clone()];
+    all.extend(widget.filter.clone());
+    let before = table.select(base).map_err(unknown)?;
+    let mask = table.select(&Condition::All(all)).map_err(unknown)?;
+    let count = |mask: &[bool]| mask.iter().filter(|m| **m).count();
+    let mut value = json!({"rows": count(&mask), "total": count(&before)});
+    let Some(by) = &widget.group else {
+        if widget.chart == Chart::Table {
+            let sort = widget.sort.as_ref().map(|(f, down)| (f.as_str(), *down));
+            let rows = table.rows(&mask, sort).map_err(unknown)?;
+            let most = widget.limit.unwrap_or(10) as usize;
+            let fields: Vec<String> = widget.columns.iter().map(|c| c.field.clone()).collect();
+            let rows = rows.into_iter().take(most);
+            let rows = rows.map(|row| one_row(table, row, &fields));
+            value["table"] = rows.collect::<Answer<_>>()?;
+        } else {
+            value["measure"] = json!(table.measure(&mask, &widget.measure).map_err(unknown)?);
+        }
+        return Ok(value);
+    };
+    let grouping = |field: &String, order: &Vec<String>, bucket| Grouping {
+        field: field.clone(),
+        bucket,
+        order: order.clone(),
+    };
+    let first = grouping(by, &widget.order, widget.bucket);
+    let then = widget.then.as_ref();
+    let then = then.map(|f| grouping(f, &widget.then_order, None));
+    let groups = table
+        .groups(&mask, &first, then.as_ref(), &widget.measure)
+        .map_err(unknown)?;
+    let most = widget
+        .limit
+        .map_or(MAX_GROUPS, |l| (l as usize).min(MAX_GROUPS));
+    let left: usize = groups.iter().skip(most).map(|g| g.rows).sum();
+    value["groups"] = groups.iter().take(most).map(group).collect();
+    // Never leave records out of a chart without saying so.
+    value["left"] = json!({"groups": groups.len().saturating_sub(most), "rows": left});
+    value["counts"] = json!(widget.measure == Measure::Count);
+    Ok(value)
+}
+
+fn one_row(table: &Table, row: u32, fields: &[String]) -> Answer<Value> {
+    let place = table.place(row as usize);
+    let cells = fields
+        .iter()
+        .map(|f| table.cell(row as usize, f).map(cell).map_err(unknown));
+    Ok(json!({
+        "row": row,
+        "line": place.line,
+        "cells": cells.collect::<Answer<Vec<_>>>()?,
+    }))
+}
+
+impl Service {
+    /// Every view in use. Built when first needed and again after a change.
+    pub(crate) fn shelf(&self) -> Arc<Shelf> {
+        let mut state = self.state();
+        if let Some(shelf) = &state.shelf {
+            return Arc::clone(shelf);
+        }
+        let data = self.folders.data.as_deref();
+        let shelf = Arc::new(shelf::build(&state.settings.config, data));
+        state.shelf = Some(Arc::clone(&shelf));
+        shelf
+    }
+
+    pub(crate) fn view_call(&self, command: &str, args: Value) -> Answer<Value> {
+        let session = self.session(&args)?;
+        match command {
+            "views" => self.views(&session),
+            "bindView" => self.bind(&session, read(args)?),
+            "view" => self.view(&session, &read::<OfView>(args)?.view),
+            "rows" => self.rows(&session, &read(args)?),
+            "values" => self.values(&session, &read(args)?),
+            "dashboard" => self.dashboard(&session, &read(args)?),
+            "record" => self.record(&session, &read(args)?),
+            "section" => self.section(&session, &read(args)?),
+            "structure" => self.structure(&session, &read(args)?),
+            _ => Err(Failure::with("unknown-command", command)),
+        }
+    }
+
+    /// The table of a dataset, or how far reading it has come.
+    pub(crate) fn table(
+        &self,
+        session: &Session,
+        view: &View,
+        dataset: &Dataset,
+    ) -> Answer<Result<Arc<Table>, u64>> {
+        self.records(session, view, dataset)?.table()
+    }
+
+    pub(crate) fn records(
+        &self,
+        session: &Session,
+        view: &View,
+        dataset: &Dataset,
+    ) -> Answer<Arc<crate::tables::Records>> {
+        let key = format!("{}@{} {}", view.id, view.version, dataset.id);
+        session.records(key, &dataset.definition)
+    }
+
+    /// Views for this file, best first, and the one its folder uses.
+    fn views(&self, session: &Session) -> Answer<Value> {
+        let document = session.document()?;
+        let shelf = self.shelf();
+        let place = self.place(&session.library)?;
+        let (_, inside) = place.split(&session.relative);
+        let folder = inside.rsplit_once('/').map_or("", |p| p.0);
+        let types: Vec<&str> = folder.split('/').filter(|n| !n.is_empty()).collect();
+        let document_type = place.rules.document_type(&types);
+        let name = session.relative.rsplit('/').next().unwrap_or_default();
+        let (findings, matching) = suit(&shelf, &document, name, document_type)?;
+        let bound = {
+            let state = self.state();
+            let config = &state.settings.config;
+            libraries::binding(config, &place, &session.relative).map(|b| {
+                json!({
+                    "view": b.schema,
+                    "pattern": b.matches.file_glob,
+                    "installed": shelf.get(&b.schema).is_some(),
+                })
+            })
+        };
+        Ok(json!({
+            "recognition": describe_findings(&shelf, &findings),
+            "matching": matching.iter().map(|v| &v.view.id).collect::<Vec<_>>(),
+            "all": shelf.views.iter().map(describe_view).collect::<Vec<_>>(),
+            "bound": bound,
+            // A file opened on its own has no folder to remember a view for.
+            "canBind": !session.library.starts_with(LOOSE),
+        }))
+    }
+
+    /// Remember a view for the folder of this file, in the app only.
+    fn bind(&self, session: &Session, args: Bind) -> Answer<Value> {
+        if session.library.starts_with(LOOSE) {
+            return Err(Failure::new("setting-refused"));
+        }
+        if let Some(view) = &args.view {
+            find_view(&self.shelf(), view)?;
+        }
+        let place = self.place(&session.library)?;
+        self.bind_folder(&place, &session.relative, args.view, args.pattern);
+        Ok(Value::Null)
+    }
+
+    pub(crate) fn bind_folder(
+        &self,
+        place: &libraries::Place,
+        file: &str,
+        view: Option<String>,
+        pattern: Option<String>,
+    ) {
+        let (csp, inside) = place.split(file);
+        let folder = inside.rsplit_once('/').map_or("", |p| p.0);
+        let matches = BindingMatch {
+            library: place.id.clone(),
+            csp,
+            folder: folder.to_owned(),
+            document_type: None,
+            file_glob: pattern,
+        };
+        let mut state = self.state();
+        let mut config = state.settings.config.clone();
+        if let Some(schema) = view {
+            config.schema_bindings.retain(|b| b.matches != matches);
+            config.schema_bindings.push(Binding { matches, schema });
+        } else {
+            // Forget whatever decided the view of this file.
+            let used = libraries::binding(&config, place, file).cloned();
+            config.schema_bindings.retain(|b| Some(b) != used.as_ref());
+        }
+        self.store(&mut state, config);
+    }
+
+    /// The layout of a view, with what the file says about itself.
+    fn view(&self, session: &Session, id: &str) -> Answer<Value> {
+        let document = session.document()?;
+        let shelf = self.shelf();
+        let installed = shelf.get(id).ok_or_else(|| Failure::with("no-view", id))?;
+        let view = &installed.view;
+        let summary = view.summary.iter().map(|shown| {
+            let mut value = json!(shown);
+            value["values"] = json!(from_top(&document, &shown.path)?);
+            Ok(value)
+        });
+        let mut layout = json!(view);
+        layout["summary"] = summary.collect::<Answer<_>>()?;
+        let title = match &view.title {
+            Some(path) => from_top(&document, path)?.into_iter().next(),
+            None => None,
+        };
+        for page in layout["pages"].as_array_mut().into_iter().flatten() {
+            keep_format(&mut page["sections"], view, document.format);
+        }
+        let mut fit = json!(view.fits(&document)?);
+        let new = fit["new"].as_array().into_iter().flatten();
+        let new = new.filter_map(Value::as_str);
+        let new = new.map(|n| json!({"name": n, "label": shelf::words(n)}));
+        fit["new"] = new.collect();
+        Ok(json!({
+            "about": describe_view(installed),
+            "title": title,
+            "layout": layout,
+            "datasets": view.datasets.iter().map(describe_dataset).collect::<Vec<_>>(),
+            "fit": fit,
+            "today": now(),
+        }))
+    }
+
+    fn rows(&self, session: &Session, asked: &RowsAsked) -> Answer<Value> {
+        let shelf = self.shelf();
+        let view = find_view(&shelf, &asked.view)?;
+        let dataset = find_dataset(view, &asked.dataset)?;
+        let records = self.records(session, view, dataset)?;
+        let table = match records.table()? {
+            Ok(table) => table,
+            Err(read) => return Ok(waiting(read)),
+        };
+        let question = json!([asked.filters, asked.search, asked.sort]).to_string();
+        let rows = records.rows(question, || select(&table, dataset, asked))?;
+        let page = rows.iter().skip(asked.from).take(asked.count.min(MAX_ROWS));
+        let page = page.map(|row| one_row(&table, *row, &asked.fields));
+        Ok(json!({
+            "total": rows.len(),
+            "all": table.len(),
+            "rows": page.collect::<Answer<Vec<_>>>()?,
+        }))
+    }
+
+    /// The values of one field with how many records have each.
+    fn values(&self, session: &Session, asked: &ValuesAsked) -> Answer<Value> {
+        let shelf = self.shelf();
+        let view = find_view(&shelf, &asked.view)?;
+        let dataset = find_dataset(view, &asked.dataset)?;
+        let table = match self.table(session, view, dataset)? {
+            Ok(table) => table,
+            Err(read) => return Ok(waiting(read)),
+        };
+        let mask = table
+            .select(&conditions(&asked.filters)?)
+            .map_err(unknown)?;
+        let by = Grouping {
+            field: asked.field.clone(),
+            bucket: None,
+            order: Vec::new(),
+        };
+        let groups = table
+            .groups(&mask, &by, None, &Measure::Count)
+            .map_err(unknown)?;
+        Ok(json!({
+            "groups": groups.iter().take(MAX_GROUPS).map(group).collect::<Vec<_>>(),
+            "more": groups.len().saturating_sub(MAX_GROUPS),
+        }))
+    }
+
+    fn dashboard(&self, session: &Session, asked: &OfSection) -> Answer<Value> {
+        let shelf = self.shelf();
+        let view = find_view(&shelf, &asked.view)?;
+        let section = find_section(view, &asked.section)?;
+        let (Body::Dashboard { widgets, .. }, Some(dataset)) = (&section.body, &section.dataset)
+        else {
+            return Err(Failure::with("bad-request", "not a dashboard"));
+        };
+        let dataset = find_dataset(view, dataset)?;
+        let table = match self.table(session, view, dataset)? {
+            Ok(table) => table,
+            Err(read) => return Ok(waiting(read)),
+        };
+        let mut base = vec![conditions(&asked.filters)?];
+        base.extend(section.filter.clone());
+        let base = Condition::All(base);
+        let widgets = widgets.iter().map(|w| widget(&table, w, &base));
+        Ok(json!({"all": table.len(), "widgets": widgets.collect::<Answer<Vec<_>>>()?}))
+    }
+
+    /// One record in full, read again from the file.
+    fn record(&self, session: &Session, asked: &RecordAsked) -> Answer<Value> {
+        let document = session.document()?;
+        let shelf = self.shelf();
+        let view = find_view(&shelf, &asked.view)?;
+        let section = find_section(view, &asked.section)?;
+        let (Body::Table(body), Some(dataset)) = (&section.body, &section.dataset) else {
+            return Err(Failure::with("bad-request", "not a table"));
+        };
+        let dataset = find_dataset(view, dataset)?;
+        let table = match self.table(session, view, dataset)? {
+            Ok(table) => table,
+            Err(read) => return Ok(waiting(read)),
+        };
+        if asked.row >= table.len() {
+            return Err(Failure::with("bad-request", "no such row"));
+        }
+        let place = table.place(asked.row);
+        let mut way = document.locate(place.start, place.line)?;
+        // The way can lead on to the first value inside the record.
+        let own = way.iter().skip(1).position(|(_, n)| n.start == place.start);
+        if document.format != Format::Csv {
+            way.truncate(own.map_or(1, |i| i + 2));
+        }
+        let address: String = way
+            .iter()
+            .filter(|(_, n)| !n.step.is_empty())
+            .map(|(_, n)| format!("/{}", n.step))
+            .collect();
+        let node = way.last().map(|(_, n)| n.at);
+        let tree = match node {
+            Some(node) => document.tree(at(node.id, node.line))?,
+            None => None,
+        };
+        let tree = tree.ok_or_else(|| Failure::new("too-large"))?;
+        // A table without a detail list shows its own columns in full.
+        let fields = if body.detail.is_empty() {
+            let columns = body.columns.iter().map(|c| {
+                let mut value = json!(c);
+                let found = table.cell(asked.row, &c.field).map_err(unknown)?;
+                value["values"] = match cell(found) {
+                    Value::Null => json!([]),
+                    found => json!([found]),
+                };
+                Ok(value)
+            });
+            columns.collect::<Answer<Value>>()?
+        } else {
+            in_record(&body.detail, &tree)
+        };
+        let title = match &dataset.key {
+            Some(key) => cell(table.cell(asked.row, key).map_err(unknown)?),
+            None => Value::Null,
+        };
+        Ok(json!({
+            "row": asked.row,
+            "title": title,
+            "line": place.line,
+            "address": address,
+            "fields": fields,
+        }))
+    }
+
+    /// The content of a section that is not about a dataset.
+    fn section(&self, session: &Session, asked: &OfSection) -> Answer<Value> {
+        let document = session.document()?;
+        let shelf = self.shelf();
+        let view = find_view(&shelf, &asked.view)?;
+        let section = find_section(view, &asked.section)?;
+        let mut items = Vec::new();
+        let mut more = false;
+        document.records(&section.source, &mut |tree| {
+            if items.len() == MAX_VALUES {
+                more = true;
+                return Flow::Stop;
+            }
+            items.push(match &section.body {
+                Body::Fields { fields } | Body::Cards { fields } => {
+                    json!({"line": tree.line, "fields": in_record(fields, &tree)})
+                }
+                _ => json!({"line": tree.line, "value": plain(&tree)}),
+            });
+            Flow::Continue
+        })?;
+        items.retain(|i| i["fields"].is_array() || !is_empty(&i["value"]));
+        Ok(json!({ "items": items, "more": more }))
+    }
+
+    /// Compare the whole file with a published schema. For information only.
+    fn structure(&self, session: &Session, asked: &CheckAsked) -> Answer<Value> {
+        let document = session.document()?;
+        let shelf = self.shelf();
+        let format = shelf.known.format(&asked.format);
+        let format = format.ok_or_else(|| Failure::with("no-view", &asked.format))?;
+        let checker = shelf.known.checker(&asked.format);
+        let checker = checker.ok_or_else(|| Failure::with("no-view", &asked.format))?;
+        let report = checker.check(&document, Effort::FULL)?;
+        Ok(json!({
+            "name": format.name,
+            "schema": format.schema_id,
+            "issues": report.issues.iter().map(issue).collect::<Vec<_>>(),
+            "more": report.more,
+            "sampled": report.sampled,
+            "partial": report.incomplete_schema,
+        }))
+    }
+}
+
+/// Leave out sections meant for another format.
+fn keep_format(sections: &mut Value, view: &View, format: Format) {
+    let Some(list) = sections.as_array_mut() else {
+        return;
+    };
+    list.retain(|s| {
+        let id = s["id"].as_str().unwrap_or_default();
+        let found = view.sections().into_iter().find(|v| v.id == id);
+        found.is_none_or(|v| v.formats.is_empty() || v.formats.contains(&format))
+    });
+    for section in list {
+        keep_format(&mut section["sections"], view, format);
+    }
+}

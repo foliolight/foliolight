@@ -12,7 +12,10 @@ mod host;
 mod images;
 mod libraries;
 mod session;
+mod shelf;
+mod tables;
 pub mod verify;
+mod viewing;
 
 pub use failure::{Answer, Failure};
 pub use folders::Folders;
@@ -21,6 +24,7 @@ pub use host::Host;
 use foliolight_core::config::{self, Library, Loaded, UnknownTypes};
 use foliolight_core::document::{Document, Node, Shared};
 use foliolight_core::launch::{Link, Verdict, classify, classify_link};
+use foliolight_core::pack::Shelf;
 use foliolight_core::parsers::yaml;
 use foliolight_core::{Limits, yaml_write::to_yaml};
 use libraries::{Dates, LOOSE, Place, pin_key};
@@ -49,6 +53,7 @@ struct State {
     /// File types the user agreed to open since the app started.
     agreed: HashSet<String>,
     save_problem: bool,
+    shelf: Option<Arc<Shelf>>,
 }
 
 pub struct Service {
@@ -114,6 +119,7 @@ impl Service {
                 sessions: HashMap::new(),
                 agreed: HashSet::new(),
                 save_problem: false,
+                shelf: None,
             }),
             dates: Dates::default(),
             next: AtomicU64::new(1),
@@ -145,8 +151,7 @@ impl Service {
             "close" => {
                 let id = read::<OfSession>(args)?.session;
                 if let Some(session) = self.state().sessions.remove(&id) {
-                    session.cancel();
-                    session.stop_search();
+                    session.close();
                 }
                 Ok(Value::Null)
             }
@@ -195,6 +200,8 @@ impl Service {
                 self.host.reveal(&path)?;
                 Ok(Value::Null)
             }
+            "views" | "bindView" | "view" | "rows" | "values" | "dashboard" | "record"
+            | "section" | "structure" => self.view_call(command, args),
             _ => Err(Failure::with("unknown-command", command)),
         }
     }
@@ -218,6 +225,7 @@ impl Service {
     /// apply until the app closes, and `state` says so.
     fn store(&self, state: &mut State, config: config::Config) {
         state.settings.config = config;
+        state.shelf = None;
         // Files opened on their own are not in the settings, so keep those.
         state.places.retain(|id, _| id.starts_with(LOOSE));
         if let Some(data) = &self.folders.data {

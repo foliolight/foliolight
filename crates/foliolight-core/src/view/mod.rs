@@ -6,10 +6,12 @@
 //! the app never meets a field that does not exist.
 
 mod extend;
+mod fit;
 mod matching;
 mod read;
 
 pub use extend::extend;
+pub use fit::{Fits, Outcome};
 pub use matching::Facts;
 pub use read::{base_of, humanize, parse};
 
