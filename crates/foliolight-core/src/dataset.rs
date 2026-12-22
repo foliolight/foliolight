@@ -26,6 +26,8 @@ pub enum FieldType {
     Date,
     /// How many nodes the path selects.
     Count,
+    /// What an identifier starts with, such as AC for AC-2.1.
+    Family,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -182,6 +184,13 @@ fn first_text(tree: &Tree, out: &mut Vec<String>) {
     }
 }
 
+/// The letters an identifier starts with.
+fn family(id: &str) -> String {
+    let id = id.trim();
+    let end = id.find(|c: char| !c.is_alphabetic()).unwrap_or(id.len());
+    if end == 0 { id } else { &id[..end] }.to_uppercase()
+}
+
 /// Read a date written in a stated format, such as `MM/DD/YYYY` or `D.M.YYYY`.
 fn parse_format(text: &str, format: &str) -> Option<i64> {
     let (mut year, mut month, mut day) = (None, None, None);
@@ -250,6 +259,7 @@ impl Field {
         let word = text.trim();
         let typed = match self.kind {
             FieldType::Text | FieldType::Count => return Cell::Text(text),
+            FieldType::Family => return Cell::Text(family(&texts[0])),
             _ if !single => None,
             FieldType::Number => word
                 .parse::<f64>()

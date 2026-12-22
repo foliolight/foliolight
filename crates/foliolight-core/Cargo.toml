@@ -18,6 +18,7 @@ jsonschema = { version = "0.67.0", default-features = false }
 quick-xml = "0.43"
 regex = "1.13"
 saphyr-parser = "0.4.1"
+semver = { version = "1.0.28", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 sha2 = "0.11.3"

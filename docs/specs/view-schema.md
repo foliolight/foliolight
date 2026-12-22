@@ -64,13 +64,14 @@ Available conditions:
 | Condition | Meaning |
 | --- | --- |
 | `formats` | Detected format must be one of these. |
+| `structure` | The file was recognized as this known format from its top-level fields (see [bundled-program-schemas](bundled-program-schemas.md#4-detection-and-version-choice)). The value is a format ID from the pack. |
 | `oscal` | OSCAL model and optional version range. |
 | `rootKey` | JSON or YAML root key equals this value. |
 | `rootElement` | XML root element, with optional `namespace`. |
 | `jsonSchemaId` | The file's `$schema` value equals this string, or matches it as a glob (for example `https://example.org/schemas/*/vuln-report*.json`), so one view can cover several published versions. The value is only compared as text; it is never fetched. |
 | `csvHeaders` | CSV only: `{ includes: [...] }` or `{ equals: [...] }`, compared case-insensitively with the header row. This is usually the only match rule a CSV view needs. |
-| `exists` | An FPath resolves to at least one node. Evaluated on the first 64 KB only, to keep matching cheap. |
-| `equals` | `{ path, value }`: an FPath resolves to this scalar. Same 64 KB rule. |
+| `exists` | An FPath resolves to at least one node. At most 200 candidates are looked at, to keep matching cheap. |
+| `equals` | `{ path, value }`: an FPath resolves to this scalar. Same limit. |
 | `fileGlob` | File name glob. |
 | `documentTypes` | Library document type. |
 
@@ -182,7 +183,7 @@ datasets:
 
 Condition operators (fixed list, no expressions): `equals`, `notEquals`, `in`, `notIn`, `exists`, `missing`, `before`, `after`, `between` (dates and numbers), `contains` (text, case-insensitive), combined with `all`, `any`, and `not`. Nesting depth is limited to 4. `today` is the only built-in relative value, plus offsets such as `today-30d`.
 
-Field `type` values: `text` (default), `number`, `boolean`, `date`, `datetime`. Values that do not convert are counted as "Unparseable" instead of being dropped silently.
+Field `type` values: `text` (default), `number`, `boolean`, `date`, `datetime`, `count` (how many nodes the path selects), and `family` (the letters an identifier starts with, such as AC for AC-2.1). Values that do not convert are counted as "Unparseable" instead of being dropped silently.
 
 Mainly for CSV, a field can use `column: <header>` instead of `path`. Type conversion can be told how the file writes values: `formats` for dates (for example `["MM/DD/YYYY", "YYYY-MM-DD"]`, tried in order) and `true` and `false` lists for booleans (for example `true: [Yes, Y, TRUE]`). See [parsers-and-formats Section 9A](parsers-and-formats.md#9a-csv-as-a-machine-readable-input).
 
@@ -288,7 +289,7 @@ Formatters come from a fixed list. Schemas cannot define new ones.
 | `enum-label` | Map raw values to labels via `enumLabels` |
 | `badge` | Text plus an icon from a fixed palette (`success`, `warning`, `danger`, `info`, `neutral`). Never color alone. |
 | `control-id` | Uppercase display and natural sort (AC-2 before AC-10) |
-| `control-family` | Derives a family from a control ID (AC-2.1 becomes AC) |
+| `control-family` | The letters a control ID starts with (AC-2.1 becomes AC) |
 | `uuid-link` | Resolves a UUID in the same document and links to it |
 | `file-link` | Relative path shown as a safe launch link |
 | `url` | Shown as text with a copy action, per link policy |

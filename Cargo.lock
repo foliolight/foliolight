@@ -1129,6 +1129,7 @@ dependencies = [
  "quick-xml 0.43.0",
  "regex",
  "saphyr-parser",
+ "semver",
  "serde",
  "serde_json",
  "sha2",

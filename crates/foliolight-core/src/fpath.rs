@@ -206,6 +206,12 @@ impl Path {
     }
 }
 
+impl serde::Serialize for Path {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_str(&self.text)
+    }
+}
+
 impl Step {
     pub(crate) fn is_plain_name(&self) -> bool {
         matches!(self.name, Name::Exact(_)) && self.filters.is_empty()

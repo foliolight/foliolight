@@ -26,6 +26,7 @@ pub mod source;
 pub mod structure;
 pub mod tree;
 pub mod versions;
+pub mod view;
 pub mod yaml_write;
 
 pub use error::{ReadError, Reason};
