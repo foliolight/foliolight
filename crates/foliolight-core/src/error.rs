@@ -15,6 +15,8 @@ pub enum Reason {
     Dtd,
     /// An XML entity other than the five built-in ones. Blocked for safety.
     Entity,
+    /// A YAML anchor or alias. Blocked for safety.
+    Alias,
     UnexpectedEnd,
     Syntax,
     Io,

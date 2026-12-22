@@ -6,11 +6,15 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
+pub mod dates;
 pub mod detect;
 pub mod error;
+pub mod library;
 pub mod limits;
 pub mod open;
 pub mod parsers;
+pub mod paths;
+pub mod versions;
 
 pub use error::{ReadError, Reason};
 pub use limits::Limits;
