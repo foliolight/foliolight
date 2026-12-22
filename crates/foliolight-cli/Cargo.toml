@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "foliolight-cli"
+description = "Foliolight for scripts: identify and hash files, check a library."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+clap = { version = "4", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
+foliolight-core = { path = "../foliolight-core" }
+foliolight-service = { path = "../foliolight-service" }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+
+[dev-dependencies]
+tempfile = "3.27"
+
+[lints]
+workspace = true

@@ -111,7 +111,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let file = File::open(&path)?;
             let go = &mut |_| Flow::Continue;
             let index = if json {
-                json_index::build(file, &limits, go)
+                json_index::build(file, &limits, go).map(|built| built.map(|b| b.0))
             } else {
                 xml::build(file, &limits, go)
             };

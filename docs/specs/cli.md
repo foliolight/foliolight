@@ -2,6 +2,8 @@
 
 Status: Draft v0.1.
 
+Built so far: `detect`, `hash`, `library list`, `library verify`, and `doctor`, with `--config`, `--json`, `--quiet`, `--version`, and `--help`. The other commands and options are added in their phases (see [PLAN](../PLAN.md)). A command that is not built yet is a usage error, never a silent success.
+
 ## 1. Overview
 
 `foliolight-cli.exe` is a console program that ships in the same zip as the GUI and uses the same `foliolight-core` library. It exists so administrators and reviewers can script library setup, schema work, pack management, and comment export.
@@ -19,7 +21,7 @@ Design rules:
 | Option | Meaning |
 | --- | --- |
 | `--config <path>` | Use a specific config file (same resolution as the GUI) |
-| `--json` | Print the JSON envelope to stdout; human messages go to stderr |
+| `--json` | Print only the JSON envelope to stdout. Warnings and errors are inside it. Usage errors go to stderr with exit code 2 |
 | `--quiet` | Errors only |
 | `--verbose` | Extra detail to stderr (never file contents) |
 | `--no-color` | Disable color (also honors the `NO_COLOR` environment variable) |
@@ -46,6 +48,7 @@ Design rules:
 ```
 
 - Paths are relative to the library root unless the command works on an arbitrary file.
+- Control characters in file names and messages are replaced in text output, so a file name cannot control the terminal.
 - Error and warning `code` values are stable and documented; `message` text may change.
 
 ## 4. Exit codes
@@ -108,13 +111,12 @@ Created: Delta Example Services\SSP, SAP, SAR, POAM, Other
 foliolight-cli detect <file>
 ```
 
-Reports format, confidence, OSCAL model and version, matching view schemas, and the one that would be chosen.
+Reports the format, and the OSCAL model and version. Once views are built it also reports which views fit and the one that would be chosen.
 
 ```
 > foliolight-cli detect "D:\Packages\Aster Example Cloud\SSP\ssp-2026-10.json"
-Format:   JSON (high confidence)
-OSCAL:    system-security-plan 1.1.2
-Schemas:  builtin:oscal/ssp (selected), example-publisher/oscal-ssp-compact
+Format:  JSON
+OSCAL:   System Security Plan 1.1.2
 ```
 
 `detect --fit` also runs the quick fit check and the informational structure check from [opening-files](opening-files.md) and reports new, missing, and required fields.
@@ -127,7 +129,8 @@ foliolight-cli hash <file>... [--algorithm sha256|sha384|sha512] [--expect <hash
 
 - Prints the hash of each file in `sha256sum` format, so the output can be compared with a hash list from the CSP.
 - `--expect` compares with a hash the user supplies. It accepts uppercase or lowercase, spaces, a `sha256:` prefix, or a full `sha256sum` line. Exit code 0 on match, 4 on mismatch.
-- `--sums` checks every listed file against a hash list file. Files in the list that are missing are reported.
+- A hash weaker than SHA-256 is refused, with exit code 2.
+- `--sums` checks every listed file against a hash list file. A listed path that leaves the list's own folder is refused. Files in the list that are missing are reported.
 - The wording mirrors the app: "matches the hash you supplied," never "authentic" or "verified as genuine."
 
 ```
@@ -232,7 +235,7 @@ SHA-256 matches SHA256SUMS. Signature valid (release key 2026-A). Version 1.2.0.
 foliolight-cli doctor
 ```
 
-Reports app version, portable or per-user mode, config and data paths, policy file and locked keys, WebView2 runtime version (or missing), effective network state (update check on or off), and library reachability.
+Today this reports the version, the mode, the settings file, locked settings, settings that could not be used, and whether each library can be read. When finished it reports app version, portable or per-user mode, config and data paths, policy file and locked keys, WebView2 runtime version (or missing), effective network state (update check on or off), and library reachability.
 
 ## 6. Scripting example
 

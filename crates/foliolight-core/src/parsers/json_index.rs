@@ -12,22 +12,75 @@ use super::node::{
     io_error, seek, stopped_by_damage,
 };
 use crate::{Limits, ReadError};
+use std::collections::HashMap;
+use std::collections::hash_map::{Entry, RandomState};
+use std::hash::BuildHasher;
 use std::io::{Read, Seek};
 use std::time::Instant;
 
-struct Builder<'a>(IndexBuilder<'a>);
+/// A name used twice in one object. Readers show the last value, so the first
+/// would be overlooked without a notice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Repeated {
+    pub first_line: u64,
+    pub line: u64,
+}
+
+const MOST_REPEATED: usize = 20;
+/// Names remembered per object, to bound memory.
+const MOST_NAMES: usize = 1_000_000;
+
+/// The names seen so far in each open object, as hashes.
+#[derive(Default)]
+struct Names {
+    open: Vec<HashMap<u64, u64>>,
+    hasher: RandomState,
+    repeated: Vec<Repeated>,
+}
+
+impl Names {
+    fn see(&mut self, key: Option<&[u8]>, line: u64) {
+        let (Some(key), Some(names)) = (key, self.open.last_mut()) else {
+            return;
+        };
+        if self.repeated.len() == MOST_REPEATED || names.len() == MOST_NAMES {
+            return;
+        }
+        // The same name can be written with and without escapes.
+        let hash = if key.contains(&b'\\') {
+            self.hasher.hash_one(decode_key(key).as_bytes())
+        } else {
+            self.hasher.hash_one(key)
+        };
+        match names.entry(hash) {
+            Entry::Vacant(free) => {
+                free.insert(line);
+            }
+            Entry::Occupied(first) => self.repeated.push(Repeated {
+                first_line: *first.get(),
+                line,
+            }),
+        }
+    }
+}
+
+struct Builder<'a>(IndexBuilder<'a>, Names);
 
 impl Sink for Builder<'_> {
-    fn enter(&mut self, _kind: Kind, _key: Option<&[u8]>, at: Position) -> Flow {
+    fn enter(&mut self, _kind: Kind, key: Option<&[u8]>, at: Position) -> Flow {
+        self.1.see(key, at.line);
+        self.1.open.push(HashMap::new());
         self.0.child(at);
         self.0.open(at);
         Flow::Continue
     }
     fn leave(&mut self, depth: usize, _end: u64) -> Flow {
+        self.1.open.pop();
         self.0.close(depth);
         Flow::Continue
     }
-    fn scalar(&mut self, _kind: Kind, _key: Option<&[u8]>, at: Position, _end: u64) -> Flow {
+    fn scalar(&mut self, _kind: Kind, key: Option<&[u8]>, at: Position, _end: u64) -> Flow {
+        self.1.see(key, at.line);
         self.0.child(at);
         Flow::Continue
     }
@@ -42,10 +95,10 @@ pub fn build<R: Read>(
     reader: R,
     limits: &Limits,
     progress: &mut dyn FnMut(u64) -> Flow,
-) -> Result<Option<OffsetIndex>, ReadError> {
-    let mut builder = Builder(IndexBuilder::new(progress));
+) -> Result<Option<(OffsetIndex, Vec<Repeated>)>, ReadError> {
+    let mut builder = Builder(IndexBuilder::new(progress), Names::default());
     Ok(match scan(reader, limits, &mut builder)? {
-        Outcome::Complete => Some(builder.0.finish()),
+        Outcome::Complete => Some((builder.0.finish(), builder.1.repeated)),
         Outcome::Stopped => None,
     })
 }
@@ -294,6 +347,7 @@ mod tests {
         build(text.as_bytes(), &Limits::default(), &mut |_| Flow::Continue)
             .unwrap()
             .unwrap()
+            .0
     }
 
     #[test]

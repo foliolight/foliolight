@@ -6,7 +6,7 @@
 use crate::failure::Answer;
 use foliolight_core::paths::segments;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha384, Sha512};
+use sha2::{Digest, Sha256, Sha384, Sha512};
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::Path;
@@ -72,6 +72,25 @@ fn digest<D: Digest>(path: &Path) -> io::Result<String> {
     Ok(hash.iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// Hash a file with SHA-256, SHA-384 or SHA-512, by its size in bits.
+pub fn hash(path: &Path, bits: usize) -> io::Result<String> {
+    match bits {
+        384 => digest::<Sha384>(path),
+        512 => digest::<Sha512>(path),
+        _ => digest::<Sha256>(path),
+    }
+}
+
+/// File names and SHA-256 hashes from a list in `sha256sum` format.
+pub fn read_list(path: &Path) -> io::Result<Vec<(String, String)>> {
+    if std::fs::metadata(path)?.len() > MAX_LIST {
+        return Err(io::ErrorKind::FileTooLarge.into());
+    }
+    let text = String::from_utf8_lossy(&std::fs::read(path)?).into_owned();
+    let names = text.lines().filter_map(list_line);
+    Ok(names.map(|(h, n)| (n.to_owned(), h.to_owned())).collect())
+}
+
 pub fn compare(text: &str, path: &Path, sha256: Option<&str>) -> Answer<Value> {
     Ok(match read(text) {
         Pasted::NotAHash => json!({"result": "not-a-hash"}),
@@ -82,8 +101,7 @@ pub fn compare(text: &str, path: &Path, sha256: Option<&str>) -> Answer<Value> {
                     Some(known) => known.to_owned(),
                     None => return Ok(json!({"result": "waiting"})),
                 },
-                384 => digest::<Sha384>(path)?,
-                _ => digest::<Sha512>(path)?,
+                bits => hash(path, bits)?,
             };
             let result = if actual == hex { "match" } else { "different" };
             json!({"result": result, "algorithm": format!("SHA-{bits}")})
@@ -119,14 +137,20 @@ pub fn folder_list(path: &Path, sha256: &str) -> io::Result<Option<Value>> {
     Ok(None)
 }
 
+/// The hash and file name on one line of a list.
+fn list_line(line: &str) -> Option<(&str, &str)> {
+    let (hash, rest) = line.trim().split_once(char::is_whitespace)?;
+    let file = rest.trim_start().trim_start_matches('*');
+    let file = file.strip_prefix("./").unwrap_or(file);
+    let good = hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit());
+    good.then_some((hash, file))
+}
+
 fn listed_hash<'t>(text: &'t str, name: &str) -> Option<&'t str> {
-    text.lines().find_map(|line| {
-        let (hash, rest) = line.trim().split_once(char::is_whitespace)?;
-        let file = rest.trim_start().trim_start_matches('*');
-        let file = file.strip_prefix("./").unwrap_or(file);
-        let same = segments(file).is_ok_and(|s| s == [name]);
-        (same && hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit())).then_some(hash)
-    })
+    text.lines()
+        .filter_map(list_line)
+        .find(|(_, file)| segments(file).is_ok_and(|s| s == [name]))
+        .map(|(hash, _)| hash)
 }
 
 #[cfg(test)]

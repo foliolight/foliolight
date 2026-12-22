@@ -129,7 +129,9 @@ enum Body {
 pub struct Document {
     pub format: Format,
     pub stamp: Stamp,
-    pub notices: Vec<Notice>,
+    notices: Vec<Notice>,
+    /// Noticed while reading to the end.
+    later: OnceLock<Vec<Notice>>,
     source: Source,
     body: Body,
     limits: Limits,
@@ -164,6 +166,60 @@ fn extension_format(path: &Path) -> Option<Format> {
         "yaml" | "yml" => Some(Format::Yaml),
         "csv" | "tsv" => Some(Format::Csv),
         _ => None,
+    }
+}
+
+/// Passes bytes through and notes whether they are all UTF-8.
+struct TextCheck<R> {
+    inner: R,
+    /// The start of a character that the last read cut in two.
+    cut: Vec<u8>,
+    invalid: bool,
+}
+
+impl<R> TextCheck<R> {
+    fn new(inner: R) -> Self {
+        Self {
+            inner,
+            cut: Vec::new(),
+            invalid: false,
+        }
+    }
+
+    fn check(&mut self, mut bytes: &[u8]) {
+        while !self.cut.is_empty() && !self.invalid {
+            let Some((first, rest)) = bytes.split_first() else {
+                return;
+            };
+            self.cut.push(*first);
+            bytes = rest;
+            match std::str::from_utf8(&self.cut) {
+                Ok(_) => self.cut.clear(),
+                Err(e) => self.invalid = e.error_len().is_some(),
+            }
+        }
+        if self.invalid {
+            return;
+        }
+        if let Err(e) = std::str::from_utf8(bytes) {
+            self.invalid = e.error_len().is_some();
+            self.cut = bytes[e.valid_up_to()..].to_vec();
+        }
+    }
+
+    /// Call after reading to the end.
+    fn is_invalid(&self) -> bool {
+        self.invalid || !self.cut.is_empty()
+    }
+}
+
+impl<R: std::io::Read> std::io::Read for TextCheck<R> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let count = self.inner.read(buffer)?;
+        if !self.invalid {
+            self.check(&buffer[..count]);
+        }
+        Ok(count)
     }
 }
 
@@ -276,11 +332,20 @@ impl Document {
             format,
             stamp,
             notices,
+            later: OnceLock::new(),
             source,
             body,
             limits: limits.clone(),
             lines: OnceLock::new(),
         }))
+    }
+
+    /// What the reader should know. JSON and XML files can gain notices until
+    /// the index is built.
+    pub fn notices(&self) -> impl Iterator<Item = &Notice> {
+        self.notices
+            .iter()
+            .chain(self.later.get().into_iter().flatten())
     }
 
     pub fn len(&self) -> u64 {
@@ -311,11 +376,26 @@ impl Document {
         if slot.get().is_some() {
             return Ok(true);
         }
-        let reader = self.source.reader();
+        let mut reader = TextCheck::new(self.source.reader());
+        let mut later = Vec::new();
         let built = match self.format {
-            Format::Xml => xml::build(reader, &self.limits, progress)?,
-            _ => json_index::build(reader, &self.limits, progress)?,
+            Format::Xml => xml::build(&mut reader, &self.limits, progress)?,
+            _ => {
+                json_index::build(&mut reader, &self.limits, progress)?.map(|(index, repeated)| {
+                    later.extend(repeated.iter().map(|r| Notice::DuplicateKey {
+                        first_line: r.first_line,
+                        line: r.line,
+                    }));
+                    index
+                })
+            }
         };
+        if reader.is_invalid() {
+            later.push(Notice::InvalidText);
+        }
+        if built.is_some() {
+            let _ = self.later.set(later);
+        }
         Ok(built.is_some_and(|index| {
             let _ = slot.set(index);
             true
@@ -1527,5 +1607,59 @@ mod tests {
         );
         assert!(done.unwrap());
         assert_eq!(found, expected);
+    }
+
+    fn noticed(bytes: &[u8]) -> Vec<Notice> {
+        let source = Source::from_bytes(bytes.to_vec());
+        let stamp = Stamp {
+            size: 0,
+            modified: None,
+        };
+        let go = &mut |_| Flow::Continue;
+        let limits = Limits::default();
+        let document = Document::from_source(source, stamp, None, &limits, go)
+            .unwrap()
+            .unwrap();
+        document.build_index(go).unwrap();
+        document.notices().copied().collect()
+    }
+
+    #[test]
+    fn a_name_used_twice_in_one_object_is_noticed() {
+        let twice = b"{\n\"a\": 1,\n\"b\": {\"a\": 2},\n\"\\u0061\": 3}";
+        let expected = Notice::DuplicateKey {
+            first_line: 2,
+            line: 4,
+        };
+        assert_eq!(noticed(twice), [expected]);
+        assert_eq!(
+            noticed(br#"[{"a": 1}, {"a": 2}, {"b": {"a": 1}, "a": 1}]"#),
+            []
+        );
+    }
+
+    #[test]
+    fn xml_that_is_not_utf8_is_refused() {
+        let source = Source::from_bytes(b"<a>caf\xe9</a>".to_vec());
+        let error = xml::build(source.reader(), &Limits::default(), &mut |_| Flow::Continue)
+            .err()
+            .unwrap();
+        assert_eq!(error.reason, Reason::Syntax);
+    }
+
+    #[test]
+    fn text_that_is_not_utf8_is_noticed_wherever_reads_split_it() {
+        assert_eq!(noticed(b"{\"a\": \"caf\xe9\"}"), [Notice::InvalidText]);
+        for (bytes, invalid) in [
+            ("a\u{e9}\u{6f22}\u{1f600}z".as_bytes(), false),
+            (b"a\xe6\xbcz", true),
+            (b"a\xe6\xbc", true),
+        ] {
+            for size in 1..=bytes.len() {
+                let mut check = TextCheck::new(std::io::empty());
+                bytes.chunks(size).for_each(|part| check.check(part));
+                assert_eq!(check.is_invalid(), invalid, "{bytes:?} by {size}");
+            }
+        }
     }
 }

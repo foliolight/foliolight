@@ -86,6 +86,7 @@ export interface Status {
   read: number
   length: number | null
   format: 'JSON' | 'XML' | 'YAML' | 'CSV' | null
+  oscal: { title: string; version: string } | null
   notices: DocumentNotice[]
   failure: { code: string; detail?: string; line?: number } | null
   sha256: string | null

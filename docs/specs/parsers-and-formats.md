@@ -128,7 +128,7 @@ Defaults (ASSUMPTION A-07). Policy can lower them; users can raise some of them.
 | Entity references other than the five predefined and numeric character references | Rejected | XML |
 | Aliases and anchors | Rejected by default | YAML |
 | Custom tags | Treated as plain strings | YAML |
-| Duplicate keys | Last value kept, warning shown, both locations listed | JSON, YAML |
+| Duplicate keys | Last value kept, warning shown, both locations listed. In JSON they are found while the whole file is read, so the warning can follow the first page. The first 20 are listed | JSON, YAML |
 | Invalid UTF-8 | Displayed with replacement characters and a warning | All |
 | Decoded base64 attachment | 25 MB | OSCAL back-matter and others |
 

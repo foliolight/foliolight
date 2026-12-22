@@ -71,7 +71,8 @@ export function Viewer(props: {
   const readable = !!phase && !['opening', 'failed', 'cancelled'].includes(phase)
   const [outline, setOutline] = useState<Outline | null>(null)
   const [target, setTarget] = useState<Step[] | null>(null)
-  const [dismissed, setDismissed] = useState(false)
+  // How many notices had been seen when they were dismissed. More can follow.
+  const [dismissed, setDismissed] = useState(0)
   const tabs = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -79,7 +80,7 @@ export function Viewer(props: {
     const fresh = new Outline(session)
     setOutline(fresh)
     setTarget(null)
-    setDismissed(false)
+    setDismissed(0)
     // A failure here is also in the status, which has the words for it.
     fresh.start().catch(() => undefined)
     return () => {
@@ -238,12 +239,12 @@ export function Viewer(props: {
             <p>You cancelled reading. You can still browse, but some counts are missing.</p>
           </Notice>
         )}
-        {readable && !dismissed && status && status.notices.length > 0 && (
-          <Notice tone="info" title="About this file" onDismiss={() => setDismissed(true)}>
+        {readable && status && status.notices.length > dismissed && (
+          <Notice tone="info" title="About this file" onDismiss={() => setDismissed(status.notices.length)}>
             {status.notices.slice(0, 5).map((notice, i) => (
               <p key={`${notice.kind}-${i}`}>{noticeText(notice)}</p>
             ))}
-            {status.notices.length > 5 && <p>{`And ${status.notices.length - 5} more like these.`}</p>}
+            {status.notices.length > 5 && <p>There are more like these.</p>}
           </Notice>
         )}
         {status && (phase === 'indexing' || phase === 'opening') && (
@@ -291,5 +292,6 @@ export function statusText(status: Status): string[] {
     damaged: 'Damaged',
     'partly-read': 'Partly read',
   }
-  return [status.format, fileSize(status.size), phases[status.phase]].filter((t) => !!t) as string[]
+  const oscal = status.oscal && `OSCAL ${status.oscal.title} ${status.oscal.version}`
+  return [status.format, oscal, fileSize(status.size), phases[status.phase]].filter((t) => !!t) as string[]
 }

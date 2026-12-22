@@ -17,6 +17,7 @@ pub mod launch;
 pub mod library;
 pub mod limits;
 pub mod open;
+pub mod oscal;
 pub mod parsers;
 pub mod paths;
 pub mod source;

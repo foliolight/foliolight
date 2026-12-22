@@ -250,6 +250,30 @@ fn every_format_is_recognized_without_a_declaration() {
     }
 }
 
+/// The field that decides the format comes after more than 5 MB of other data.
+#[test]
+fn a_late_deciding_field_is_found() {
+    let mut report = document("vulnerability-detail-report");
+    let deciding = report.remove("vulnerabilities").unwrap();
+    let mut text = serde_json::to_string(&report).unwrap();
+    text.pop();
+    let padding = "Synthetic padding. ".repeat(300_000);
+    text.push_str(&format!(
+        r#","padding":"{padding}","vulnerabilities":{deciding}}}"#
+    ));
+    assert!(text.find(r#""vulnerabilities""#).unwrap() > 5 * 1024 * 1024);
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("late.json");
+    std::fs::write(&path, text).unwrap();
+    let document = Document::open(&path, &Limits::default(), &mut |_| Flow::Continue)
+        .unwrap()
+        .unwrap();
+    let found = known().examine(&document, &Budget::default()).unwrap();
+    let (format, differences) = only_candidate(found.recognition);
+    assert_eq!(format, "vulnerability-detail-report");
+    assert_eq!(differences, [Difference::Unknown("padding".into())]);
+}
+
 #[derive(serde::Deserialize)]
 struct Sample {
     path: std::path::PathBuf,

@@ -7,11 +7,12 @@
 
 mod failure;
 pub mod folders;
-mod hashes;
+pub mod hashes;
 mod host;
 mod images;
 mod libraries;
 mod session;
+pub mod verify;
 
 pub use failure::{Answer, Failure};
 pub use folders::Folders;

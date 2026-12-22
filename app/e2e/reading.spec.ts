@@ -15,6 +15,7 @@ test('first run: choose a folder, open a file, read it', async ({ app, page }) =
   await app.open('Aster Example Cloud', 'SSP', 'ssp-2026-10.json')
   const outline = page.getByRole('tree', { name: 'Outline' })
   await expect(outline.getByRole('treeitem', { name: /system-security-plan/ })).toBeVisible()
+  await expect(page.getByRole('contentinfo')).toContainText(/OSCAL System Security Plan 1\.1\.2/)
   await app.checkAccessible()
   // The library is remembered.
   await page.reload()

@@ -7,6 +7,7 @@
 use crate::failure::{Answer, Failure};
 use foliolight_core::Limits;
 use foliolight_core::document::{Document, Format, Node, NodeRef, Notice, Shared};
+use foliolight_core::oscal::{self, Oscal};
 use foliolight_core::parsers::node::{Flow, Kind};
 use foliolight_core::source::{Stamp, hash_file, stamp};
 use serde_json::{Value, json};
@@ -22,6 +23,7 @@ const HINT_TIME: Duration = Duration::from_millis(5);
 #[derive(Default)]
 struct State {
     document: Option<Shared>,
+    oscal: Option<Oscal>,
     /// The file cannot be shown at all.
     failure: Option<Failure>,
     /// The file is damaged further on. What came before is readable.
@@ -101,7 +103,12 @@ impl Session {
         match Document::open(&self.path, limits, &mut progress) {
             Ok(Some(document)) => {
                 let document = Arc::new(document);
-                self.update(|s| s.document = Some(Arc::clone(&document)));
+                // A damaged file still opens, so an error here is not one.
+                let oscal = oscal::identify(&document).ok().flatten();
+                self.update(|s| {
+                    s.document = Some(Arc::clone(&document));
+                    s.oscal = oscal;
+                });
                 if let Err(error) = document.build_index(&mut progress) {
                     self.update(|s| s.damage = Some(error.into()));
                 }
@@ -172,7 +179,8 @@ impl Session {
             "read": self.progress.load(Relaxed),
             "length": document.map(|d| d.len()),
             "format": document.map(|d| format_name(d.format)),
-            "notices": document.map_or_else(Vec::new, |d| d.notices.iter().map(notice).collect()),
+            "oscal": state.oscal.as_ref().map(|o| json!({"title": o.title, "version": o.version})),
+            "notices": document.map_or_else(Vec::new, |d| d.notices().map(notice).collect()),
             "failure": state.failure.as_ref().or(state.damage.as_ref()),
             "sha256": state.sha256,
             "finished": state.finished,

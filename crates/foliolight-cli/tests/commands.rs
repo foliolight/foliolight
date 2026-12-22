@@ -1,0 +1,154 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Runs the program the way a script would.
+
+#![allow(clippy::unwrap_used)]
+
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// The SHA-256 of "hello\n", from `shasum -a 256`.
+const HELLO: &str = "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03";
+
+struct Ran {
+    exit: i32,
+    out: String,
+    err: String,
+}
+
+fn run(settings: &Path, args: &[&str]) -> Ran {
+    let done = Command::new(env!("CARGO_BIN_EXE_foliolight-cli"))
+        .arg("--config")
+        .arg(settings)
+        .args(args)
+        .output()
+        .unwrap();
+    Ran {
+        exit: done.status.code().unwrap(),
+        out: String::from_utf8(done.stdout).unwrap(),
+        err: String::from_utf8(done.stderr).unwrap(),
+    }
+}
+
+/// With `--json`, standard output is one JSON document and nothing else.
+fn run_json(settings: &Path, args: &[&str]) -> (i32, Value) {
+    let ran = run(settings, &[args, &["--json"]].concat());
+    assert_eq!(ran.err, "");
+    (ran.exit, serde_json::from_str(&ran.out).unwrap())
+}
+
+fn library() -> PathBuf {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/library");
+    path.canonicalize().unwrap()
+}
+
+/// Settings with one library.
+fn settings(path: &Path) -> tempfile::TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    // JSON strings are YAML strings, so Windows paths need no other care.
+    let text = format!(
+        "libraries:\n  - id: sample\n    name: Sample\n    path: {}\n",
+        json!(path)
+    );
+    std::fs::write(folder.path().join("config.yaml"), text).unwrap();
+    folder
+}
+
+#[test]
+fn detect_names_the_format_and_oscal_model() {
+    let set = settings(&library());
+    let file = library().join("Aster Example Cloud/SSP/ssp-2026-10.json");
+    let (exit, value) = run_json(set.path(), &["detect", file.to_str().unwrap()]);
+    let expected = json!({
+        "schema": "foliolight/cli-output/v1",
+        "command": "detect",
+        "ok": true,
+        "data": {"format": "JSON", "oscal": {"model": "system-security-plan", "version": "1.1.2"}},
+        "warnings": [],
+        "errors": [],
+    });
+    assert_eq!((exit, value), (0, expected));
+}
+
+#[test]
+fn a_missing_file_and_a_wrong_command_have_their_own_exit_codes() {
+    let set = settings(&library());
+    let (exit, value) = run_json(set.path(), &["detect", "no-such-file.json"]);
+    assert_eq!((exit, &value["ok"]), (5, &json!(false)));
+    assert_eq!(value["errors"][0]["code"], "NOT_FOUND");
+    assert_eq!(run(set.path(), &["explode"]).exit, 2);
+    assert_eq!(run(set.path(), &["library", "verify", "nope"]).exit, 5);
+}
+
+#[test]
+fn verify_reports_what_a_reviewer_should_know() {
+    let set = settings(&library());
+    let (exit, value) = run_json(set.path(), &["library", "verify", "sample"]);
+    assert_eq!(exit, 0);
+    let found = &value["data"]["libraries"][0];
+    assert_eq!((&found["csps"], &found["unmapped"]), (&json!(3), &json!(1)));
+    let warnings = value["warnings"].as_array().unwrap();
+    let unmapped = json!({
+        "code": "LIB_UNMAPPED_FOLDER",
+        "message": "This folder is not mapped to a document type",
+        "path": "Brightwater Example Hosting/Misc 2",
+    });
+    assert!(warnings.contains(&unmapped), "{warnings:?}");
+}
+
+#[test]
+fn an_unreachable_library_is_an_error() {
+    let set = settings(&library().join("not-here"));
+    let (exit, value) = run_json(set.path(), &["library", "verify"]);
+    assert_eq!(
+        (exit, &value["errors"][0]["code"]),
+        (3, &json!("LIB_UNREADABLE"))
+    );
+    let doctor = run(set.path(), &["doctor", "--quiet"]);
+    assert_eq!((doctor.exit, doctor.out.as_str()), (1, ""));
+    assert!(doctor.err.contains("This library cannot be read"));
+}
+
+#[test]
+fn hashes_are_printed_and_compared() {
+    let folder = tempfile::tempdir().unwrap();
+    let set = folder.path();
+    let file = set.join("a.txt");
+    std::fs::write(&file, "hello\n").unwrap();
+    let name = file.to_str().unwrap();
+    assert_eq!(run(set, &["hash", name]).out, format!("{HELLO}  {name}\n"));
+    let expect = |hash: &str| run(set, &["hash", name, "--expect", hash]).exit;
+    assert_eq!(expect(HELLO), 0);
+    assert_eq!(expect(&HELLO.to_uppercase()), 0);
+    assert_eq!(expect(&HELLO.replace('5', "6")), 4);
+    // An MD5 hash is refused, never compared.
+    assert_eq!(expect("b1946ac92492d2347c6235b4d2611184"), 2);
+}
+
+#[test]
+fn a_list_reports_changed_missing_and_unsafe_files() {
+    let folder = tempfile::tempdir().unwrap();
+    let set = folder.path();
+    std::fs::write(set.join("a.txt"), "hello\n").unwrap();
+    std::fs::write(set.join("b.txt"), "changed\n").unwrap();
+    let list = set.join("SHA256SUMS");
+    let sums = list.to_str().unwrap();
+    std::fs::write(&list, format!("{HELLO}  a.txt\n")).unwrap();
+    assert_eq!(run(set, &["hash", "--sums", sums]).exit, 0);
+    std::fs::write(
+        &list,
+        format!("{HELLO}  a.txt\n{HELLO} *b.txt\n{HELLO}  gone.txt\n{HELLO}  ../out.txt\n"),
+    )
+    .unwrap();
+    let (exit, value) = run_json(set, &["hash", "--sums", sums]);
+    let codes: Vec<_> = value["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["code"].clone())
+        .collect();
+    assert_ne!(exit, 0);
+    assert_eq!(codes, ["UNSAFE_PATH", "HASH_MISMATCH", "NOT_FOUND"]);
+}
