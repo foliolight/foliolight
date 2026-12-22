@@ -8,12 +8,16 @@
 
 pub mod dates;
 pub mod detect;
+pub mod document;
 pub mod error;
+pub mod fpath;
 pub mod library;
 pub mod limits;
 pub mod open;
 pub mod parsers;
 pub mod paths;
+pub mod source;
+pub mod tree;
 pub mod versions;
 
 pub use error::{ReadError, Reason};

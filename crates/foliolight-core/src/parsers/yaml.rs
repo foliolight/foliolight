@@ -253,7 +253,7 @@ fn plain_kind(text: &str) -> Kind {
     }
 }
 
-fn number(text: &str) -> Option<Number> {
+pub fn number(text: &str) -> Option<Number> {
     for (prefix, radix) in [("0x", 16), ("0o", 8)] {
         if let Some(digits) = text.strip_prefix(prefix) {
             let plain = digits.bytes().all(|b| b.is_ascii_alphanumeric());

@@ -339,6 +339,23 @@ impl Table {
         }
         Ok(rows)
     }
+
+    /// Visit every row in one pass.
+    pub fn each_row<S: Read + Seek>(
+        &self,
+        source: &mut S,
+        each: &mut dyn FnMut(&Row) -> Flow,
+    ) -> Result<(), ReadError> {
+        const BATCH: usize = STRIDE as usize;
+        for block in 0..self.checkpoints.len() as u64 {
+            for row in self.rows(source, block * STRIDE, BATCH)? {
+                if each(&row) == Flow::Stop {
+                    return Ok(());
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 fn rewind<S: Seek>(source: &mut S) -> Result<(), ReadError> {

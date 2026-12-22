@@ -17,6 +17,7 @@ pub enum Kind {
     Bool,
     Null,
     Element,
+    Attribute,
     Text,
 }
 

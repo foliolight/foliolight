@@ -132,6 +132,70 @@ impl Sink for Pager {
     }
 }
 
+/// Receives a child's name, start, end and line.
+pub type EachChild<'a> = dyn FnMut(Option<String>, u64, u64, u64) -> Result<Flow, ReadError> + 'a;
+
+struct Each<'a, 'b> {
+    each: &'a mut EachChild<'b>,
+    open: Option<(Option<String>, Position)>,
+    failed: Option<ReadError>,
+}
+
+impl Each<'_, '_> {
+    fn give(&mut self, name: Option<String>, at: Position, end: u64) -> Flow {
+        (self.each)(name, at.start, end, at.line).unwrap_or_else(|error| {
+            self.failed = Some(error);
+            Flow::Stop
+        })
+    }
+}
+
+impl Sink for Each<'_, '_> {
+    fn enter(&mut self, _kind: Kind, key: Option<&[u8]>, at: Position) -> Flow {
+        if at.depth == 1 {
+            self.open = Some((key.map(decode_key), at));
+        }
+        Flow::Continue
+    }
+    fn leave(&mut self, depth: usize, end: u64) -> Flow {
+        match depth {
+            0 => Flow::Stop,
+            1 => match self.open.take() {
+                Some((name, at)) => self.give(name, at, end),
+                None => Flow::Continue,
+            },
+            _ => Flow::Continue,
+        }
+    }
+    fn scalar(&mut self, _kind: Kind, key: Option<&[u8]>, at: Position, end: u64) -> Flow {
+        if at.depth == 1 {
+            return self.give(key.map(decode_key), at, end);
+        }
+        Flow::Continue
+    }
+    fn tick(&mut self, _bytes_read: u64) -> Flow {
+        Flow::Continue
+    }
+}
+
+/// Visit every child of the container at `offset` in one pass.
+pub fn each_child<R: Read + Seek>(
+    reader: &mut R,
+    offset: u64,
+    line: u64,
+    limits: &Limits,
+    each: &mut EachChild<'_>,
+) -> Result<(), ReadError> {
+    seek(reader, offset)?;
+    let mut sink = Each {
+        each,
+        open: None,
+        failed: None,
+    };
+    scan_from(reader, Start::Value { offset, line }, limits, &mut sink)?;
+    sink.failed.map_or(Ok(()), Err)
+}
+
 /// Read one page of a container's children. Works without an index, which is
 /// how the first page appears while indexing is still running.
 pub fn children<R: Read + Seek>(

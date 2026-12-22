@@ -21,10 +21,12 @@ const TICK: u32 = 4096;
 /// Long attribute values are shortened in listings.
 const PREVIEW: usize = 4096;
 
-trait Sink {
+pub(crate) trait Sink {
+    /// Whether `text` should be given the decoded text. Skipping it is faster.
+    const WANTS_TEXT: bool = false;
     fn enter(&mut self, tag: &BytesStart<'_>, at: Position) -> Result<Flow, ReadError>;
     fn leave(&mut self, depth: usize, end: u64) -> Flow;
-    fn text(&mut self, at: Position, end: u64) -> Flow;
+    fn text(&mut self, at: Position, end: u64, content: String) -> Flow;
     fn tick(&mut self, bytes_read: u64) -> Flow;
 }
 
@@ -91,7 +93,7 @@ fn newlines(text: &str) -> u64 {
 
 /// Walk events from `base`. When `inside` is true the reader is at a child of
 /// an open element, and children are reported at depth 1.
-fn walk<R: Read, S: Sink>(
+pub(crate) fn walk<R: Read, S: Sink>(
     reader: R,
     base: u64,
     first_line: u64,
@@ -111,7 +113,7 @@ fn walk<R: Read, S: Sink>(
     let mut line = first_line;
     let mut roots = 0;
     // Text, CDATA and character references in a row are one text node.
-    let mut text: Option<Position> = None;
+    let mut text: Option<(Position, String)> = None;
     let mut buffer = Vec::new();
     let mut events = 0u32;
     loop {
@@ -161,10 +163,29 @@ fn walk<R: Read, S: Sink>(
                     "text outside the main element",
                 ));
             }
-            text.get_or_insert(at);
+            let (_, content) = text.get_or_insert_with(|| (at, String::new()));
+            if S::WANTS_TEXT {
+                match &event {
+                    Event::Text(t) => content.push_str(t),
+                    Event::CData(c) => content.push_str(c),
+                    Event::GeneralRef(r) => content.push(match &**r {
+                        "lt" => '<',
+                        "gt" => '>',
+                        "amp" => '&',
+                        "apos" => '\'',
+                        "quot" => '"',
+                        _ => r.resolve_char_ref().ok().flatten().unwrap_or('\u{fffd}'),
+                    }),
+                    _ => {}
+                }
+                if content.len() as u64 > limits.max_string_bytes {
+                    let detail = "one text value is too long";
+                    return Err(fail(Reason::StringTooLong, start, at.line, detail));
+                }
+            }
         } else if !matches!(event, Event::Text(_) | Event::Comment(_) | Event::PI(_))
-            && let Some(open) = text.take()
-            && sink.text(open, start) == Flow::Stop
+            && let Some((open, content)) = text.take()
+            && sink.text(open, start, content) == Flow::Stop
         {
             return Ok(Outcome::Stopped);
         }
@@ -245,7 +266,7 @@ impl Sink for Builder<'_> {
         self.0.close(depth);
         Flow::Continue
     }
-    fn text(&mut self, at: Position, _end: u64) -> Flow {
+    fn text(&mut self, at: Position, _end: u64, _content: String) -> Flow {
         self.0.child(at);
         Flow::Continue
     }
@@ -341,7 +362,7 @@ impl Sink for Pager {
         }
         self.finished()
     }
-    fn text(&mut self, at: Position, end: u64) -> Flow {
+    fn text(&mut self, at: Position, end: u64, _content: String) -> Flow {
         if at.depth == self.level + 1 {
             self.nested += 1;
         }
