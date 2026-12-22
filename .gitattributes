@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# No line ending conversion. Fixtures and the published schemas are compared
+# by hash, so every checkout must have the same bytes.
+* -text
