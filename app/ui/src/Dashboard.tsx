@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import type { Exported } from './ExportDialog'
 import { CellValue } from './FieldValues'
-import { ChartBarIcon, TableIcon, WarningIcon, XCircleIcon } from './icons'
+import { ChartBarIcon, DownloadSimpleIcon, TableIcon, WarningIcon, XCircleIcon } from './icons'
 import { FailurePanel, IconButton } from './parts'
 import { useAnswer } from './useAnswer'
-import { filtersOf, periodText, share, type Terms } from './values'
+import { cellText, filtersOf, periodText, share, type Terms } from './values'
 import type { Filter, Group, Section, Widget, WidgetAnswer } from './view-types'
 import { pixels } from './window'
 
@@ -337,6 +338,38 @@ function Numbers(props: { widget: Widget; terms: Terms; groups: Drawn[]; total: 
   )
 }
 
+/** The numbers of a card as rows, the way its table shows them. */
+function chartRows(
+  widget: Widget,
+  answer: WidgetAnswer,
+  terms: Terms,
+  groups: Drawn[],
+): NonNullable<Exported['chart']> {
+  if (widget.type === 'table') {
+    const cells = (answer.table ?? []).map((row) =>
+      widget.columns.map((c, i) => cellText(row.cells[i] ?? null, c)),
+    )
+    return { headings: widget.columns.map((c) => c.label), rows: cells }
+  }
+  const first = widget.group ? terms.name(widget.group) : ''
+  if (widget.then) {
+    const all = kinds(groups)
+    return {
+      headings: [first, ...all.map((k) => k.name), 'Total'],
+      rows: groups.map((g) => [
+        g.name,
+        ...all.map((k) => g.parts.find((p) => p.key === k.key)?.size ?? 0),
+        g.size,
+      ]),
+    }
+  }
+  const counts = answer.counts ?? true
+  return {
+    headings: [first, ...(counts ? [] : ['Value']), 'Records', 'Share'],
+    rows: groups.map((g) => [g.name, ...(counts ? [] : [g.size]), g.rows, share(g.rows, answer.rows)]),
+  }
+}
+
 const CHARTS = ['bar', 'stacked-bar', 'donut', 'timeline']
 
 function Card(props: {
@@ -346,10 +379,11 @@ function Card(props: {
   span: number
   asTable: boolean
   onAsTable: () => void
+  onExport: ((chart: NonNullable<Exported['chart']>) => void) | undefined
   open: Open
   onRow: (row: number) => void
 }) {
-  const { widget, answer, terms, asTable, open } = props
+  const { widget, answer, terms, asTable, open, onExport } = props
   const id = useId()
   const counts = answer.counts ?? true
   const groups = widget.group ? drawn(terms, widget, answer.groups ?? [], counts, widget.group) : []
@@ -424,6 +458,17 @@ function Card(props: {
             {asTable ? <ChartBarIcon aria-hidden /> : <TableIcon aria-hidden />}
           </IconButton>
         )}
+        {onExport && total > 0 && (
+          <button
+            type="button"
+            className="icon-button small export"
+            aria-label={`Export ${widget.label}`}
+            title={`Export ${widget.label}`}
+            onClick={() => onExport(chartRows(widget, answer, terms, groups))}
+          >
+            <DownloadSimpleIcon aria-hidden />
+          </button>
+        )}
       </header>
       {widget.note && <p className="quiet">{widget.note}</p>}
       {body}
@@ -462,10 +507,11 @@ export function Dashboard(props: {
   textScale: number
   asTables: boolean
   onAsTables: (on: boolean) => void
+  onExport: ((what: Exported) => void) | undefined
   onOpen: (filters: Filter[]) => void
   onRow: (row: number) => void
 }) {
-  const { session, view, section, terms, asTables } = props
+  const { session, view, section, terms, asTables, onExport } = props
   const answer = useAnswer<{ all: number; widgets: WidgetAnswer[] }>('dashboard', {
     session,
     view,
@@ -550,6 +596,17 @@ export function Dashboard(props: {
                     asTable={asTables !== turned.includes(i)}
                     onAsTable={() =>
                       setTurned((t) => (t.includes(i) ? t.filter((n) => n !== i) : [...t, i]))
+                    }
+                    onExport={
+                      onExport &&
+                      ((chart) =>
+                        onExport({
+                          name: widget.label,
+                          filters: filtersOf(section, widget).map((f) => terms.filter(f)),
+                          short: '',
+                          rows: chart.rows.length,
+                          chart,
+                        }))
                     }
                     open={open}
                     onRow={props.onRow}

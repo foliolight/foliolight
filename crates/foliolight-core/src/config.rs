@@ -11,6 +11,7 @@ use crate::yaml_write::to_yaml;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
+use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -484,6 +485,14 @@ pub fn save(folder: &Path, config: &Config, locked: &[String]) -> io::Result<()>
 
 /// Replace a file in one step, so a crash never leaves half of it.
 pub fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    write_through(path, |file| file.write_all(bytes))
+}
+
+/// The same for a file written bit by bit. On an error nothing is left.
+pub fn write_through<T>(
+    path: &Path,
+    write: impl FnOnce(&mut File) -> io::Result<T>,
+) -> io::Result<T> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".{}.tmp", std::process::id()));
     let partial = path.with_file_name(name);
@@ -492,10 +501,11 @@ pub fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
             .write(true)
             .create_new(true)
             .open(&partial)?;
-        file.write_all(bytes)?;
+        let written = write(&mut file)?;
         file.sync_all()?;
         drop(file);
-        std::fs::rename(&partial, path)
+        std::fs::rename(&partial, path)?;
+        Ok(written)
     })();
     if result.is_err() {
         let _ = std::fs::remove_file(&partial);

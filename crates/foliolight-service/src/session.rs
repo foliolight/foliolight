@@ -20,7 +20,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 /// Most files are ready well within this, so one request is enough.
-const FIRST_WAIT: Duration = Duration::from_millis(400);
+pub const FIRST_WAIT: Duration = Duration::from_millis(400);
 const HINT_TIME: Duration = Duration::from_millis(5);
 
 #[derive(Default)]
@@ -170,6 +170,16 @@ impl Session {
 
     pub fn sha256(&self) -> Option<String> {
         lock(&self.state).sha256.clone()
+    }
+
+    /// The hash, once the whole file has been read. `None` if that fails.
+    pub fn final_sha256(&self, stop: &dyn Fn() -> bool) -> Option<String> {
+        let mut state = lock(&self.state);
+        while !state.finished && !stop() {
+            let waited = self.changed.wait_timeout(state, FIRST_WAIT);
+            (state, _) = waited.unwrap_or_else(PoisonError::into_inner);
+        }
+        state.sha256.clone()
     }
 
     pub fn status(&self) -> Value {

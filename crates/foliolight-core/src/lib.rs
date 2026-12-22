@@ -13,6 +13,7 @@ pub mod dates;
 pub mod detect;
 pub mod document;
 pub mod error;
+pub mod export;
 pub mod fpath;
 pub mod header;
 pub mod launch;

@@ -109,6 +109,22 @@ const FAILURES: Record<string, [string, string]> = {
   ],
   'setting-refused': ['That setting could not be changed.', 'Check the value and try again.'],
   cancelled: ['Opening was cancelled.', 'Open the file again when you are ready.'],
+  'export-off': ['Exporting is turned off in the settings.', 'Ask the person who manages Foliolight for you.'],
+  'export-place': ['Foliolight cannot save under that name.', 'Choose another folder or name.'],
+  'export-source': [
+    'That is a file you have open here, and Foliolight never replaces those.',
+    'Choose another name.',
+  ],
+  'export-exists': [
+    'A file with that name is already there, and it was not replaced.',
+    'Choose another name or folder.',
+  ],
+  'export-denied': ['You do not have permission to save there.', 'Choose another folder.'],
+  'export-full': ['There is not enough free space to save the file.', 'Free some space, or choose another disk.'],
+  'export-failed': [
+    'The file could not be written.',
+    'If it is open in another application, close it there and try again.',
+  ],
   'no-view': ['This view is not installed any more.', 'Choose another view for this file.'],
 }
 

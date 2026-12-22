@@ -28,6 +28,9 @@ impl Host for Desktop {
     }
     fn choose_save(&self, file_name: &str, folder: Option<&Path>) -> Option<PathBuf> {
         let mut dialog = self.0.dialog().file().set_file_name(file_name);
+        if let Some((_, ending)) = file_name.rsplit_once('.') {
+            dialog = dialog.add_filter(ending.to_uppercase(), &[ending]);
+        }
         if let Some(folder) = folder {
             dialog = dialog.set_directory(folder);
         }

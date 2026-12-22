@@ -9,11 +9,13 @@ mod extend;
 mod fit;
 mod matching;
 mod read;
+mod shown;
 
 pub use extend::extend;
 pub use fit::{Fits, Outcome};
 pub use matching::Facts;
 pub use read::{base_of, humanize, parse};
+pub use shown::{NOT_STATED, shown};
 
 use crate::condition::{Condition, Mistake};
 use crate::dataset::{Bucket, Definition, Measure};

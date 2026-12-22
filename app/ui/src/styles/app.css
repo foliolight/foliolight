@@ -1502,6 +1502,10 @@ kbd {
   padding-inline: var(--space-2);
 }
 
+.table-bar .export {
+  margin-inline-start: auto;
+}
+
 .table-count,
 .table-foot {
   color: var(--text-secondary);

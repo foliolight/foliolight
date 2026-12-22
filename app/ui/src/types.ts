@@ -13,6 +13,12 @@ export interface Settings {
   libraries: Library[]
   ui: { theme: Theme; textScale: number; reduceMotion: 'system' | 'always'; chartsAsTables: boolean }
   links: { launch: { allowExtensions: string[]; unknownTypes: 'confirm' | 'block' } }
+  export: {
+    enabled: boolean
+    defaultFormat: 'xlsx' | 'csv'
+    defaultValues: 'as-shown' | 'raw'
+    aboutFile: boolean
+  }
   limits: { maxFileSizeMB: number }
   openChecks: { fitNotices: boolean; structureCheck: boolean; dismissedFields: string[] }
 }

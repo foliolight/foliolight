@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Dashboard } from './Dashboard'
 import { DataTable, freshAsk, type TableAsk } from './DataTable'
+import { ExportDialog, type Exported } from './ExportDialog'
 import { FieldList, Values } from './FieldValues'
 import { FailurePanel } from './parts'
+import type { Settings } from './types'
 import { useAnswer } from './useAnswer'
 import { Terms, plainText } from './values'
 import type { Filled, Filter, Json, Page, RecordAnswer, Section, ViewAnswer } from './view-types'
@@ -78,6 +80,7 @@ export function DocumentView(props: {
   textScale: number
   asTables: boolean
   onAsTables: (on: boolean) => void
+  exports: Settings['export']
   chosen: Chosen | null
   onChoose: (chosen: Chosen) => void
 }) {
@@ -86,10 +89,29 @@ export function DocumentView(props: {
   const { pages } = view.layout
   const [at, setAt] = useState(pages[0]?.id)
   const [asks, setAsks] = useState<Record<string, { asked: TableAsk; opened: number }>>({})
+  const [exported, setExported] = useState<Exported | null>(null)
+  const area = useRef<HTMLDivElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
   const page = pages.find((p) => p.id === at) ?? pages[0]
   const all = useMemo(() => pages.flatMap((p) => flat(p.sections)), [pages])
   const terms = useMemo(() => new Map(view.datasets.map((d) => [d.id, new Terms(d, all)])), [all, view.datasets])
+
+  // Ctrl+Shift+E exports the table or chart that has the focus.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const keys = (event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'e'
+      if (!keys || document.querySelector('dialog[open]')) return
+      const near = document.activeElement?.closest('.data-table, .card') ?? area.current?.querySelector('.data-table')
+      const button = near && area.current?.contains(near) ? near.querySelector<HTMLElement>('.export') : null
+      // Hidden while Outline or Source shows.
+      if (!button?.offsetParent) return
+      event.preventDefault()
+      button.click()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  const onExport = props.exports.enabled ? setExported : undefined
 
   const goTo = (to: Page) => {
     setAt(to.id)
@@ -131,6 +153,7 @@ export function DocumentView(props: {
           textScale={props.textScale}
           asTables={props.asTables}
           onAsTables={props.onAsTables}
+          onExport={onExport}
           onOpen={(filters) => open(section, filters)}
           onRow={(row) => {
             const to = tableOf(section.dataset)
@@ -149,6 +172,7 @@ export function DocumentView(props: {
           section={section}
           terms={own}
           alone={alone}
+          onExport={onExport}
           asked={ask?.asked ?? freshAsk(section)}
           onAsk={(asked) =>
             setAsks((a) => ({ ...a, [section.id]: { asked, opened: a[section.id]?.opened ?? 0 } }))
@@ -180,7 +204,16 @@ export function DocumentView(props: {
 
   const title = view.title === null ? null : plainText(view.title)
   return (
-    <div className="document">
+    <div className="document" ref={area}>
+      {exported && (
+        <ExportDialog
+          session={session}
+          view={id}
+          what={exported}
+          settings={props.exports}
+          onClose={() => setExported(null)}
+        />
+      )}
       {(title || view.layout.summary.length > 0) && (
         <div className="summary">
           {title && <p className="document-title">{title}</p>}

@@ -5,6 +5,7 @@
 //! JSON in, JSON out. The app and the test bridge both call it, so tests of
 //! the interface exercise the real code.
 
+mod exports;
 mod failure;
 pub mod folders;
 pub mod hashes;
@@ -54,6 +55,12 @@ struct State {
     agreed: HashSet<String>,
     save_problem: bool,
     shelf: Option<Arc<Shelf>>,
+    /// Exports being written, and the last ones finished.
+    exports: HashMap<u64, Arc<exports::Job>>,
+    /// An export the user still has to agree to.
+    pending: Option<exports::Pending>,
+    /// Where the last export went, until the app closes.
+    export_folder: Option<PathBuf>,
 }
 
 pub struct Service {
@@ -120,6 +127,9 @@ impl Service {
                 agreed: HashSet::new(),
                 save_problem: false,
                 shelf: None,
+                exports: HashMap::new(),
+                pending: None,
+                export_folder: None,
             }),
             dates: Dates::default(),
             next: AtomicU64::new(1),
@@ -202,6 +212,9 @@ impl Service {
             }
             "views" | "bindView" | "view" | "rows" | "values" | "dashboard" | "record"
             | "section" | "structure" => self.view_call(command, args),
+            "export" | "exportAnyway" | "exportStatus" | "exportCancel" | "exportReveal" => {
+                self.export_call(command, args)
+            }
             _ => Err(Failure::with("unknown-command", command)),
         }
     }

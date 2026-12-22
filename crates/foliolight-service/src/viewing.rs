@@ -298,22 +298,22 @@ pub fn suit<'s>(
     Ok((findings, matching))
 }
 
-fn find_view<'s>(shelf: &'s Shelf, id: &str) -> Answer<&'s View> {
+pub fn find_view<'s>(shelf: &'s Shelf, id: &str) -> Answer<&'s View> {
     let found = shelf.get(id).map(|i| &i.view);
     found.ok_or_else(|| Failure::with("no-view", id))
 }
 
-fn find_dataset<'v>(view: &'v View, id: &str) -> Answer<&'v Dataset> {
+pub fn find_dataset<'v>(view: &'v View, id: &str) -> Answer<&'v Dataset> {
     let found = view.dataset(id);
     found.ok_or_else(|| Failure::with("bad-request", format!("no dataset {id}")))
 }
 
-fn find_section<'v>(view: &'v View, id: &str) -> Answer<&'v Section> {
+pub fn find_section<'v>(view: &'v View, id: &str) -> Answer<&'v Section> {
     let found = view.sections().into_iter().find(|s| s.id == id);
     found.ok_or_else(|| Failure::with("bad-request", format!("no section {id}")))
 }
 
-fn waiting(read: u64) -> Value {
+pub fn waiting(read: u64) -> Value {
     json!({ "waiting": true, "read": read })
 }
 

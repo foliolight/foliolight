@@ -414,6 +414,7 @@ export function Viewer(props: {
               view={active}
               textScale={props.textScale}
               asTables={settings.ui.chartsAsTables}
+              exports={settings.export}
               onAsTables={(on) => props.onSetting('ui.chartsAsTables', on)}
               chosen={props.chosen}
               onChoose={props.onChoose}

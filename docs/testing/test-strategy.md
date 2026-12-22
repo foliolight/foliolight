@@ -105,7 +105,7 @@ Committed under `fixtures/malicious/`, each with an expected outcome (reject wit
 | CSV input with 100,000 columns, a 50 MB single cell, unbalanced quotes, mixed delimiters, NUL bytes | Rejected or flagged per limits with a clear message; no hang |
 | Export file name suggestions from source names containing `<>:"/\|?*`, control characters, trailing dots, `CON`, `aux.json`, and 300-character names | Valid Windows names, under the length limits, readable document type and page kept |
 | XLSX export of the same values | Written as text cells; no formulas in the output package (checked by unzipping and scanning the sheet XML) |
-| Table rows with base64 images and attachments, exported | Cells read `[image omitted]` or `[attachment omitted: name]`; no base64 in the output |
+| Table rows with base64 images and attachments, exported | Cells read `[image omitted]` or `[attachment omitted]`; no base64 in the output |
 | Structure-check schema with remote and `file:` `$ref` values | Not followed; check reported as partial; no network or file access |
 | Cross-document link identifiers containing `..\`, UNC paths, or another CSP's name | Treated as plain identifiers; no path built from them; nothing outside the CSP opened |
 | Pasted hash with extra text, wrong length, or MD5 length | Clear "doesn't look like a hash" or "too weak" message; never a false Match |

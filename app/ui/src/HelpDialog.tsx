@@ -8,6 +8,7 @@ const KEYS: [string, string][] = [
   ['Ctrl+F', 'Find in the open file'],
   ['Ctrl+Shift+F', 'Filter the library'],
   ['Ctrl+G', 'Go to a line'],
+  ['Ctrl+Shift+E', 'Export the table or chart you are in'],
   ['Ctrl+Shift+H', 'File identity and hash check'],
   ['F6, Shift+F6', 'Move between parts of the window'],
   ['Alt+Left, Alt+Right', 'Back and forward'],

@@ -3,8 +3,9 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { asProblem, type Problem } from './api'
+import type { Exported } from './ExportDialog'
 import { CellValue } from './FieldValues'
-import { CaretDownIcon, CaretUpIcon, FunnelIcon, XIcon } from './icons'
+import { CaretDownIcon, CaretUpIcon, DownloadSimpleIcon, FunnelIcon, XIcon } from './icons'
 import { FailurePanel, IconButton } from './parts'
 import { ask, useAnswer } from './useAnswer'
 import type { Terms } from './values'
@@ -135,6 +136,7 @@ export function DataTable(props: {
   terms: Terms
   /** The table has the page to itself and scrolls inside it. */
   alone: boolean
+  onExport: ((what: Exported) => void) | undefined
   asked: TableAsk
   onAsk: (asked: TableAsk) => void
   selected: number | null
@@ -201,6 +203,24 @@ export function DataTable(props: {
   const total = loaded?.total ?? 0
   const shown = loaded?.rows.length ?? 0
   const narrowed = !!loaded && total < loaded.all
+  const { onExport } = props
+  const save = () => {
+    const own = asked.given || !section.filter ? [] : [terms.filter(section.filter)]
+    const added = [...chips.map((c) => c.text), ...(search.trim() ? [`contains "${search.trim()}"`] : [])]
+    const by = (field: string, down: boolean) => {
+      const label = columns.find((c) => c.field === field)?.label ?? terms.name(field)
+      return `${label}, ${down ? 'last to first' : 'first to last'}`
+    }
+    onExport?.({
+      name: section.label || terms.dataset.label,
+      filters: [...own, ...added],
+      short: added.join(', ').replaceAll(': ', ' ').replaceAll('"', ''),
+      order: [...(group ? [by(group, false)] : []), ...(sort ? [by(...sort)] : [])].join('; then ') || 'As in the file',
+      rows: total,
+      section: section.id,
+      question: { view, dataset, filters, search, sort, group },
+    })
+  }
 
   return (
     <div className={props.alone ? 'data-table alone' : 'data-table'}>
@@ -224,6 +244,12 @@ export function DataTable(props: {
               ? `${total.toLocaleString()} of ${loaded.all.toLocaleString()} records`
               : `${total.toLocaleString()} ${total === 1 ? 'record' : 'records'}`)}
         </span>
+        {onExport && (
+          <button type="button" className="button small export" disabled={old || total === 0} onClick={save}>
+            <DownloadSimpleIcon aria-hidden />
+            Export...
+          </button>
+        )}
       </div>
       {open && (
         <div className="pickers">
