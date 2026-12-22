@@ -6,11 +6,14 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
+pub mod config;
 pub mod dates;
 pub mod detect;
 pub mod document;
 pub mod error;
 pub mod fpath;
+pub mod header;
+pub mod launch;
 pub mod library;
 pub mod limits;
 pub mod open;
@@ -20,6 +23,7 @@ pub mod source;
 pub mod structure;
 pub mod tree;
 pub mod versions;
+pub mod yaml_write;
 
 pub use error::{ReadError, Reason};
 pub use limits::Limits;

@@ -220,7 +220,7 @@ impl Rules {
         match layer.get("followLinks").and_then(Value::as_str) {
             None => {}
             Some("within-root") => self.follow_links = true,
-            Some("never") => self.follow_links = false,
+            Some("never" | "none") => self.follow_links = false,
             Some(_) => problem("/followLinks", "Use never or within-root."),
         }
         let excluded = strings(layer.pointer("/cspFolders/exclude"));

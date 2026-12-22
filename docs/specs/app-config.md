@@ -29,7 +29,6 @@ trust.yaml            Pack trust store
 pins.yaml             Pinned "current" files per library
 schemas/              User-created view schemas
 packs/                Installed schema packs
-logs/                 Only if logging is enabled (ASSUMPTION A-22)
 webview/              WebView2 user data (portable mode)
 ```
 
@@ -45,6 +44,7 @@ libraries:
     rules: {}                  # optional mapping rules, same shape as foliolight-library.yaml
     useLibraryFile: true       # read foliolight-library.yaml at the root if present
     followLinks: none          # none | within-root
+    reviewed: []               # system folders whose files have been reviewed; managed by the app
 updates:
   check: false                 # ASSUMPTION A-15: off until the user opts in
   intervalHours: 24
@@ -68,8 +68,8 @@ comments:
   storeExcerpts: true
 ui:
   theme: system                # system | light | dark
-  fontScale: 1.0
-  reduceMotion: system
+  textScale: 100               # percent, 90 to 160 in steps of 10; separate from Ctrl+Plus zoom
+  reduceMotion: system         # system | always
   density: comfortable         # comfortable | compact
 packs:
   dropFolders: []
@@ -91,12 +91,11 @@ export:
   defaultValues: as-shown      # as-shown | raw
   aboutFile: true              # CSV: also write <name>.about.txt
   startFolder: downloads       # downloads | last-used; the Save As dialog always appears
-logging:
-  enabled: false
-  level: info                  # info | debug
 ```
 
-Validation: `schemas/spec/config-v1.schema.json`. Invalid settings are reported and replaced with defaults for that key only; the app still starts.
+Invalid settings are reported and replaced with defaults for that key only; the app still starts. Only values that differ from the defaults are written, so the file stays short. The file is replaced in one step, so a crash cannot leave half of it.
+
+There is no logging in this version, so there is no logging setting (ASSUMPTION A-22 would have it off by default).
 
 ### Fixed security rules (not configurable)
 
