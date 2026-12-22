@@ -1,0 +1,113 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/certification-package-overview
+  name: Certification Package Overview
+  version: 1.0.0
+  description: The service, who provides it, and where its package is kept.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - structure: certification-package-overview
+display:
+  title: /serviceIdentification/serviceName
+sections:
+  - id: identification
+    label: Service
+    source: /serviceIdentification
+    layout: fields
+    fields:
+      - { path: "serviceName", label: "Service" }
+      - { path: "serviceAcronym", label: "Acronym" }
+      - { path: "providerName", label: "Provider" }
+      - { path: "serviceDescription", label: "Description" }
+      - { path: "fedRampPackageId", label: "Package ID" }
+      - { path: "ueiNumber", label: "UEI number" }
+      - { path: "certificationType", label: "Certification type" }
+      - { path: "certificationPath", label: "Path" }
+      - { path: "certificationClass", label: "Class" }
+      - { path: "website", label: "Website", format: url }
+      - { path: "logo", label: "Logo", format: url }
+  - id: properties
+    label: Properties
+    source: /serviceProperties
+    layout: fields
+    fields:
+      - { path: "serviceType", label: "Service type", format: list }
+      - { path: "deploymentModel", label: "Deployment model" }
+      - { path: "businessCategory", label: "Business category", format: list }
+      - { path: "nextOngoingCertificationReportDate", label: "Next ongoing report", format: date }
+  - id: trust-center
+    label: Trust center
+    source: /serviceProperties/trustCenter
+    layout: cards
+    fields:
+      - { path: "repositoryType", label: "Type", format: list }
+      - { path: "url", label: "Address", format: url }
+      - { path: "repositoryDescription", label: "Description" }
+      - { path: "authenticationRequired", label: "Sign-in needed", format: boolean }
+      - { path: "accessRequestInstructions", label: "How to ask for access" }
+  - id: guidance
+    label: Secure configuration guidance
+    source: /serviceProperties/secureConfigurationGuidance
+    layout: cards
+    fields:
+      - { path: "repositoryType", label: "Type", format: list }
+      - { path: "url", label: "Address", format: url }
+      - { path: "repositoryDescription", label: "Description" }
+      - { path: "authenticationRequired", label: "Sign-in needed", format: boolean }
+      - { path: "accessRequestInstructions", label: "How to ask for access" }
+  - id: repositories
+    label: Other repositories
+    source: /serviceProperties/additionalRepositories/*
+    layout: cards
+    fields:
+      - { path: "repositoryType", label: "Type", format: list }
+      - { path: "url", label: "Address", format: url }
+      - { path: "repositoryDescription", label: "Description" }
+      - { path: "authenticationRequired", label: "Sign-in needed", format: boolean }
+      - { path: "accessRequestInstructions", label: "How to ask for access" }
+  - id: contacts
+    label: Contacts
+    source: /contactInformation/*
+    layout: cards
+    fields:
+      - { path: "contactType", label: "Type" }
+      - { path: "contactName", label: "Name" }
+      - { path: "contactEmail", label: "Email" }
+      - { path: "contactPhone", label: "Phone" }
+  - id: assessor
+    label: Assessor
+    source: /assessor
+    layout: fields
+    fields:
+      - { path: "name", label: "Name" }
+      - { path: "assessorID", label: "ID" }
+  - { id: advisors, label: Advisors, source: "/advisors/*/name", layout: list, emptyText: No advisors are listed. }
+  - id: services
+    label: Certified services
+    source: /certifiedServices/*
+    layout: cards
+    fields:
+      - { path: "serviceName", label: "Service" }
+      - { path: "serviceDescription", label: "Description" }
+      - { path: "dateAvailable", label: "Available from", format: date }
+  - id: certified-resources
+    label: Certified third-party resources
+    source: /thirdPartyInformationResources/certified/*
+    layout: cards
+    fields:
+      - { path: "fedRampCertifiedThirdPartyInformationResource", label: "Resource" }
+      - { path: "useCase", label: "Used for" }
+  - id: other-resources
+    label: Other third-party resources
+    source: /thirdPartyInformationResources/nonCertified/*
+    layout: cards
+    fields:
+      - { path: "name", label: "Resource" }
+      - { path: "provider", label: "Provider" }
+      - { path: "website", label: "Website", format: url }
+      - { path: "useCase", label: "Used for" }

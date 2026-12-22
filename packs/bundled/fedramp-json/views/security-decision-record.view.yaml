@@ -1,0 +1,149 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/security-decision-record
+  name: Security Decision Record
+  version: 1.0.0
+  description: Requirements with their status, grouped by family, and the text behind each one.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - structure: security-decision-record
+display:
+  summary:
+    - { path: /metadata/version, label: Version }
+    - { path: /metadata/lastUpdated, label: Last updated, format: datetime }
+    - { path: /metadata/updateSource, label: Updated by }
+    - { path: /certificationPackageOverviewUri, label: Package overview, format: url }
+datasets:
+  - id: requirements
+    label: Requirements
+    source: /fedRampRequirements/*
+    key: id
+    fields:
+      id: { path: frrID, label: ID }
+      family: { path: frrID, label: Family, type: family }
+      status: { path: frrImplementationStatus, label: Status }
+      implementation: { path: "frrImplementation", label: Implementation }
+  - id: indicators
+    label: Key security indicators
+    source: /keySecurityIndicators/*
+    key: id
+    fields:
+      id: { path: ksiId, label: ID }
+      family: { path: ksiId, label: Family, type: family }
+      status: { path: ksiImplementationStatus, label: Status }
+      implementation: { path: "ksiImplementation", label: Implementation }
+  - id: controls
+    label: Security controls
+    source: /securityControls/*
+    key: id
+    fields:
+      id: { path: controlId, label: ID }
+      family: { path: controlId, label: Family, type: family }
+      status: { path: controlImplementationStatus, label: Status }
+      implementation: { path: "controlImplementationDescription", label: Implementation }
+pages:
+  - id: requirements
+    label: Requirements
+    sections:
+      - id: requirements-summary
+        label: Requirements
+        layout: dashboard
+        dataset: requirements
+        columns: 3
+        widgets:
+          - { type: tile, label: Requirements }
+          - { type: bar, label: Status, note: As stated in the file., groupBy: status, order: [Implemented, Partially Implemented, Not Implemented], span: 2 }
+      - id: requirements-table
+        label: Requirements
+        layout: table
+        dataset: requirements
+        columns:
+          - { field: id, width: narrow }
+          - { field: status, format: badge, width: narrow, badges: { Implemented: success, Partially Implemented: warning, Not Implemented: danger, Planned: info, Alternative Implementation: info, Not Applicable: neutral } }
+          - { field: implementation, width: wide }
+        defaultSort: { field: id }
+        groupBy: family
+        filters: [ { field: status }, { field: family } ]
+        detail:
+          fields:
+            - { path: "frrImplementation", label: Implementation, format: list }
+            - { path: "frrValidation", label: Validation, format: list }
+            - { path: "frrAssessment", label: Assessment, format: list }
+  - id: indicators
+    label: Key security indicators
+    sections:
+      - id: indicators-summary
+        label: Key security indicators
+        layout: dashboard
+        dataset: indicators
+        columns: 3
+        widgets:
+          - { type: tile, label: Indicators }
+          - { type: bar, label: Status, note: As stated in the file., groupBy: status, order: [Implemented, Partially Implemented, Not Implemented], span: 2 }
+      - id: indicators-table
+        label: Key security indicators
+        layout: table
+        dataset: indicators
+        columns:
+          - { field: id, width: narrow }
+          - { field: status, format: badge, width: narrow, badges: { Implemented: success, Partially Implemented: warning, Not Implemented: danger, Planned: info, Alternative Implementation: info, Not Applicable: neutral } }
+          - { field: implementation, width: wide }
+        defaultSort: { field: id }
+        groupBy: family
+        filters: [ { field: status }, { field: family } ]
+        detail:
+          fields:
+            - { path: "ksiImplementation", label: Implementation, format: list }
+            - { path: "ksiValidation", label: Validation, format: list }
+            - { path: "ksiAssessment", label: Assessment, format: list }
+            - { path: "ksiTests", label: Tests, format: list }
+            - { path: "ksiEvidence/*", label: Evidence, format: list }
+  - id: controls
+    label: Security controls
+    sections:
+      - id: controls-summary
+        label: Security controls
+        layout: dashboard
+        dataset: controls
+        columns: 3
+        widgets:
+          - { type: tile, label: Controls }
+          - { type: bar, label: Status, note: As stated in the file., groupBy: status, order: [Implemented, Partially Implemented, Planned, Alternative Implementation, Not Applicable], span: 2 }
+      - id: controls-table
+        label: Security controls
+        layout: table
+        dataset: controls
+        columns:
+          - { field: id, width: narrow }
+          - { field: status, format: badge, width: narrow, badges: { Implemented: success, Partially Implemented: warning, Not Implemented: danger, Planned: info, Alternative Implementation: info, Not Applicable: neutral } }
+          - { field: implementation, width: wide }
+        defaultSort: { field: id }
+        groupBy: family
+        filters: [ { field: status }, { field: family } ]
+        detail:
+          fields:
+            - { path: "controlImplementationDescription", label: Implementation, format: list }
+            - { path: "parameterValues/*", label: Parameters, format: list }
+  - id: ports
+    label: Ports and protocols
+    sections:
+      - id: ports-table
+        label: Ports and protocols
+        source: /portsAndProtocols/*
+        layout: table
+        emptyText: This file lists no ports or protocols.
+        columns:
+          - { path: serviceName, label: Service }
+          - { path: portNumber, label: Port, width: narrow }
+          - { path: transportProtocol, label: Protocol, width: narrow }
+          - { path: encryption, label: Encryption }
+          - { path: purpose, label: Purpose, width: wide }
+# Only the requirements are always there.
+fit:
+  required:
+    - { path: /fedRampRequirements, kind: array }

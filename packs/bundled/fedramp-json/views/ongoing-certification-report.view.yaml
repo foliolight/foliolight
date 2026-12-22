@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/ongoing-certification-report
+  name: Ongoing Certification Report
+  version: 1.0.0
+  description: Changes, accepted vulnerabilities and incidents in one period.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - structure: ongoing-certification-report
+display:
+  summary:
+    - { path: /reportPeriod/from, label: Period from, format: date }
+    - { path: /reportPeriod/to, label: Period to, format: date }
+    - { path: /certificationPackageOverviewUri, label: Package overview, format: url }
+sections:
+  - { id: changes, label: Certification data changes, source: "/certificationDataChanges/*", layout: list, emptyText: No changes are listed. }
+  - id: planned
+    label: Planned changes
+    source: /plannedCertificationDataChanges
+    layout: fields
+    fields:
+      - { path: "planningHorizonThrough", label: "Planned through", format: date }
+      - { path: "changes", label: "Changes", format: list }
+  - { id: accepted, label: Accepted vulnerabilities, source: /acceptedVulnerabilities, layout: text }
+  - { id: transformative, label: Transformative changes, source: "/transformativeChanges/*", layout: list, emptyText: No changes are listed. }
+  - { id: recommendations, label: Updated recommendations, source: "/updatedRecommendations/*", layout: list, emptyText: No recommendations are listed. }
+  - { id: agencies, label: Active agencies, source: "/activeAgencies/*", layout: list, emptyText: No agencies are listed. }
+  - id: incidents
+    label: Reportable incidents
+    source: /reportableIncidents/incidents/*
+    layout: cards
+    fields:
+      - { path: "summary", label: "Summary" }
+      - { path: "occurredAt", label: "Occurred", format: datetime }
+      - { path: "resolvedAt", label: "Resolved", format: datetime }
+      - { path: "incidentLessonsLearned", label: "Lessons learned", format: list }

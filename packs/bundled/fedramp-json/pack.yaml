@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/schema-pack/v1
+kind: SchemaPack
+metadata:
+  id: foliolight/fedramp-json
+  name: Views for FedRAMP JSON schemas
+  version: 1.0.0
+  description: >-
+    These views and the included copies of published schemas are provided by
+    Foliolight for convenience. The schemas are suggested formats published for
+    industry use. Foliolight is not affiliated with or endorsed by FedRAMP, GSA,
+    or any government agency. A difference from a schema is not a statement
+    about what any program requires.
+  license: Apache-2.0
+  publisher:
+    name: Foliolight
+requires:
+  viewSchemaApi: foliolight/view-schema/v1
+# What the app compares files with, from their top-level fields.
+formats:
+  - id: vulnerability-detail-report
+    name: Vulnerability Detail Report
+    file: structure/fedramp-vulnerability-detail-report-schema-2026-06-24.json
+  - id: accepted-vulnerability-info
+    name: Accepted Vulnerabilities
+    file: structure/fedramp-accepted-vulnerability-info-schema-2026-06-24.json
+  - id: historical-ver-activity
+    name: Vulnerability Activity History
+    file: structure/fedramp-historical-ver-activity-schema-2026-06-24.json
+  - id: security-decision-record
+    name: Security Decision Record
+    file: structure/fedramp-security-decision-record-schema-2026-06-24.json
+  - id: certification-package-overview
+    name: Certification Package Overview
+    file: structure/fedramp-certification-package-overview-schema-2026-06-24.json
+  - id: ongoing-certification-report
+    name: Ongoing Certification Report
+    file: structure/fedramp-ongoing-certification-report-schema-2026-06-24.json
+  - id: significant-change-notifications
+    name: Significant Change Notification
+    file: structure/fedramp-significant-change-notifications-schema-2026-06-24.json
+  - id: incident-report
+    name: Incident Report
+    file: structure/fedramp-incident-report-schema-2026-06-24.json
+  - id: advisor-information
+    name: Advisor Information
+    file: structure/fedramp-advisor-information-schema-2026-06-24.json
+  - id: assessor-information
+    name: Assessor Information
+    file: structure/fedramp-assessor-information-schema-2026-06-24.json
+schemas:
+  - path: views/vulnerability-detail-report.view.yaml
+  - path: views/accepted-vulnerability-info.view.yaml
+  - path: views/historical-ver-activity.view.yaml
+  - path: views/security-decision-record.view.yaml
+  - path: views/certification-package-overview.view.yaml
+  - path: views/ongoing-certification-report.view.yaml
+  - path: views/significant-change-notifications.view.yaml
+  - path: views/incident-report.view.yaml
+  - path: views/advisor-information.view.yaml
+  - path: views/assessor-information.view.yaml

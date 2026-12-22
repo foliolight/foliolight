@@ -68,6 +68,10 @@ metadata:
 requires:
   foliolight: ">=1.0.0, <2.0.0"
   viewSchemaApi: foliolight/view-schema/v1
+formats:                      # optional: formats to recognize from their top-level fields
+  - id: vuln-report
+    name: Vulnerability report
+    file: structure/vuln-report-1.2.schema.json   # needs an $id
 schemas:
   - path: schemas/ssp-compact.view.yaml
   - path: schemas/poam-compact.view.yaml
@@ -78,6 +82,7 @@ signing:
 Rules:
 
 - Every schema's `metadata.id` must start with the pack's `publisher/` namespace.
+- A view matches a listed format with the rule `structure: <format id>` (see [view-schema](view-schema.md#4-match-rules)).
 - The `publisher` segment `builtin` and `foliolight` are reserved for the project.
 
 ## 4. Namespacing, versions, and conflicts

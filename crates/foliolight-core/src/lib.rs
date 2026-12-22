@@ -20,6 +20,7 @@ pub mod library;
 pub mod limits;
 pub mod open;
 pub mod oscal;
+pub mod pack;
 pub mod parsers;
 pub mod paths;
 pub mod source;

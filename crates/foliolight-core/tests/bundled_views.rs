@@ -1,0 +1,318 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! The views that ship with the app, against generated files. Every number on
+//! a dashboard must equal the one an independent Python script counted, and
+//! must open exactly the rows it counts.
+
+#![allow(clippy::unwrap_used)]
+
+use foliolight_core::Limits;
+use foliolight_core::dataset::{GroupKind, Grouping, Table};
+use foliolight_core::detect::Recognition;
+use foliolight_core::document::Document;
+use foliolight_core::pack::{Files, Pack, Shelf, Trust, read};
+use foliolight_core::parsers::node::Flow;
+use foliolight_core::parsers::root_scan::Budget;
+use foliolight_core::view::{Body, Chart, Facts, Section, View, Widget};
+use serde_json::Value;
+use std::path::{Path, PathBuf};
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn pack(name: &str) -> Pack {
+    let folder = root().join("packs/bundled").join(name);
+    let mut found = Vec::new();
+    for sub in ["", "views", "structure"] {
+        let Ok(list) = std::fs::read_dir(folder.join(sub)) else {
+            continue;
+        };
+        for entry in list.map(Result::unwrap) {
+            if entry.path().is_file() {
+                let name = entry.file_name().into_string().unwrap();
+                let name = if sub.is_empty() {
+                    name
+                } else {
+                    format!("{sub}/{name}")
+                };
+                found.push((name, std::fs::read(entry.path()).unwrap()));
+            }
+        }
+    }
+    let files: Files<'_> = found
+        .iter()
+        .map(|(n, b)| (n.clone(), b.as_slice()))
+        .collect();
+    read(&files, Trust::BuiltIn).unwrap()
+}
+
+fn shelf() -> Shelf {
+    let shelf = Shelf::new(&[pack("fedramp-json")], &[]);
+    assert_eq!(shelf.problems, []);
+    shelf
+}
+
+fn open(path: &Path) -> Document {
+    let go = &mut |_| Flow::Continue;
+    let document = Document::open(path, &Limits::default(), go)
+        .unwrap()
+        .unwrap();
+    document.build_index(go).unwrap();
+    document
+}
+
+fn views_for(shelf: &Shelf, document: &Document) -> Vec<String> {
+    let budget = Budget::default();
+    let root = document.root_fields(&budget).unwrap();
+    let findings = shelf.known.examine(document, &budget).unwrap();
+    let structures = match findings.recognition {
+        Recognition::Matches { format } => vec![format],
+        _ => Vec::new(),
+    };
+    let facts = Facts {
+        document,
+        file_name: "file.json",
+        document_type: None,
+        oscal: None,
+        root: &root,
+        declared: None,
+        structures: &structures,
+    };
+    let found = shelf.matching(&facts).unwrap();
+    found.iter().map(|v| v.view.id.clone()).collect()
+}
+
+fn table(view: &View, dataset: &str, document: &Document) -> Table {
+    let definition = &view.dataset(dataset).unwrap().definition;
+    let table = Table::build(document, definition, 0, &mut |_| Flow::Continue);
+    table.unwrap().unwrap()
+}
+
+/// Every format finds its own view and no other, and every name in that view's
+/// paths is one the published schema uses.
+#[test]
+fn each_format_has_one_view() {
+    let shelf = shelf();
+    assert_eq!(shelf.known.formats.len(), 10);
+    let structure = root().join("packs/bundled/fedramp-json/structure");
+    let common = structure.join("fedramp-common-definitions-schema-2026-06-24.json");
+    let common: Value = serde_json::from_slice(&std::fs::read(common).unwrap()).unwrap();
+    for format in &shelf.known.formats {
+        let file = root().join("fixtures/formats").join(&format.id);
+        let document = open(&file.join("valid.json"));
+        assert_eq!(
+            views_for(&shelf, &document),
+            [format!("foliolight/{}", format.id)]
+        );
+        let schema = shelf.known.schemas.get(&format.schema_id).unwrap();
+        let text = format!("{schema}{common}");
+        let view = &shelf
+            .get(&format!("foliolight/{}", format.id))
+            .unwrap()
+            .view;
+        let check = |path: &str| {
+            for step in path.split('/').filter(|s| !matches!(*s, "" | "*" | ".")) {
+                assert!(
+                    text.contains(&format!("\"{step}\":")),
+                    "{}: {path}",
+                    view.id
+                );
+            }
+        };
+        for shown in &view.summary {
+            check(shown.path.as_str());
+        }
+        for section in view.sections() {
+            check(section.source.as_str());
+            match &section.body {
+                Body::Fields { fields } | Body::Cards { fields } => {
+                    fields.iter().for_each(|f| check(f.path.as_str()));
+                }
+                Body::Table(table) => table.detail.iter().for_each(|f| check(f.path.as_str())),
+                _ => {}
+            }
+        }
+        for needed in view.fit.expected.iter().chain(&view.fit.required) {
+            check(needed.path.as_str());
+        }
+    }
+}
+
+/// Compare one chart with the script's counts for the same field.
+fn compare(table: &Table, widget: &Widget, expected: &Value) {
+    let group = widget.group.clone().unwrap();
+    let all = vec![true; table.len()];
+    let mask = match &widget.filter {
+        Some(filter) => table.select(filter).unwrap(),
+        None => all,
+    };
+    let by = Grouping {
+        field: group,
+        bucket: widget.bucket,
+        order: widget.order.clone(),
+    };
+    let groups = table.groups(&mask, &by, None, &widget.measure).unwrap();
+    let mut total = 0;
+    for found in &groups {
+        let wanted = match found.kind {
+            GroupKind::NotStated => &expected["missing"],
+            GroupKind::Value => &expected["byValue"][&found.value],
+            GroupKind::Unreadable => panic!("{}: a value could not be read", widget.label),
+        };
+        // A value listed in the view that no record has is shown as zero.
+        let wanted = wanted.as_u64().unwrap_or(0);
+        assert_eq!(
+            found.rows as u64, wanted,
+            "{}: {}",
+            widget.label, found.value
+        );
+        let behind = table.select(&found.condition).unwrap();
+        let rows = behind.iter().zip(&mask).filter(|(a, b)| **a && **b);
+        assert_eq!(
+            rows.count(),
+            found.rows,
+            "{}: {}",
+            widget.label,
+            found.value
+        );
+        total += found.rows;
+    }
+    assert_eq!(total, table.len(), "{}", widget.label);
+    let values = expected["byValue"].as_object().unwrap().len();
+    let shown = groups
+        .iter()
+        .filter(|g| g.kind == GroupKind::Value && g.rows > 0);
+    assert_eq!(shown.count(), values, "{}", widget.label);
+}
+
+fn expected(format: &str) -> Value {
+    let path = root().join(format!("fixtures/expected/format-{format}.json"));
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn widgets(section: &Section) -> &[Widget] {
+    match &section.body {
+        Body::Dashboard { widgets, .. } => widgets,
+        _ => &[],
+    }
+}
+
+/// What the script calls each field.
+fn script_name(field: &str) -> &str {
+    match field {
+        "rating" => "currentRating",
+        "reachable" => "isInternetReachable",
+        "exploitable" => "isLikelyExploitable",
+        "exposure" => "exposureClass",
+        "disposition" => "finalDisposition",
+        "source" => "detectionSource",
+        "detected" => "detectedMonth",
+        other => other,
+    }
+}
+
+#[test]
+fn every_dashboard_number_agrees_with_the_script() {
+    let shelf = shelf();
+    let mut charts = 0;
+    for (format, dataset, fields, total) in [
+        (
+            "vulnerability-detail-report",
+            "records",
+            "fields",
+            "totalRecords",
+        ),
+        (
+            "accepted-vulnerability-info",
+            "records",
+            "fields",
+            "totalRecords",
+        ),
+        (
+            "historical-ver-activity",
+            "active",
+            "activeFields",
+            "totalActiveRecords",
+        ),
+        (
+            "historical-ver-activity",
+            "accepted",
+            "acceptedFields",
+            "totalAcceptedRecords",
+        ),
+    ] {
+        let view = &shelf.get(&format!("foliolight/{format}")).unwrap().view;
+        let file = root()
+            .join("fixtures/formats")
+            .join(format)
+            .join("valid.json");
+        let table = table(view, dataset, &open(&file));
+        let expected = expected(format);
+        assert_eq!(expected[total], table.len());
+        let about = |s: &&&Section| s.dataset.as_deref() == Some(dataset);
+        for section in view.sections().iter().filter(about) {
+            for widget in widgets(section) {
+                if let Some(group) = &widget.group {
+                    compare(&table, widget, &expected[fields][script_name(group)]);
+                    charts += 1;
+                } else if let (Chart::Tile, Some(filter)) = (widget.chart, &widget.filter) {
+                    let rows = table.select(filter).unwrap();
+                    let rows = rows.iter().filter(|r| **r).count();
+                    let wanted = match widget.label.as_str() {
+                        "Overdue" => &expected[fields]["overdue"]["byValue"]["true"],
+                        "No final disposition" => &expected[fields]["finalDisposition"]["missing"],
+                        other => panic!("no expected count for {other}"),
+                    };
+                    assert_eq!(*wanted, rows, "{format}: {}", widget.label);
+                    charts += 1;
+                }
+                // The parts of a bar are counted against the script too.
+                if let (Some(group), Some(then)) = (&widget.group, &widget.then) {
+                    let mut second = widget.clone();
+                    second.group = Some(then.clone());
+                    second.order.clone_from(&widget.then_order);
+                    compare(&table, &second, &expected[fields][script_name(then)]);
+                    let by = |field: &String| Grouping {
+                        field: field.clone(),
+                        bucket: None,
+                        order: Vec::new(),
+                    };
+                    let all = vec![true; table.len()];
+                    let measure = &widget.measure;
+                    let groups = table.groups(&all, &by(group), Some(&by(then)), measure);
+                    for bar in groups.unwrap() {
+                        let parts: usize = bar.parts.iter().map(|p| p.rows).sum();
+                        assert_eq!(parts, bar.rows);
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(charts, 4 * 9);
+}
+
+#[test]
+fn a_decision_record_groups_by_family_and_counts_missing_status() {
+    let shelf = shelf();
+    let view = &shelf
+        .get("foliolight/security-decision-record")
+        .unwrap()
+        .view;
+    let file = root().join("fixtures/formats/security-decision-record/valid.json");
+    let table = table(view, "requirements", &open(&file));
+    let expected = expected("security-decision-record");
+    assert_eq!(expected["totalRequirements"], table.len());
+    let sections = view.sections();
+    let chart = widgets(sections[0]).iter().find(|w| w.group.is_some());
+    let mut chart = chart.unwrap().clone();
+    compare(
+        &table,
+        &chart,
+        &expected["fields"]["frrImplementationStatus"],
+    );
+    chart.group = Some("family".into());
+    chart.order.clear();
+    compare(&table, &chart, &expected["fields"]["frrIdFamily"]);
+}
