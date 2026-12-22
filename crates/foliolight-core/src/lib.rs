@@ -6,8 +6,10 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
+pub mod detect;
 pub mod error;
 pub mod limits;
+pub mod open;
 pub mod parsers;
 
 pub use error::{ReadError, Reason};

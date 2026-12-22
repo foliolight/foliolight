@@ -5,7 +5,7 @@
 //! and end, without building a tree. Nesting is tracked on an explicit stack,
 //! so hostile depth cannot exhaust the call stack.
 
-pub use super::node::{Flow, Kind, Outcome, Position};
+use super::node::{Flow, Kind, Outcome, Position};
 use crate::{Limits, ReadError, Reason};
 use std::io::Read;
 

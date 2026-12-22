@@ -5,7 +5,8 @@
 //! file. A deciding field can come after megabytes of data, so reading only
 //! the start of a file is not enough to recognize its format.
 
-use super::json_scan::{Flow, Kind, Outcome, Position, Sink, decode_key, scan};
+use super::json_scan::{Sink, decode_key, scan};
+use super::node::{Flow, Kind, Outcome, Position};
 use crate::{Limits, ReadError};
 use std::io::Read;
 use std::time::{Duration, Instant};
@@ -14,6 +15,9 @@ use std::time::{Duration, Instant};
 pub struct RootField {
     pub name: String,
     pub kind: Kind,
+    /// Where the value starts, and where it ends for simple values.
+    pub start: u64,
+    pub end: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,17 +56,22 @@ struct Collector<'a> {
 }
 
 impl Collector<'_> {
-    fn record(&mut self, kind: Kind, key: Option<&[u8]>, depth: usize) -> Flow {
-        match (depth, key) {
+    fn record(&mut self, kind: Kind, key: Option<&[u8]>, at: Position, end: Option<u64>) -> Flow {
+        match (at.depth, key) {
             (0, _) => self.root = Some(kind),
             (1, Some(raw)) => {
                 let name = decode_key(raw);
                 if let Some(field) = self.fields.iter_mut().find(|f| f.name == name) {
-                    field.kind = kind;
+                    (field.kind, field.start, field.end) = (kind, at.start, end);
                 } else if self.fields.len() >= self.budget.max_fields {
                     return Flow::Stop;
                 } else {
-                    self.fields.push(RootField { name, kind });
+                    self.fields.push(RootField {
+                        name,
+                        kind,
+                        start: at.start,
+                        end,
+                    });
                 }
             }
             _ => {}
@@ -73,10 +82,10 @@ impl Collector<'_> {
 
 impl Sink for Collector<'_> {
     fn enter(&mut self, kind: Kind, key: Option<&[u8]>, at: Position) -> Flow {
-        self.record(kind, key, at.depth)
+        self.record(kind, key, at, None)
     }
-    fn scalar(&mut self, kind: Kind, key: Option<&[u8]>, at: Position, _end: u64) -> Flow {
-        self.record(kind, key, at.depth)
+    fn scalar(&mut self, kind: Kind, key: Option<&[u8]>, at: Position, end: u64) -> Flow {
+        self.record(kind, key, at, Some(end))
     }
     fn tick(&mut self, bytes_read: u64) -> Flow {
         if bytes_read >= self.budget.max_bytes || self.started.elapsed() >= self.budget.max_time {
