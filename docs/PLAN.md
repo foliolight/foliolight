@@ -560,7 +560,7 @@ Each item is an ASSUMPTION until the project owner or community confirms it.
 | A-01 | Remote URLs are copy-only by default. Opening them in the default browser is an opt-in setting that asks for confirmation each time. | Viewer, threat model, config |
 | A-02 | The YAML parser crate (candidates: yaml-rust2 or saphyr) is chosen during Phase 0 based on safety, maintenance, and license. | Parsers |
 | A-03 | Azure Trusted Signing eligibility depends on which legal entity holds the signing identity; it may need to be the trade organization or another established entity. | Release |
-| A-04 | MPL-2.0 (weak copyleft) dependencies are disallowed unless granted a documented exception by maintainers. | Dependency policy |
+| A-04 | MPL-2.0 (weak copyleft) dependencies are disallowed, except the five that Tauri itself needs, unmodified and named in `deny.toml` (owner decision, 2026-12-22). | Dependency policy |
 | A-05 | The UI is English-only in v1, with strings externalized so localization is possible later. | UI |
 | A-06 | OSCAL 1.1.x and later 1.x versions are supported. Pre-1.0 drafts are not. Version is read from `metadata/oscal-version`. | Parsers, view schemas |
 | A-07 | Default limits: 512 MB maximum file size, nesting depth 256, 64 MB maximum single string or text node, 25 MB maximum decoded attachment, 64 MB maximum YAML file. All configurable downward by policy and upward only by explicit user setting. | Parsers, threat model |
@@ -598,7 +598,7 @@ These are not community questions; they are inputs only the project owner (or th
 1. **Trade organization and legal entity.** Which organization (if any) will hold the GitHub org ownership, the signing identity, a domain for contact addresses, and any trademark rights? This affects signing eligibility (A-03) and governance.
 2. **Contact channels.** What address or channel should receive Code of Conduct reports and security reports? GitHub private vulnerability reporting covers security, but conduct reports need a monitored address.
 3. **Update check default.** Confirm A-15 (off until opt-in) versus on by default.
-4. **MPL-2.0 dependencies.** Confirm A-04 (disallowed by default) or allow MPL-2.0 as file-level weak copyleft.
+4. **MPL-2.0 dependencies.** Decided 2026-12-22: only the five packages Tauri needs (A-04).
 5. **Logo.** Will there be a logo? The trademark policy covers it either way, but artwork needs its own license decision.
 6. **Beta audience.** Who are the first beta users (specific agencies, partner CSPs, the trade organization)? This sets the bar for signing and documentation at Phase 1.
 7. **Cross-platform appetite.** Is macOS or Linux support something partners would fund or staff, or community-only after 1.0?

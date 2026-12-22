@@ -616,21 +616,24 @@ impl Document {
 
     /// Find a node by its address, made of `step`s with `/` before each.
     pub fn find(&self, address: &str) -> Result<Option<Node>, ReadError> {
-        let mut steps = address.split('/');
-        if steps.next() != Some("") {
+        if self.format == Format::Xml && address.is_empty() {
             return Ok(None);
         }
-        let mut node = self.root()?;
-        if self.format == Format::Xml {
-            if address.is_empty() {
-                return Ok(None);
-            }
-            if steps.next() != Some(node.step.as_str()) {
-                return Ok(None);
-            }
-        } else if address.is_empty() {
-            return Ok(Some(node));
+        Ok(self.find_way(address)?.pop().map(|(_, node)| node))
+    }
+
+    /// The nodes on the way to an address, from the root, each with its
+    /// position among its siblings. Empty when the address leads nowhere.
+    pub fn find_way(&self, address: &str) -> Result<Vec<(u64, Node)>, ReadError> {
+        let mut steps = address.split('/');
+        if steps.next() != Some("") {
+            return Ok(Vec::new());
         }
+        let mut node = self.root()?;
+        if self.format == Format::Xml && steps.next() != Some(node.step.as_str()) {
+            return Ok(Vec::new());
+        }
+        let mut way = vec![(0, node.clone())];
         for step in steps {
             let by_index = match (node.kind, self.format) {
                 (_, Format::Xml) => step
@@ -641,31 +644,109 @@ impl Document {
                 _ => None,
             };
             let found = if let Some(index) = by_index {
-                self.children(node.at, index, 1, NO_HURRY)?.items.pop()
+                let page = self.children(node.at, index, 1, NO_HURRY)?;
+                page.items.into_iter().next().map(|child| (index, child))
             } else {
-                self.child_by_step(&node, step)?
+                self.first_child(&node, &|n| n.step == step)?
             };
             match found {
-                Some(child) if child.step == step => node = child,
-                _ => return Ok(None),
+                Some((index, child)) if child.step == step => {
+                    node = child.clone();
+                    way.push((index, child));
+                }
+                _ => return Ok(Vec::new()),
             }
         }
-        Ok(Some(node))
+        Ok(way)
     }
 
-    fn child_by_step(&self, node: &Node, step: &str) -> Result<Option<Node>, ReadError> {
+    fn first_child(
+        &self,
+        node: &Node,
+        wanted: &dyn Fn(&Node) -> bool,
+    ) -> Result<Option<(u64, Node)>, ReadError> {
         let mut first = 0;
         loop {
             let page = self.children(node.at, first, PAGE, NO_HURRY)?;
-            first += page.items.len() as u64;
-            let last = page.items.len() < PAGE;
-            if let Some(found) = page.items.into_iter().find(|n| n.step == step) {
+            let count = page.items.len();
+            let mut items = (first..).zip(page.items);
+            if let Some(found) = items.find(|(_, n)| wanted(n)) {
                 return Ok(Some(found));
             }
-            if last {
+            if count < PAGE {
                 return Ok(None);
             }
+            first += count as u64;
         }
+    }
+
+    /// The nodes on the way to a place in the file, such as a search result.
+    pub fn locate(&self, offset: u64, line: u64) -> Result<Vec<(u64, Node)>, ReadError> {
+        // Table rows are known by line. The others know their offsets.
+        let by_line = self.format == Format::Csv;
+        let starts_after = |n: &Node| {
+            if by_line {
+                n.at.id > 1 && n.at.line > line
+            } else {
+                n.start > offset
+            }
+        };
+        let mut node = self.root()?;
+        let mut way = vec![(0, node.clone())];
+        let holds = |n: &Node| matches!(n.kind, Kind::Object | Kind::Array | Kind::Element);
+        while holds(&node) && way.len() <= self.limits.max_depth {
+            // Halve long lists. Reading any one item is quick.
+            let mut low = 0;
+            let mut high = node.children.unwrap_or(0);
+            while high - low > PAGE as u64 {
+                let middle = low + (high - low) / 2;
+                let page = self.children(node.at, middle, 1, NO_HURRY)?;
+                if page.items.first().is_none_or(&starts_after) {
+                    high = middle;
+                } else {
+                    low = middle;
+                }
+            }
+            let mut best = None;
+            'pages: for first in (low..).step_by(PAGE) {
+                let page = self.children(node.at, first, PAGE, NO_HURRY)?;
+                let count = page.items.len();
+                for (index, child) in (first..).zip(page.items) {
+                    let after = starts_after(&child);
+                    let passed = |n: &Node| !by_line && n.end.is_some_and(|end| offset >= end);
+                    // A place between two values is in the next one's name.
+                    if !after || best.as_ref().is_none_or(|(_, b)| passed(b)) {
+                        best = Some((index, child));
+                    }
+                    if after {
+                        break 'pages;
+                    }
+                }
+                if count < PAGE {
+                    break;
+                }
+            }
+            let Some((index, child)) = best else {
+                break;
+            };
+            // Rows are as close as a table gets. A place in a name belongs to
+            // that value, not to anything inside it.
+            let done = if by_line {
+                child.at.id > 1
+            } else {
+                starts_after(&child)
+            };
+            node = child.clone();
+            way.push((index, child));
+            if done {
+                break;
+            }
+        }
+        // Text inside a small element is shown with the element.
+        if way.last().is_some_and(|(_, n)| n.kind == Kind::Text) {
+            way.pop();
+        }
+        Ok(way)
     }
 
     /// Give every record a path selects to `each`, reading one at a time.
@@ -1252,6 +1333,52 @@ mod tests {
             );
             assert_eq!(all(&document, "/\"a/b\"/items/*").len(), 2);
             assert_eq!(all(&document, "/n"), [json!("é")]);
+        }
+    }
+
+    #[test]
+    fn places_lead_back_to_nodes() {
+        let many: Vec<_> = (0..2500)
+            .map(|i| json!({"id": i, "word": format!("w{i}x")}))
+            .collect();
+        let json = json!({"first": 1, "list": many, "last": {"deep": "end"}});
+        let xml: String = (0..2500)
+            .map(|i| format!("<i k='w{i}x'>v{i}x</i>"))
+            .collect();
+        let xml = format!("<r><a/><list>{xml}</list></r>");
+        let csv: String = (0..2500).map(|i| format!("{i},w{i}x\n")).collect();
+        for (text, format, word, address) in [
+            (json.to_string(), Format::Json, "w1777x", "/list/1777/word"),
+            (json.to_string(), Format::Json, "end", "/last/deep"),
+            (json.to_string(), Format::Json, "last", "/last"),
+            (json.to_string(), Format::Yaml, "w1777x", "/list/1777/word"),
+            (xml.clone(), Format::Xml, "v1777x", "/r[0]/list[1]/i[1777]"),
+            (xml, Format::Xml, "w3x", "/r[0]/list[1]/i[3]"),
+            (
+                format!("id,word\n{csv}"),
+                Format::Csv,
+                "w1777x",
+                "/rows/1777",
+            ),
+        ] {
+            let document = open(&text, format);
+            for indexed in [false, true] {
+                if indexed {
+                    document.build_index(&mut |_| Flow::Continue).unwrap();
+                }
+                let offset = text.find(word).unwrap();
+                let line = 1 + text[..offset].matches('\n').count() as u64;
+                let way = document.locate(offset as u64, line).unwrap();
+                let steps: Vec<_> = way.iter().map(|(_, n)| n.step.as_str()).collect();
+                let found = steps.join("/");
+                let found = if format == Format::Xml {
+                    format!("/{found}")
+                } else {
+                    found
+                };
+                assert_eq!(found, address, "{format:?} {word} {indexed}");
+                assert_eq!(way, document.find_way(address).unwrap());
+            }
         }
     }
 

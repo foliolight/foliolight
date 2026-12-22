@@ -127,13 +127,21 @@ fn browse_and_read() {
     assert_eq!(page["items"][0]["name"], "system-security-plan");
     let address = "/system-security-plan/metadata/title";
     let way = app.ask("find", json!({"session": session, "address": address}));
-    assert_eq!(way.as_array().unwrap().len(), 3);
-    let title = &way[2]["node"];
+    // The document itself, then one node for each part of the address.
+    assert_eq!(way.as_array().unwrap().len(), 4);
+    assert_eq!(way[3]["address"], address);
+    let title = &way[3]["node"];
     let hits = app.ask(
         "search",
         json!({"session": session, "query": title["preview"]}),
     );
-    assert_eq!(hits["hits"][0]["line"], title["line"]);
+    let hit = &hits["hits"][0];
+    assert_eq!(hit["line"], title["line"]);
+    let located = app.ask(
+        "locate",
+        json!({"session": session, "offset": hit["offset"], "line": hit["line"]}),
+    );
+    assert_eq!(located, way);
     let lines = app.ask("lines", json!({"session": session, "first": 1, "count": 3}));
     assert_eq!(lines["lines"][0]["text"], "{");
 

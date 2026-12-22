@@ -70,7 +70,6 @@ ui:
   theme: system                # system | light | dark
   textScale: 100               # percent, 90 to 160 in steps of 10; separate from Ctrl+Plus zoom
   reduceMotion: system         # system | always
-  density: comfortable         # comfortable | compact
 packs:
   dropFolders: []
 schemaBindings:                # "Use this view for this folder" (see opening-files spec)

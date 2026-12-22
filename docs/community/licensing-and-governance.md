@@ -111,7 +111,7 @@ Only permissive, Apache-2.0-compatible licenses are allowed in anything we ship.
 ### Disallowed
 
 - Strong copyleft: `GPL-*`, `AGPL-*`.
-- Weak copyleft: `LGPL-*`, `EPL-*`, `CDDL-*`, `EUPL-*`, and `MPL-2.0` (ASSUMPTION A-04: disallowed unless the maintainers approve a documented exception).
+- Weak copyleft: `LGPL-*`, `EPL-*`, `CDDL-*`, `EUPL-*`, and `MPL-2.0`, except five packages that Tauri itself needs and that are used unmodified: `cssparser`, `cssparser-macros`, `dtoa-short`, `option-ext`, and `selectors`. They are named one by one in `deny.toml` and listed in `NOTICE`. Test-only tools that never ship, such as `axe-core`, are outside this rule.
 - Source-available or non-commercial: `SSPL`, `BUSL`, `Elastic-2.0`, `CC-BY-NC-*`, Commons Clause, and "JSON license" style use restrictions.
 - No license, unknown license, or custom license without maintainer review.
 

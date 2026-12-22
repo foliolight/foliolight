@@ -42,10 +42,6 @@ choices!(Theme {
     Light,
     Dark
 });
-choices!(Density {
-    Comfortable,
-    Compact
-});
 choices!(ReduceMotion { System, Always });
 choices!(ExportFormat { Xlsx, Csv });
 choices!(ExportValues { AsShown, Raw });
@@ -152,7 +148,6 @@ pub struct Ui {
     /// Percent, from 90 to 160 in steps of 10.
     pub text_scale: u32,
     pub reduce_motion: ReduceMotion,
-    pub density: Density,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -240,7 +235,6 @@ impl Default for Config {
                 theme: Theme::System,
                 text_scale: 100,
                 reduce_motion: ReduceMotion::System,
-                density: Density::Comfortable,
             },
             packs: Packs {
                 drop_folders: Vec::new(),

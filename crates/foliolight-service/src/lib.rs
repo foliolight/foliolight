@@ -6,6 +6,7 @@
 //! the interface exercise the real code.
 
 mod failure;
+pub mod folders;
 mod hashes;
 mod host;
 mod images;
@@ -13,10 +14,11 @@ mod libraries;
 mod session;
 
 pub use failure::{Answer, Failure};
+pub use folders::Folders;
 pub use host::Host;
 
 use foliolight_core::config::{self, Library, Loaded, UnknownTypes};
-use foliolight_core::document::Shared;
+use foliolight_core::document::{Node, Shared};
 use foliolight_core::launch::{Link, Verdict, classify, classify_link};
 use foliolight_core::parsers::yaml;
 use foliolight_core::{Limits, yaml_write::to_yaml};
@@ -26,7 +28,6 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use session::{Session, at, node};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -36,15 +37,6 @@ const MAX_PAGE: usize = 1000;
 const PAGE_TIME: Duration = Duration::from_secs(2);
 const LINE_WIDTH: usize = 2000;
 const MAX_HITS: usize = 1000;
-
-/// Where settings live, and where an administrator's policy may be.
-#[derive(Debug, Clone, Default)]
-pub struct Folders {
-    /// `None` keeps settings in memory only.
-    pub data: Option<PathBuf>,
-    pub policy: Vec<PathBuf>,
-    pub portable: bool,
-}
 
 struct State {
     settings: Loaded,
@@ -67,6 +59,19 @@ pub struct Service {
 
 fn read<T: DeserializeOwned>(args: Value) -> Answer<T> {
     serde_json::from_value(args).map_err(|e| Failure::with("bad-request", e.to_string()))
+}
+
+/// The nodes on the way to a place, so the outline can open down to it.
+fn way(steps: &[(u64, Node)]) -> Value {
+    let mut address = String::new();
+    let mut found = Vec::new();
+    for (index, step) in steps {
+        if !step.step.is_empty() {
+            address = format!("{address}/{}", step.step);
+        }
+        found.push(json!({"address": address, "index": index, "node": node(step)}));
+    }
+    json!(found)
 }
 
 impl Service {
@@ -133,7 +138,15 @@ impl Service {
             }
             "root" => Ok(node(&self.document(&args)?.root()?)),
             "children" => self.children(args),
-            "find" => self.find(args),
+            "find" => {
+                let document = self.document(&args)?;
+                Ok(way(&document.find_way(&read::<Address>(args)?.address)?))
+            }
+            "locate" => {
+                let document = self.document(&args)?;
+                let place: Spot = read(args)?;
+                Ok(way(&document.locate(place.offset, place.line)?))
+            }
             "value" => self.value(args),
             "lines" => self.lines(args),
             "search" => {
@@ -179,6 +192,7 @@ impl Service {
             "locked": settings.locked,
             "problems": settings.problems,
             "portable": self.folders.portable,
+            "readOnly": self.folders.read_only,
             "settingsSaved": self.folders.data.is_some() && !state.save_problem,
         })
     }
@@ -416,22 +430,6 @@ impl Service {
         }))
     }
 
-    /// The nodes on the way to an address, so the outline can open to it.
-    fn find(&self, args: Value) -> Answer<Value> {
-        let document = self.document(&args)?;
-        let address = read::<Address>(args)?.address;
-        let mut nodes = Vec::new();
-        let ends = address.match_indices('/').map(|(i, _)| i).skip(1);
-        for end in ends.chain([address.len()]) {
-            let part = &address[..end];
-            match document.find(part)? {
-                Some(found) => nodes.push(json!({"address": part, "node": node(&found)})),
-                None => return Ok(Value::Null),
-            }
-        }
-        Ok(json!(nodes))
-    }
-
     /// The whole text of one value, or a small subtree as JSON.
     fn value(&self, args: Value) -> Answer<Value> {
         let document = self.document(&args)?;
@@ -589,6 +587,12 @@ struct Children {
 #[derive(Deserialize)]
 struct Address {
     address: String,
+}
+
+#[derive(Deserialize)]
+struct Spot {
+    offset: u64,
+    line: u64,
 }
 
 #[derive(Deserialize)]

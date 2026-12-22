@@ -142,7 +142,7 @@ Status: Open for discussion. Each question lists options, tradeoffs, and a recom
 
 | Question | Options | Recommended default |
 | --- | --- | --- |
-| Allow MPL-2.0 dependencies? | Disallow; allow file-level weak copyleft by exception | Disallow by default; documented exception process (ASSUMPTION A-04) |
+| Allow MPL-2.0 dependencies? | Disallow; allow file-level weak copyleft by exception | Decided 2026-12-22: only the five packages Tauri needs, unmodified (A-04) |
 | Update check default? | Off until opt-in; on by default | Off until opt-in on first run (ASSUMPTION A-15) |
 | Comment store encryption? | None; DPAPI per user; password-based | None in v1; revisit if agencies require it |
 | Compile-out build for strict environments? | Single build; extra build without network code | Offer if requested by an agency |

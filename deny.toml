@@ -28,6 +28,15 @@ allow = [
 # The policy lists more licenses than are in use today.
 unused-allowed-license = "allow"
 confidence-threshold = 0.9
+# Tauri needs these, unmodified. No other MPL package is allowed. They are
+# listed in NOTICE.
+exceptions = [
+    { crate = "cssparser", allow = ["MPL-2.0"] },
+    { crate = "cssparser-macros", allow = ["MPL-2.0"] },
+    { crate = "dtoa-short", allow = ["MPL-2.0"] },
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+    { crate = "selectors", allow = ["MPL-2.0"] },
+]
 
 [bans]
 multiple-versions = "warn"
