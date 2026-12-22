@@ -3,7 +3,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/foliolight-core"]
+members = ["crates/foliolight-core", "crates/foliolight-service"]
 
 [workspace.package]
 version = "0.1.0"

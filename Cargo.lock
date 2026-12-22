@@ -272,6 +272,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "foliolight-service"
+version = "0.1.0"
+dependencies = [
+ "foliolight-core",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "getrandom"
 version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

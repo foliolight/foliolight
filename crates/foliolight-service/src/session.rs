@@ -1,0 +1,271 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! An open file. Opening, checking to the end and hashing run on their own
+//! thread, so the first page never waits for them.
+
+use crate::failure::{Answer, Failure};
+use foliolight_core::Limits;
+use foliolight_core::document::{Document, Format, Node, NodeRef, Notice, Shared};
+use foliolight_core::parsers::node::{Flow, Kind};
+use foliolight_core::source::{Stamp, hash_file, stamp};
+use serde_json::{Value, json};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+/// Most files are ready well within this, so one request is enough.
+const FIRST_WAIT: Duration = Duration::from_millis(400);
+
+#[derive(Default)]
+struct State {
+    document: Option<Shared>,
+    /// The file cannot be shown at all.
+    failure: Option<Failure>,
+    /// The file is damaged further on. What came before is readable.
+    damage: Option<Failure>,
+    sha256: Option<String>,
+    finished: bool,
+}
+
+pub struct Session {
+    pub id: u64,
+    pub library: String,
+    /// Path inside the library.
+    pub relative: String,
+    pub path: PathBuf,
+    pub opened: Stamp,
+    state: Mutex<State>,
+    changed: Condvar,
+    progress: AtomicU64,
+    cancelled: AtomicBool,
+    /// The number of the newest search. Older ones stop.
+    search: AtomicU64,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Session {
+    pub fn start(
+        id: u64,
+        library: String,
+        relative: String,
+        path: PathBuf,
+        limits: Limits,
+    ) -> Answer<Arc<Self>> {
+        let session = Arc::new(Self {
+            id,
+            library,
+            relative,
+            opened: stamp(&path)?,
+            path,
+            state: Mutex::default(),
+            changed: Condvar::new(),
+            progress: AtomicU64::new(0),
+            cancelled: AtomicBool::new(false),
+            search: AtomicU64::new(0),
+        });
+        let worker = Arc::clone(&session);
+        std::thread::Builder::new()
+            .name("open-file".into())
+            .spawn(move || worker.run(&limits))?;
+        let state = lock(&session.state);
+        let waiting = |s: &mut State| s.document.is_none() && s.failure.is_none() && !s.finished;
+        drop(
+            session
+                .changed
+                .wait_timeout_while(state, FIRST_WAIT, waiting)
+                .unwrap_or_else(PoisonError::into_inner),
+        );
+        Ok(session)
+    }
+
+    fn update(&self, change: impl FnOnce(&mut State)) {
+        change(&mut lock(&self.state));
+        self.changed.notify_all();
+    }
+
+    fn run(&self, limits: &Limits) {
+        let mut progress = |read: u64| {
+            self.progress.store(read, Relaxed);
+            if self.is_cancelled() {
+                Flow::Stop
+            } else {
+                Flow::Continue
+            }
+        };
+        match Document::open(&self.path, limits, &mut progress) {
+            Ok(Some(document)) => {
+                let document = Arc::new(document);
+                self.update(|s| s.document = Some(Arc::clone(&document)));
+                if let Err(error) = document.build_index(&mut progress) {
+                    self.update(|s| s.damage = Some(error.into()));
+                }
+            }
+            Ok(None) => {}
+            Err(error) => self.update(|s| s.failure = Some(error.into())),
+        }
+        // The file as it is on disk, so it compares with published hashes.
+        let hash = hash_file(&self.path, &|| self.is_cancelled());
+        self.update(|s| {
+            s.sha256 = hash.ok().flatten();
+            s.finished = true;
+        });
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Relaxed)
+    }
+
+    /// Stop reading ahead. Pages can still be asked for.
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Relaxed);
+    }
+
+    pub fn document(&self) -> Answer<Shared> {
+        let state = lock(&self.state);
+        match (&state.document, &state.failure) {
+            (Some(document), _) => Ok(Arc::clone(document)),
+            (None, Some(failure)) => Err(failure.clone()),
+            (None, None) if self.is_cancelled() => Err(Failure::new("cancelled")),
+            (None, None) => Err(Failure::new("still-opening")),
+        }
+    }
+
+    pub fn sha256(&self) -> Option<String> {
+        lock(&self.state).sha256.clone()
+    }
+
+    pub fn status(&self) -> Value {
+        let on_disk = stamp(&self.path).ok();
+        let state = lock(&self.state);
+        let document = state.document.as_ref();
+        let phase = if state.failure.is_some() {
+            "failed"
+        } else if document.is_none() {
+            if self.is_cancelled() {
+                "cancelled"
+            } else {
+                "opening"
+            }
+        } else if document.is_some_and(|d| d.is_indexed()) {
+            "ready"
+        } else if state.damage.is_some() {
+            "damaged"
+        } else if self.is_cancelled() {
+            "partly-read"
+        } else {
+            "indexing"
+        };
+        json!({
+            "session": self.id,
+            "library": self.library,
+            "path": self.relative,
+            "name": self.path.file_name().map(|n| n.to_string_lossy()),
+            "size": self.opened.size,
+            "modified": self.opened.modified,
+            "phase": phase,
+            "read": self.progress.load(Relaxed),
+            "length": document.map(|d| d.len()),
+            "format": document.map(|d| format_name(d.format)),
+            "notices": document.map_or_else(Vec::new, |d| d.notices.iter().map(notice).collect()),
+            "failure": state.failure.as_ref().or(state.damage.as_ref()),
+            "sha256": state.sha256,
+            "finished": state.finished,
+            "changedOnDisk": on_disk != Some(self.opened),
+        })
+    }
+
+    /// Find text. A newer search stops this one.
+    pub fn search(&self, query: &str, most: usize) -> Answer<Value> {
+        let document = self.document()?;
+        let number = self.search.fetch_add(1, Relaxed) + 1;
+        let mut hits = Vec::new();
+        let done = document.search(
+            query,
+            &mut |hit| {
+                hits.push(json!({
+                    "offset": hit.offset, "line": hit.line, "context": hit.context,
+                    "from": hit.from, "length": hit.length,
+                }));
+                if hits.len() < most {
+                    Flow::Continue
+                } else {
+                    Flow::Stop
+                }
+            },
+            &mut |_| {
+                if self.search.load(Relaxed) == number {
+                    Flow::Continue
+                } else {
+                    Flow::Stop
+                }
+            },
+        )?;
+        if self.search.load(Relaxed) != number {
+            return Err(Failure::new("cancelled"));
+        }
+        Ok(json!({ "hits": hits, "more": !done }))
+    }
+
+    pub fn stop_search(&self) {
+        self.search.fetch_add(1, Relaxed);
+    }
+}
+
+pub fn format_name(format: Format) -> &'static str {
+    match format {
+        Format::Json => "JSON",
+        Format::Xml => "XML",
+        Format::Yaml => "YAML",
+        Format::Csv => "CSV",
+    }
+}
+
+fn notice(notice: &Notice) -> Value {
+    match notice {
+        Notice::ExtensionDiffers => json!({"kind": "extension-differs"}),
+        Notice::DuplicateKey { first_line, line } => {
+            json!({"kind": "duplicate-key", "firstLine": first_line, "line": line})
+        }
+        Notice::MoreDocuments { line } => json!({"kind": "more-documents", "line": line}),
+        Notice::InvalidText => json!({"kind": "invalid-text"}),
+        Notice::OlderEncoding => json!({"kind": "older-encoding"}),
+        Notice::UnevenRows { rows } => json!({"kind": "uneven-rows", "rows": rows}),
+    }
+}
+
+pub fn kind_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Object => "object",
+        Kind::Array => "list",
+        Kind::String => "text",
+        Kind::Number => "number",
+        Kind::Bool => "boolean",
+        Kind::Null => "null",
+        Kind::Element => "element",
+        Kind::Attribute => "attribute",
+        Kind::Text => "content",
+    }
+}
+
+pub fn node(node: &Node) -> Value {
+    json!({
+        "id": node.at.id,
+        "line": node.at.line,
+        "step": node.step,
+        "name": node.name,
+        "kind": kind_name(node.kind),
+        "preview": node.preview,
+        "shortened": node.shortened,
+        "children": node.children,
+        "attributes": node.attributes,
+    })
+}
+
+pub fn at(id: u64, line: u64) -> NodeRef {
+    NodeRef { id, line }
+}

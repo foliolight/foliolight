@@ -32,6 +32,8 @@ confidence-threshold = 0.9
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# Crates in this repository depend on each other by path.
+allow-wildcard-paths = true
 
 [advisories]
 yanked = "deny"

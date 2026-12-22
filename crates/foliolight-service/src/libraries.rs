@@ -1,0 +1,340 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Libraries the user added, their rules, and which file is the newest.
+
+use crate::failure::{Answer, Failure};
+use foliolight_core::config::{Binding, Config, FollowLinks, Library};
+use foliolight_core::dates::Millis;
+use foliolight_core::header::{OSCAL_DATE, document_date};
+use foliolight_core::library::{self, Entry, EntryKind, Problem, RULES_FILE, Rules};
+use foliolight_core::parsers::node::Flow;
+use foliolight_core::versions::{Basis, Candidate, order};
+use foliolight_core::{Limits, parsers::yaml, paths};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+
+/// Files opened on their own, outside any library.
+pub const LOOSE: &str = "file:";
+
+/// Only this many files are looked into for a date when a folder is opened.
+const MAX_HEADERS: usize = 500;
+
+pub struct Place {
+    pub id: String,
+    pub root: PathBuf,
+    pub rules: Rules,
+    pub problems: Vec<Problem>,
+}
+
+impl Place {
+    pub fn open(library: &Library) -> Self {
+        let mut layers = Vec::new();
+        let mut problems = Vec::new();
+        if library.use_library_file {
+            match read_rules(&library.path.join(RULES_FILE)) {
+                Ok(Some(rules)) => layers.push(rules),
+                Ok(None) => {}
+                Err(message) => problems.push(Problem {
+                    pointer: String::new(),
+                    message,
+                }),
+            }
+        }
+        if !library.rules.is_empty() {
+            layers.push(Value::Object(library.rules.clone()));
+        }
+        let (mut rules, found) = Rules::from_layers(&layers);
+        problems.extend(found);
+        rules.follow_links |= library.follow_links == FollowLinks::WithinRoot;
+        Self {
+            id: library.id.clone(),
+            root: library.path.clone(),
+            rules,
+            problems,
+        }
+    }
+
+    pub fn resolve(&self, relative: &str) -> Answer<PathBuf> {
+        Ok(paths::resolve(
+            &self.root,
+            relative,
+            self.rules.follow_links,
+        )?)
+    }
+
+    /// The system folder a path is in, and the path below it.
+    pub fn split<'p>(&self, relative: &'p str) -> (String, &'p str) {
+        let mut slashes = relative.match_indices('/').map(|(i, _)| i);
+        match slashes.nth(self.rules.system_depth - 1) {
+            Some(end) => (relative[..end].to_owned(), &relative[end + 1..]),
+            None => (relative.to_owned(), ""),
+        }
+    }
+}
+
+fn read_rules(path: &Path) -> Result<Option<Value>, String> {
+    // A link could lead anywhere, so only a real file counts.
+    match path.symlink_metadata() {
+        Ok(meta) if meta.is_file() && meta.len() <= 1024 * 1024 => {}
+        Ok(_) => return Err("The library rules file is not a normal file.".into()),
+        Err(_) => return Ok(None),
+    }
+    let bytes = std::fs::read(path).map_err(|_| "The library rules file cannot be read.")?;
+    match yaml::parse(&bytes, &Limits::default()) {
+        Ok(tree) => Ok(Some(tree.to_json())),
+        Err(e) => Err(format!(
+            "The library rules file has a mistake on line {}.",
+            e.line
+        )),
+    }
+}
+
+type FileKey = (PathBuf, u64, Option<Millis>);
+
+/// Dates read from inside files, kept while the app is open.
+#[derive(Default)]
+pub struct Dates(Mutex<HashMap<FileKey, Option<Millis>>>);
+
+impl Dates {
+    fn of(&self, path: PathBuf, entry: &Entry, limits: &Limits) -> Option<Millis> {
+        let key = (path, entry.size, entry.modified);
+        let known = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let found = known().get(&key).copied();
+        found.unwrap_or_else(|| {
+            let date = document_date(&key.0, &[OSCAL_DATE], limits);
+            known().insert(key, date);
+            date
+        })
+    }
+}
+
+fn kind(kind: EntryKind) -> &'static str {
+    match kind {
+        EntryKind::System => "system",
+        EntryKind::Folder => "folder",
+        EntryKind::Document => "document",
+        EntryKind::Attachment => "attachment",
+        EntryKind::Link => "link",
+    }
+}
+
+fn basis(basis: Basis) -> &'static str {
+    match basis {
+        Basis::DocumentDate => "document-date",
+        Basis::FileName => "file-name",
+        Basis::Modified => "modified",
+    }
+}
+
+/// Whether a type is about one document over time. "Other" is a mix.
+fn has_versions(document_type: Option<&str>) -> bool {
+    document_type.is_some_and(|t| t != "Other")
+}
+
+/// List a folder for the window. Contents are not read, except the date near
+/// the start of each document when the folder holds versions of a document.
+pub fn list(
+    place: &Place,
+    relative: &str,
+    config: &Config,
+    pins: &BTreeMap<String, String>,
+    dates: &Dates,
+) -> Answer<Value> {
+    let listing = library::list(&place.root, relative, &place.rules, &mut || Flow::Continue)?;
+    let limits = config.limits();
+    let mut order_of: HashMap<usize, Value> = HashMap::new();
+    let mut disagree = false;
+    // Files shown with different views are different documents, so each view
+    // has its own newest file.
+    let mut groups: BTreeMap<Option<&str>, Vec<usize>> = BTreeMap::new();
+    for (i, entry) in listing.entries.iter().enumerate() {
+        if entry.kind == EntryKind::Document && has_versions(entry.document_type.as_deref()) {
+            let view = binding(config, place, &entry.path).map(|b| b.schema.as_str());
+            groups.entry(view).or_default().push(i);
+        }
+    }
+    let mut read = 0;
+    for members in groups.values() {
+        let candidates: Vec<Candidate> = members
+            .iter()
+            .map(|&i| {
+                let entry = &listing.entries[i];
+                let mut document_date = None;
+                if members.len() > 1 && !entry.cloud_only && read < MAX_HEADERS {
+                    read += 1;
+                    document_date = dates.of(place.root.join(&entry.path), entry, &limits);
+                }
+                Candidate {
+                    name: entry.name.clone(),
+                    modified: entry.modified,
+                    document_date,
+                }
+            })
+            .collect();
+        let ranked = order(&candidates, &place.rules.versioning);
+        disagree |= ranked.disk_disagrees;
+        let is_pinned = |index: usize| {
+            pins.contains_key(&pin_key(&place.id, &listing.entries[members[index]].path))
+        };
+        let pinned = ranked.files.iter().find(|f| is_pinned(f.index));
+        let current = pinned.or(ranked.files.first()).map(|f| f.index);
+        for (rank, file) in ranked.files.iter().enumerate() {
+            order_of.insert(
+                members[file.index],
+                json!({
+                    "rank": rank,
+                    "current": current == Some(file.index),
+                    "pinned": pinned.is_some_and(|p| p.index == file.index),
+                    "basis": basis(file.basis),
+                    "estimated": file.estimated && ranked.files.len() > 1,
+                    "date": candidates[file.index].document_date,
+                }),
+            );
+        }
+    }
+    let entries: Vec<Value> = listing
+        .entries
+        .iter()
+        .enumerate()
+        .map(|(i, e)| {
+            json!({
+                "name": e.name,
+                "displayName": e.display_name,
+                "path": e.path,
+                "kind": kind(e.kind),
+                "type": e.document_type,
+                "typeLabel": e.document_type.as_deref().map(|t| place.rules.type_label(t)),
+                "size": e.size,
+                "modified": e.modified,
+                "cloudOnly": e.cloud_only,
+                "tooLarge": e.kind == EntryKind::Document && e.size > limits.max_file_bytes,
+                "version": order_of.get(&i),
+            })
+        })
+        .collect();
+    Ok(json!({
+        "path": relative,
+        "entries": entries,
+        "more": listing.more,
+        "unreadable": listing.unreadable,
+        "orderDiffersFromDisk": disagree,
+    }))
+}
+
+pub fn pin_key(library: &str, path: &str) -> String {
+    format!("{library}/{path}")
+}
+
+/// The saved view for a file: the closest folder wins, and a rule for a file
+/// name wins over one for the whole folder.
+pub fn binding<'c>(config: &'c Config, place: &Place, relative: &str) -> Option<&'c Binding> {
+    let (system, inside) = place.split(relative);
+    let (folder, name) = inside.rsplit_once('/').unwrap_or(("", inside));
+    let types: Vec<&str> = folder.split('/').filter(|n| !n.is_empty()).collect();
+    let document_type = place.rules.document_type(&types);
+    config
+        .schema_bindings
+        .iter()
+        .filter(|b| {
+            let m = &b.matches;
+            let below = |rest: &str| rest.is_empty() || rest.starts_with('/');
+            m.library == place.id
+                && m.csp == system
+                && (m.folder.is_empty() || folder.strip_prefix(&m.folder).is_some_and(below))
+                && m.document_type
+                    .as_deref()
+                    .is_none_or(|t| Some(t) == document_type)
+                && m.file_glob.as_deref().is_none_or(|g| wildcard(g, name))
+        })
+        .max_by_key(|b| (b.matches.folder.len(), b.matches.file_glob.is_some()))
+}
+
+/// `*` stands for any text. Case is ignored, as Windows does.
+pub fn wildcard(pattern: &str, name: &str) -> bool {
+    let (pattern, name) = (pattern.to_lowercase(), name.to_lowercase());
+    let mut parts = pattern.split('*');
+    let first = parts.next().unwrap_or("");
+    let Some(mut rest) = name.strip_prefix(first) else {
+        return false;
+    };
+    let parts: Vec<&str> = parts.collect();
+    let Some((last, middle)) = parts.split_last() else {
+        return rest.is_empty();
+    };
+    for part in middle {
+        match rest.find(part) {
+            Some(at) => rest = &rest[at + part.len()..],
+            None => return false,
+        }
+    }
+    rest.ends_with(last)
+}
+
+/// A new library for a folder the user chose.
+pub fn describe(folder: PathBuf, existing: &[Library]) -> Answer<Library> {
+    if !folder.is_dir() {
+        return Err(Failure::new("folder-unreadable"));
+    }
+    let name = folder.file_name().map_or_else(
+        || folder.to_string_lossy().into_owned(),
+        |n| n.to_string_lossy().into_owned(),
+    );
+    let base: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let base = match base.trim_matches('-') {
+        "" => "library",
+        base => base,
+    };
+    let mut id = base.to_owned();
+    let mut number = 1;
+    while existing.iter().any(|l| l.id == id) {
+        number += 1;
+        id = format!("{base}-{number}");
+    }
+    Ok(Library {
+        id,
+        name,
+        path: folder,
+        rules: serde_json::Map::new(),
+        use_library_file: true,
+        follow_links: FollowLinks::None,
+        reviewed: Vec::new(),
+    })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wildcards() {
+        for (pattern, name, fits) in [
+            ("vdr-*.json", "VDR-2026-10.json", true),
+            ("vdr-*.json", "vdr-2026.xml", false),
+            ("a*b*c", "a1b2b3c", true),
+            ("a*b*c", "ab", false),
+            ("*", "", true),
+            ("same.json", "same.json", true),
+            ("same.json", "same.json2", false),
+            ("a*a", "a", false),
+        ] {
+            assert_eq!(wildcard(pattern, name), fits, "{pattern} {name}");
+        }
+    }
+
+    #[test]
+    fn system_part_of_a_path() {
+        let library = describe(std::env::temp_dir(), &[]).unwrap();
+        let place = Place::open(&library);
+        assert_eq!(place.split("A/SSP/a.json"), ("A".into(), "SSP/a.json"));
+        assert_eq!(place.split("Aster"), ("Aster".into(), ""));
+        assert_eq!(place.split("é/x"), ("é".into(), "x"));
+    }
+}

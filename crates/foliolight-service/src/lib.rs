@@ -1,0 +1,613 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Everything the window can ask for, as one function: a command name and
+//! JSON in, JSON out. The app and the test bridge both call it, so tests of
+//! the interface exercise the real code.
+
+mod failure;
+mod hashes;
+mod host;
+mod images;
+mod libraries;
+mod session;
+
+pub use failure::{Answer, Failure};
+pub use host::Host;
+
+use foliolight_core::config::{self, Library, Loaded, UnknownTypes};
+use foliolight_core::document::Shared;
+use foliolight_core::launch::{Link, Verdict, classify, classify_link};
+use foliolight_core::parsers::yaml;
+use foliolight_core::{Limits, yaml_write::to_yaml};
+use libraries::{Dates, LOOSE, Place, pin_key};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value, json};
+use session::{Session, at, node};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+const PINS: &str = "pins.yaml";
+const MAX_PAGE: usize = 1000;
+const PAGE_TIME: Duration = Duration::from_secs(2);
+const LINE_WIDTH: usize = 2000;
+const MAX_HITS: usize = 1000;
+
+/// Where settings live, and where an administrator's policy may be.
+#[derive(Debug, Clone, Default)]
+pub struct Folders {
+    /// `None` keeps settings in memory only.
+    pub data: Option<PathBuf>,
+    pub policy: Vec<PathBuf>,
+    pub portable: bool,
+}
+
+struct State {
+    settings: Loaded,
+    places: HashMap<String, Arc<Place>>,
+    /// Pinned files, as `library/path`.
+    pins: BTreeMap<String, String>,
+    sessions: HashMap<u64, Arc<Session>>,
+    /// File types the user agreed to open since the app started.
+    agreed: HashSet<String>,
+    save_problem: bool,
+}
+
+pub struct Service {
+    host: Arc<dyn Host>,
+    folders: Folders,
+    state: Mutex<State>,
+    dates: Dates,
+    next: AtomicU64,
+}
+
+fn read<T: DeserializeOwned>(args: Value) -> Answer<T> {
+    serde_json::from_value(args).map_err(|e| Failure::with("bad-request", e.to_string()))
+}
+
+impl Service {
+    pub fn new(host: Arc<dyn Host>, folders: Folders) -> Self {
+        let settings = match &folders.data {
+            Some(data) => config::load(data, &folders.policy),
+            None => Loaded::default(),
+        };
+        let mut pins = BTreeMap::new();
+        if let Some(data) = &folders.data
+            && let Ok(bytes) = std::fs::read(data.join(PINS))
+            && let Ok(tree) = yaml::parse(&bytes, &Limits::default())
+            && let Some(saved) = tree.to_json().get("pins").and_then(Value::as_object)
+        {
+            for (key, value) in saved {
+                pins.insert(key.clone(), value.as_str().unwrap_or_default().to_owned());
+            }
+        }
+        Self {
+            host,
+            folders,
+            state: Mutex::new(State {
+                settings,
+                places: HashMap::new(),
+                pins,
+                sessions: HashMap::new(),
+                agreed: HashSet::new(),
+                save_problem: false,
+            }),
+            dates: Dates::default(),
+            next: AtomicU64::new(1),
+        }
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Answer one request. May take a while, so call it off the main thread.
+    pub fn call(&self, command: &str, args: Value) -> Answer<Value> {
+        match command {
+            "state" => Ok(self.describe()),
+            "changeSettings" => self.change_settings(&read(args)?),
+            "chooseLibrary" => self.choose_library(),
+            "removeLibrary" => self.remove_library(&read::<InLibrary>(args)?.library),
+            "renameLibrary" => self.rename_library(&read(args)?),
+            "list" => self.list(&read(args)?),
+            "pin" => self.pin(&read(args)?),
+            "mapFolder" => self.map_folder(&read(args)?),
+            "open" => self.open(read(args)?),
+            "chooseFile" => self.choose_file(),
+            "status" => Ok(self.session(&args)?.status()),
+            "cancel" => {
+                self.session(&args)?.cancel();
+                Ok(Value::Null)
+            }
+            "close" => {
+                let id = read::<OfSession>(args)?.session;
+                if let Some(session) = self.state().sessions.remove(&id) {
+                    session.cancel();
+                    session.stop_search();
+                }
+                Ok(Value::Null)
+            }
+            "root" => Ok(node(&self.document(&args)?.root()?)),
+            "children" => self.children(args),
+            "find" => self.find(args),
+            "value" => self.value(args),
+            "lines" => self.lines(args),
+            "search" => {
+                let session = self.session(&args)?;
+                session.search(&read::<Query>(args)?.query, MAX_HITS)
+            }
+            "stopSearch" => {
+                self.session(&args)?.stop_search();
+                Ok(Value::Null)
+            }
+            "compareHash" => {
+                let session = self.session(&args)?;
+                let text = read::<Text>(args)?.text;
+                hashes::compare(&text, &session.path, session.sha256().as_deref())
+            }
+            "folderHashes" => {
+                let session = self.session(&args)?;
+                match session.sha256() {
+                    Some(sha256) => Ok(json!(hashes::folder_list(&session.path, &sha256)?)),
+                    None => Ok(json!({"result": "waiting"})),
+                }
+            }
+            "image" => self.image(&read(args)?),
+            "link" => self.link(args),
+            "openOutside" => self.open_outside(&read(args)?),
+            "reveal" => {
+                let args: InLibrary = read(args)?;
+                let path = self.place(&args.library)?.resolve(&args.path)?;
+                self.host.reveal(&path)?;
+                Ok(Value::Null)
+            }
+            _ => Err(Failure::with("unknown-command", command)),
+        }
+    }
+
+    fn describe(&self) -> Value {
+        let state = self.state();
+        let settings = &state.settings;
+        json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "platform": std::env::consts::OS,
+            "settings": settings.config,
+            "locked": settings.locked,
+            "problems": settings.problems,
+            "portable": self.folders.portable,
+            "settingsSaved": self.folders.data.is_some() && !state.save_problem,
+        })
+    }
+
+    /// Change the settings and save them. If they cannot be saved they still
+    /// apply until the app closes, and `state` says so.
+    fn store(&self, state: &mut State, config: config::Config) {
+        state.settings.config = config;
+        // Files opened on their own are not in the settings, so keep those.
+        state.places.retain(|id, _| id.starts_with(LOOSE));
+        if let Some(data) = &self.folders.data {
+            let saved = config::save(data, &state.settings.config, &state.settings.locked);
+            state.save_problem = saved.is_err();
+        }
+    }
+
+    fn change_settings(&self, changes: &Map<String, Value>) -> Answer<Value> {
+        // Libraries and packs hold paths, which never come from the window.
+        let has_paths = |k: &String| k == "libraries" || k.starts_with("packs");
+        if changes.keys().any(has_paths) {
+            return Err(Failure::new("setting-refused"));
+        }
+        let mut state = self.state();
+        let changed = config::change(&state.settings, changes)
+            .map_err(|names| Failure::with("setting-refused", names.join(", ")))?;
+        self.store(&mut state, changed);
+        drop(state);
+        Ok(self.describe())
+    }
+
+    fn choose_library(&self) -> Answer<Value> {
+        let Some(folder) = self.host.choose_folder() else {
+            return Ok(Value::Null);
+        };
+        let mut state = self.state();
+        let mut config = state.settings.config.clone();
+        if let Some(known) = config.libraries.iter().find(|l| l.path == folder) {
+            return Ok(json!({"library": known.id, "added": false}));
+        }
+        let library = libraries::describe(folder, &config.libraries)?;
+        let id = library.id.clone();
+        config.libraries.push(library);
+        self.store(&mut state, config);
+        Ok(json!({"library": id, "added": true}))
+    }
+
+    /// Forget a library. Its files are not touched.
+    fn remove_library(&self, id: &str) -> Answer<Value> {
+        let mut state = self.state();
+        let mut config = state.settings.config.clone();
+        config.libraries.retain(|l| l.id != id);
+        config.schema_bindings.retain(|b| b.matches.library != id);
+        let prefix = pin_key(id, "");
+        state.pins.retain(|key, _| !key.starts_with(&prefix));
+        self.save_pins(&mut state);
+        self.store(&mut state, config);
+        Ok(Value::Null)
+    }
+
+    fn with_library(&self, id: &str, change: impl FnOnce(&mut Library)) -> Answer<Value> {
+        let mut state = self.state();
+        let mut config = state.settings.config.clone();
+        let library = config.libraries.iter_mut().find(|l| l.id == id);
+        change(library.ok_or_else(|| Failure::new("no-library"))?);
+        self.store(&mut state, config);
+        Ok(Value::Null)
+    }
+
+    fn rename_library(&self, args: &Rename) -> Answer<Value> {
+        let name = args.name.trim();
+        if name.is_empty() || name.chars().count() > 100 {
+            return Err(Failure::new("setting-refused"));
+        }
+        self.with_library(&args.library, |l| l.name = name.to_owned())
+    }
+
+    fn place(&self, id: &str) -> Answer<Arc<Place>> {
+        let library = {
+            let state = self.state();
+            if let Some(place) = state.places.get(id) {
+                return Ok(Arc::clone(place));
+            }
+            let libraries = &state.settings.config.libraries;
+            let found = libraries.iter().find(|l| l.id == id).cloned();
+            found.ok_or_else(|| Failure::new("no-library"))?
+        };
+        // Not while holding the lock: a network share may be slow.
+        let place = Arc::new(Place::open(&library));
+        self.state()
+            .places
+            .insert(id.to_owned(), Arc::clone(&place));
+        Ok(place)
+    }
+
+    fn list(&self, args: &InLibrary) -> Answer<Value> {
+        if args.path.is_empty() && !args.library.starts_with(LOOSE) {
+            // The top is listed on refresh, so read the rules again too.
+            self.state().places.remove(&args.library);
+        }
+        let place = self.place(&args.library)?;
+        let (config, pins) = {
+            let state = self.state();
+            (state.settings.config.clone(), state.pins.clone())
+        };
+        let mut listing = libraries::list(&place, &args.path, &config, &pins, &self.dates)?;
+        listing["problems"] = place
+            .problems
+            .iter()
+            .map(|p| json!({"at": p.pointer, "message": p.message}))
+            .collect();
+        Ok(listing)
+    }
+
+    fn save_pins(&self, state: &mut State) {
+        if let Some(data) = &self.folders.data {
+            let text = to_yaml(&json!({"apiVersion": "foliolight/pins/v1", "pins": state.pins}));
+            let saved = std::fs::create_dir_all(data)
+                .and_then(|()| config::write_whole(&data.join(PINS), text.as_bytes()));
+            state.save_problem = saved.is_err();
+        }
+    }
+
+    /// Choose which version counts as current. One file per folder and view.
+    fn pin(&self, args: &Pin) -> Answer<Value> {
+        let place = self.place(&args.library)?;
+        place.resolve(&args.path)?;
+        let mut state = self.state();
+        let config = &state.settings.config;
+        let view = |path: &str| libraries::binding(config, &place, path).map(|b| &b.schema);
+        let folder = |path: &str| path.rsplit_once('/').map_or("", |p| p.0).to_owned();
+        let prefix = pin_key(&args.library, "");
+        let same_group =
+            |path: &str| folder(path) == folder(&args.path) && view(path) == view(&args.path);
+        let kept: BTreeMap<String, String> = state
+            .pins
+            .iter()
+            .filter(|(key, _)| !key.strip_prefix(&prefix).is_some_and(same_group))
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
+        state.pins = kept;
+        if args.pinned {
+            let key = pin_key(&args.library, &args.path);
+            state.pins.insert(key, "current".into());
+        }
+        self.save_pins(&mut state);
+        Ok(Value::Null)
+    }
+
+    /// Say what kind of documents a folder holds. Saved in the app only.
+    fn map_folder(&self, args: &MapFolder) -> Answer<Value> {
+        let place = self.place(&args.library)?;
+        place.resolve(&args.path)?;
+        let (_, inside) = place.split(&args.path);
+        let name = args.document_type.trim();
+        if inside.is_empty() || name.is_empty() || name.chars().count() > 60 {
+            return Err(Failure::new("setting-refused"));
+        }
+        // `[x]` keeps characters that mean something in a pattern plain.
+        let mut glob = String::new();
+        for c in inside.chars() {
+            if matches!(c, '*' | '?' | '[' | ']' | '{' | '}') {
+                glob.extend(['[', c, ']']);
+            } else {
+                glob.push(c);
+            }
+        }
+        let rule = json!({"type": name, "match": {"glob": [glob]}});
+        self.with_library(&args.library, |library| {
+            let types = library.rules.entry("documentTypes");
+            if let Some(types) = types.or_insert_with(|| json!([])).as_array_mut() {
+                types.retain(|t| t["match"] != rule["match"]);
+                types.insert(0, rule);
+            }
+        })
+    }
+
+    fn open(&self, args: Open) -> Answer<Value> {
+        let place = self.place(&args.library)?;
+        let path = place.resolve(&args.path)?;
+        let meta = std::fs::metadata(&path)?;
+        if !meta.is_file() {
+            return Err(Failure::new("not-a-file"));
+        }
+        if foliolight_core::library::is_cloud_only(&meta) && !args.download {
+            return Err(Failure::new("cloud-only"));
+        }
+        let limits = self.state().settings.config.limits();
+        let id = self.next.fetch_add(1, Relaxed);
+        let session = Session::start(id, args.library, args.path, path, limits)?;
+        let status = session.status();
+        self.state().sessions.insert(id, session);
+        Ok(status)
+    }
+
+    /// Open one file on its own, without a library.
+    fn choose_file(&self) -> Answer<Value> {
+        let Some(path) = self.host.choose_file() else {
+            return Ok(Value::Null);
+        };
+        let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+            return Err(Failure::new("not-a-file"));
+        };
+        let id = format!("{LOOSE}{}", self.next.fetch_add(1, Relaxed));
+        let mut library = libraries::describe(folder.to_path_buf(), &[])?;
+        library.id.clone_from(&id);
+        library.use_library_file = false;
+        let place = Arc::new(Place::open(&library));
+        self.state().places.insert(id.clone(), place);
+        self.open(Open {
+            library: id,
+            path: name.to_string_lossy().into_owned(),
+            download: true,
+        })
+    }
+
+    fn session(&self, args: &Value) -> Answer<Arc<Session>> {
+        let id = args.get("session").and_then(Value::as_u64);
+        let id = id.ok_or_else(|| Failure::with("bad-request", "no session"))?;
+        let session = self.state().sessions.get(&id).cloned();
+        session.ok_or_else(|| Failure::new("closed"))
+    }
+
+    fn document(&self, args: &Value) -> Answer<Shared> {
+        self.session(args)?.document()
+    }
+
+    fn children(&self, args: Value) -> Answer<Value> {
+        let document = self.document(&args)?;
+        let args: Children = read(args)?;
+        let count = args.count.min(MAX_PAGE);
+        let page = document.children(at(args.id, args.line), args.first, count, PAGE_TIME)?;
+        Ok(json!({
+            "items": page.items.iter().map(node).collect::<Vec<_>>(),
+            "partial": page.partial,
+        }))
+    }
+
+    /// The nodes on the way to an address, so the outline can open to it.
+    fn find(&self, args: Value) -> Answer<Value> {
+        let document = self.document(&args)?;
+        let address = read::<Address>(args)?.address;
+        let mut nodes = Vec::new();
+        let ends = address.match_indices('/').map(|(i, _)| i).skip(1);
+        for end in ends.chain([address.len()]) {
+            let part = &address[..end];
+            match document.find(part)? {
+                Some(found) => nodes.push(json!({"address": part, "node": node(&found)})),
+                None => return Ok(Value::Null),
+            }
+        }
+        Ok(json!(nodes))
+    }
+
+    /// The whole text of one value, or a small subtree as JSON.
+    fn value(&self, args: Value) -> Answer<Value> {
+        let document = self.document(&args)?;
+        let args: Children = read(args)?;
+        let tree = document.tree(at(args.id, args.line))?;
+        let tree = tree.ok_or_else(|| Failure::new("too-large"))?;
+        let json = tree.is_container().then(|| tree.to_json());
+        Ok(json!({ "text": tree.scalar(), "json": json }))
+    }
+
+    fn lines(&self, args: Value) -> Answer<Value> {
+        let document = self.document(&args)?;
+        let args: Lines = read(args)?;
+        let lines = document.source_lines(args.first, args.count.min(MAX_PAGE), LINE_WIDTH)?;
+        let lines: Vec<Value> = lines
+            .iter()
+            .map(|l| json!({"number": l.number, "text": l.text, "shortened": l.shortened}))
+            .collect();
+        Ok(json!({ "total": document.line_count()?, "lines": lines }))
+    }
+
+    fn image(&self, args: &InLibrary) -> Answer<Value> {
+        let path = self.place(&args.library)?.resolve(&args.path)?;
+        let most = u64::from(self.state().settings.config.limits.max_attachment_mb) * 1024 * 1024;
+        let meta = std::fs::metadata(&path)?;
+        if !meta.is_file() {
+            return Err(Failure::new("not-a-file"));
+        }
+        if meta.len() > most {
+            return Err(Failure::new("attachment-too-large"));
+        }
+        images::show(&std::fs::read(path)?, None)
+    }
+
+    /// Say what a link in a document is. Nothing is touched unless the link
+    /// stays inside the library.
+    fn link(&self, args: Value) -> Answer<Value> {
+        let session = self.session(&args)?;
+        let href = read::<Href>(args)?.href;
+        let folder = session.relative.rsplit_once('/').map_or("", |p| p.0);
+        Ok(match classify_link(&href, folder) {
+            Link::Web(url) => json!({"kind": "web", "url": url}),
+            Link::Fragment(id) => json!({"kind": "fragment", "id": id}),
+            Link::Inert => json!({"kind": "text"}),
+            Link::Local(path) => {
+                let resolved = self.place(&session.library)?.resolve(&path);
+                json!({
+                    "kind": "local",
+                    "library": session.library,
+                    "path": path,
+                    "problem": resolved.err().map(|e| e.code),
+                })
+            }
+        })
+    }
+
+    /// Hand a file to its default application. The first answer says what
+    /// will happen, so the window can ask the user first.
+    fn open_outside(&self, args: &OpenOutside) -> Answer<Value> {
+        let path = self.place(&args.library)?.resolve(&args.path)?;
+        if !std::fs::metadata(&path)?.is_file() {
+            return Err(Failure::new("not-a-file"));
+        }
+        // Judge the real name, which a short Windows name can hide.
+        let real = path.canonicalize()?;
+        let name = real.file_name().unwrap_or_default().to_string_lossy();
+        let extension = name.rsplit_once('.').map(|(_, e)| e.to_lowercase());
+        let extension = extension.unwrap_or_default();
+        let mut state = self.state();
+        let launch = &state.settings.config.links.launch;
+        let blocks_unknown = launch.unknown_types == UnknownTypes::Block;
+        let ask = match classify(&name, &launch.allow_extensions) {
+            Verdict::Blocked => return Err(Failure::with("launch-blocked", extension)),
+            Verdict::Unknown if blocks_unknown => {
+                return Err(Failure::with("launch-blocked-by-setting", extension));
+            }
+            Verdict::Unknown => Some("unknown-type"),
+            Verdict::Allowed if state.agreed.contains(&extension) => None,
+            Verdict::Allowed => Some("first-time"),
+        };
+        if let Some(ask) = ask {
+            if !args.confirmed {
+                return Ok(json!({"ask": ask, "path": path, "extension": extension}));
+            }
+            if ask == "first-time" {
+                state.agreed.insert(extension);
+            }
+        }
+        drop(state);
+        self.host.open(&path)?;
+        Ok(json!({"opened": true}))
+    }
+}
+
+#[derive(Deserialize)]
+struct InLibrary {
+    library: String,
+    #[serde(default)]
+    path: String,
+}
+
+#[derive(Deserialize)]
+struct OfSession {
+    session: u64,
+}
+
+#[derive(Deserialize)]
+struct Rename {
+    library: String,
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct Pin {
+    library: String,
+    path: String,
+    pinned: bool,
+}
+
+#[derive(Deserialize)]
+struct MapFolder {
+    library: String,
+    path: String,
+    #[serde(rename = "type")]
+    document_type: String,
+}
+
+#[derive(Deserialize)]
+struct Open {
+    library: String,
+    path: String,
+    /// The user agreed that the sync client downloads a cloud-only file.
+    #[serde(default)]
+    download: bool,
+}
+
+#[derive(Deserialize)]
+struct OpenOutside {
+    library: String,
+    path: String,
+    #[serde(default)]
+    confirmed: bool,
+}
+
+#[derive(Deserialize)]
+struct Children {
+    id: u64,
+    line: u64,
+    #[serde(default)]
+    first: u64,
+    #[serde(default)]
+    count: usize,
+}
+
+#[derive(Deserialize)]
+struct Address {
+    address: String,
+}
+
+#[derive(Deserialize)]
+struct Lines {
+    first: u64,
+    count: usize,
+}
+
+#[derive(Deserialize)]
+struct Query {
+    query: String,
+}
+
+#[derive(Deserialize)]
+struct Text {
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct Href {
+    href: String,
+}
