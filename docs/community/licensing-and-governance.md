@@ -121,11 +121,11 @@ The fixed-version Windows Server build bundles Microsoft's WebView2 runtime, whi
 
 ### Bundled third-party data (published schemas)
 
-Foliolight bundles copies of schemas that programs publish, starting with the JSON schemas FedRAMP publishes (see [bundled-program-schemas](../specs/bundled-program-schemas.md)). These are data files, not dependencies, but they are redistributed, so the same care applies:
+Foliolight bundles copies of schemas that government agencies publish publicly, starting with the JSON schemas FedRAMP publishes (see [bundled-program-schemas](../specs/bundled-program-schemas.md)). These are data files, not dependencies. The owner decided on 2026-11-20 that they are suggested schemas published for industry use, are not sensitive, and may be referenced and included (ASSUMPTION A-32).
 
-- Their redistribution terms must be confirmed with the publisher and recorded before they are committed (ASSUMPTION A-32). The publisher's schemas page does not state terms.
-- Each file is recorded with its real license or public-domain status in `REUSE.toml` and `NOTICE`, and in the pack's `PROVENANCE.yaml` with source URL, retrieval date, and SHA-256.
-- Files are copied unmodified. If redistribution cannot be confirmed, the pack ships views only.
+- Copies are pulled unmodified from the public GitHub repository and also cited at the website that publishes the same JSON. `PROVENANCE.yaml` records the repository, commit, both URLs, retrieval date, and SHA-256.
+- The FedRAMP repository does not declare a license, and the website states no terms. `NOTICE` and `REUSE.toml` record the files as third-party schema data included on the owner's decision, with the sources named. If the publisher later states a license, that license is recorded and followed.
+- Program and agency names are used only to identify the schemas, without logos, seals, or any implication of endorsement (see [TRADEMARKS](../../TRADEMARKS.md)).
 
 ### Enforcement
 
