@@ -30,6 +30,20 @@ pub fn day_number(year: i64, month: u32, day: u32) -> Option<i64> {
     Some(era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468)
 }
 
+/// The year, month and day of a day number. The opposite of [`day_number`].
+pub fn from_day_number(number: i64) -> (i64, u32, u32) {
+    let shifted = number + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let of_era = shifted.rem_euclid(146_097);
+    let year = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year + year / 4 - year / 100);
+    let part = (5 * of_year + 2) / 153;
+    let day = of_year - (153 * part + 2) / 5 + 1;
+    let month = if part < 10 { part + 3 } else { part - 9 };
+    let year = year + era * 400 + i64::from(month <= 2);
+    (year, month as u32, day as u32)
+}
+
 fn digits(text: &str, from: usize, count: usize) -> Option<i64> {
     let part = text.get(from..from + count)?;
     part.bytes().all(|b| b.is_ascii_digit()).then_some(())?;
@@ -124,6 +138,7 @@ mod tests {
                 for day in 1..=31 {
                     if let Some(n) = day_number(year, month, day) {
                         assert_eq!(n, expected + 1);
+                        assert_eq!(from_day_number(n), (year, month, day));
                         expected = n;
                     }
                 }

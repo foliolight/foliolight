@@ -261,15 +261,45 @@ impl Document {
         limits: &Limits,
         progress: &mut dyn FnMut(u64) -> Flow,
     ) -> Result<Option<Self>, ReadError> {
+        Self::open_table(path, &csv::Options::default(), limits, progress)
+    }
+
+    /// Open a file, reading a CSV the way a view says, such as with titles
+    /// above the headings. The options change nothing for other formats.
+    pub fn open_table(
+        path: &Path,
+        table: &csv::Options,
+        limits: &Limits,
+        progress: &mut dyn FnMut(u64) -> Flow,
+    ) -> Result<Option<Self>, ReadError> {
         let stamp = stamp(path).map_err(|e| read_error(&e))?;
         let source = Source::open(path, limits).map_err(|e| read_error(&e))?;
-        Self::from_source(source, stamp, extension_format(path), limits, progress)
+        Self::read(
+            source,
+            stamp,
+            extension_format(path),
+            table,
+            limits,
+            progress,
+        )
     }
 
     pub fn from_source(
         source: Source,
         stamp: Stamp,
         extension: Option<Format>,
+        limits: &Limits,
+        progress: &mut dyn FnMut(u64) -> Flow,
+    ) -> Result<Option<Self>, ReadError> {
+        let table = csv::Options::default();
+        Self::read(source, stamp, extension, &table, limits, progress)
+    }
+
+    fn read(
+        source: Source,
+        stamp: Stamp,
+        extension: Option<Format>,
+        options: &csv::Options,
         limits: &Limits,
         progress: &mut dyn FnMut(u64) -> Flow,
     ) -> Result<Option<Self>, ReadError> {
@@ -308,8 +338,7 @@ impl Document {
                 Body::Yaml(tree)
             }
             Format::Csv => {
-                let options = csv::Options::default();
-                let Some((table, text)) = csv::open(source.reader(), &options, limits, progress)?
+                let Some((table, text)) = csv::open(source.reader(), options, limits, progress)?
                 else {
                     return Ok(None);
                 };
