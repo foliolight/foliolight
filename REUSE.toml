@@ -17,3 +17,9 @@ path = "DCO"
 precedence = "override"
 SPDX-FileCopyrightText = "2004, 2006 The Linux Foundation and its contributors"
 SPDX-License-Identifier = "LicenseRef-DCO"
+
+[[annotations]]
+path = "packs/bundled/fedramp-json/structure/*.json"
+precedence = "override"
+SPDX-FileCopyrightText = "Published by FedRAMP; see PROVENANCE.yaml"
+SPDX-License-Identifier = "LicenseRef-FedRAMP-Published-Schemas"

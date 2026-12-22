@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "foliolight-core"
+description = "Reading, detection and views for Foliolight. No user interface."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

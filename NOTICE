@@ -8,3 +8,9 @@ Licensed under the Apache License, Version 2.0. See the LICENSE file.
 Third-party components distributed with Foliolight releases are listed,
 with their license texts and notices, in THIRD_PARTY_LICENSES.txt, which
 is generated for each release.
+
+This product includes unmodified copies of JSON schemas published by FedRAMP
+at https://github.com/FedRAMP/schemas, in packs/bundled/fedramp-json/structure.
+The source declares no license. They are included as third-party data, with
+their origin recorded in PROVENANCE.yaml. Foliolight is not affiliated with or
+endorsed by FedRAMP, GSA, or any government agency.

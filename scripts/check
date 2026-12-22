@@ -1,0 +1,35 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# Run the project's checks on this machine. Stops at the first failure.
+#   scripts/check           everything available
+#   scripts/check --quick   the fast part, for every commit
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+quick=0
+case "${1:-}" in
+  "") ;;
+  --quick) quick=1 ;;
+  *) echo "usage: scripts/check [--quick]" >&2; exit 2 ;;
+esac
+
+step() {
+  local name="$1"; shift
+  printf '== %s\n' "$name"
+  "$@" || { printf 'FAILED: %s\n' "$name" >&2; exit 1; }
+}
+
+step "format" cargo fmt --all --check
+step "clippy" cargo clippy --workspace --all-targets --locked -- -D warnings
+step "tests" cargo nextest run --workspace --locked --status-level fail
+step "dependency policy" cargo deny --log-level error check
+step "known vulnerabilities" cargo audit --quiet
+step "license headers" reuse --no-multiprocessing lint --lines
+step "bundled schema provenance" python3 tools/refresh-bundled-schemas.py --verify
+
+if [ "$quick" -eq 0 ]; then
+  step "release build" cargo build --workspace --release --locked
+fi
+printf 'All checks passed.\n'
