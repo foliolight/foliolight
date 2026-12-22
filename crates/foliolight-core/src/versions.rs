@@ -95,11 +95,12 @@ static VERSION: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 fn name_date(text: &str) -> Option<Millis> {
-    let found = DATE.captures(text)?;
-    let part = |i: usize| found.get(i).and_then(|m| m.as_str().parse::<u32>().ok());
-    let month = part(2).or(part(4))?;
-    let day = part(3).or(part(5)).unwrap_or(1);
-    Some(day_number(i64::from(part(1)?), month, day)? * 86_400_000)
+    DATE.captures_iter(text).find_map(|found| {
+        let part = |i: usize| found.get(i).and_then(|m| m.as_str().parse::<u32>().ok());
+        let month = part(2).or(part(4))?;
+        let day = part(3).or(part(5)).unwrap_or(1);
+        Some(day_number(i64::from(part(1)?), month, day)? * 86_400_000)
+    })
 }
 
 fn numbers(text: &str) -> Option<Vec<u64>> {
@@ -213,7 +214,7 @@ pub fn order(files: &[Candidate], rules: &Versioning) -> Order {
     });
     let newest_on_disk = keys.iter().map(|k| k.modified).max().flatten();
     let disk_disagrees = order.first().is_some_and(|&i| {
-        keys[i].document.is_some() && files.len() > 1 && keys[i].modified < newest_on_disk
+        all_documents && keys[i].modified.is_some() && keys[i].modified < newest_on_disk
     });
     let ranked = |index: usize| {
         let key = &keys[index];
@@ -266,6 +267,29 @@ mod tests {
         assert_eq!(found.files[0].index, 1);
         assert_eq!(found.files[0].basis, Basis::DocumentDate);
         assert!(found.disk_disagrees);
+    }
+
+    #[test]
+    fn a_warning_needs_dates_to_compare() {
+        // The names decided the order here, so the dates cannot disagree.
+        let files = [
+            file("ssp-2026-07.json", 1, Some(10)),
+            file("ssp-2026-06.json", 9, None),
+        ];
+        assert!(!order(&files, &Versioning::default()).disk_disagrees);
+        // A folder that gives no date for a file is not a disagreement.
+        let mut files = [file("b.json", 9, Some(10)), file("a.json", 1, Some(20))];
+        files[1].modified = None;
+        assert!(!order(&files, &Versioning::default()).disk_disagrees);
+    }
+
+    #[test]
+    fn a_name_can_hold_a_number_that_only_looks_like_a_date() {
+        assert_eq!(
+            name_date("id-2099-99-ssp-2026-07-01"),
+            name_date("2026-07-01")
+        );
+        assert!(name_date("2026-07-01").is_some());
     }
 
     #[test]

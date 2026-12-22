@@ -77,7 +77,11 @@ impl xml::Sink for Finder<'_> {
     const WANTS_TEXT: bool = true;
     fn enter(&mut self, tag: &BytesStart<'_>, at: Position) -> Result<Flow, crate::ReadError> {
         // One level lower, to line up with the unnamed root of JSON.
-        Finder::enter(self, at.depth + 1, Some(tag.name().as_ref().to_string()));
+        Finder::enter(
+            self,
+            at.depth + 1,
+            Some(tag.local_name().as_ref().to_string()),
+        );
         Ok(Flow::Continue)
     }
     fn leave(&mut self, _depth: usize, _end: u64) -> Flow {

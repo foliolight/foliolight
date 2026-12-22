@@ -43,7 +43,7 @@ libraries:
     path: 'D:\Packages'
     rules: {}                  # optional mapping rules, same shape as foliolight-library.yaml
     useLibraryFile: true       # read foliolight-library.yaml at the root if present
-    followLinks: none          # none | within-root
+    followLinks: none          # none | within-root; only settable here, never by the library's own file
     reviewed: []               # system folders whose files have been reviewed; managed by the app
 updates:
   check: false                 # ASSUMPTION A-15: off until the user opts in
@@ -132,6 +132,8 @@ trust:
   allowUserKeys: false               # users cannot add their own pack keys
   allowUnsignedPacks: false
 ```
+
+A key can also name a group, such as `links.launch`, with the settings to lock listed under it. Each one listed is locked. Policy applies in every mode, including a portable folder that cannot be written to.
 
 The Settings screen shows locked settings as read-only with "Managed by your organization."
 

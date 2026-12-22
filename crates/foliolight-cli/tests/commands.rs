@@ -150,5 +150,66 @@ fn a_list_reports_changed_missing_and_unsafe_files() {
         .map(|e| e["code"].clone())
         .collect();
     assert_ne!(exit, 0);
-    assert_eq!(codes, ["UNSAFE_PATH", "HASH_MISMATCH", "NOT_FOUND"]);
+    let mut codes: Vec<_> = codes.iter().map(|c| c.as_str().unwrap()).collect();
+    codes.sort_unstable();
+    assert_eq!(codes, ["HASH_MISMATCH", "NOT_FOUND", "UNSAFE_PATH"]);
+
+    // A mark some editors add must not hide the first line, and a line that
+    // names nothing is not a pass.
+    std::fs::write(&list, format!("\u{feff}{HELLO}  b.txt\n")).unwrap();
+    assert_ne!(run(set, &["hash", "--sums", sums]).exit, 0);
+    std::fs::write(&list, format!("{HELLO}  ./\n")).unwrap();
+    let (_, value) = run_json(set, &["hash", "--sums", sums]);
+    assert_eq!(value["errors"][0]["code"], "UNSAFE_PATH");
+}
+
+/// A link in the folder could lead to any file on the computer.
+#[cfg(unix)]
+#[test]
+fn a_hash_list_does_not_follow_links() {
+    let dir = tempfile::tempdir().unwrap();
+    let set = dir.path().join("set");
+    std::fs::create_dir(&set).unwrap();
+    std::fs::write(dir.path().join("secret.txt"), "hello\n").unwrap();
+    std::os::unix::fs::symlink(dir.path().join("secret.txt"), set.join("a.txt")).unwrap();
+    let list = set.join("SHA256SUMS");
+    std::fs::write(&list, format!("{HELLO}  a.txt\n")).unwrap();
+    let (_, value) = run_json(dir.path(), &["hash", "--sums", list.to_str().unwrap()]);
+    assert_eq!(value["errors"][0]["code"], "UNSAFE_PATH");
+}
+
+/// The library's own file is not trusted to turn links on, and links that lead
+/// back into the library must not make the check run without end.
+#[cfg(unix)]
+#[test]
+fn links_in_a_library_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("library");
+    std::fs::create_dir_all(root.join("Aster/SSP")).unwrap();
+    std::fs::write(root.join("Aster/SSP/x.json"), "{}").unwrap();
+    for name in ["one", "two", "three"] {
+        std::os::unix::fs::symlink(&root, root.join("Aster").join(name)).unwrap();
+    }
+    let rules =
+        "apiVersion: foliolight/library/v1\nfollowLinks: within-root\nlimits:\n  maxDepth: 32\n";
+    std::fs::write(root.join("foliolight-library.yaml"), rules).unwrap();
+    let untrusting = settings(&root);
+    let (_, value) = run_json(untrusting.path(), &["library", "verify", "sample"]);
+    assert!(value.to_string().contains("allow links"), "{value}");
+
+    let file = untrusting.path().join("config.yaml");
+    let mut text = std::fs::read_to_string(&file).unwrap();
+    text.push_str("    followLinks: within-root\n");
+    std::fs::write(&file, text).unwrap();
+    let (_, value) = run_json(untrusting.path(), &["library", "verify", "sample"]);
+    let repeats = value.to_string().matches("LIB_LINK_REPEATED").count();
+    assert_eq!(repeats, 3, "{value}");
+}
+
+#[test]
+fn a_settings_file_with_another_name_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("mine.yaml");
+    std::fs::write(&file, "ui:\n  theme: dark\n").unwrap();
+    assert_eq!(run(&file, &["doctor"]).exit, 2);
 }

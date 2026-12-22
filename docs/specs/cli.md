@@ -119,7 +119,7 @@ Format:  JSON
 OSCAL:   System Security Plan 1.1.2
 ```
 
-`detect --fit` also runs the quick fit check and the informational structure check from [opening-files](opening-files.md) and reports new, missing, and required fields.
+`detect --fit` is built with the views in Phase 2. It also runs the quick fit check and the informational structure check from [opening-files](opening-files.md) and reports new, missing, and required fields.
 
 ### hash
 
@@ -130,7 +130,7 @@ foliolight-cli hash <file>... [--algorithm sha256|sha384|sha512] [--expect <hash
 - Prints the hash of each file in `sha256sum` format, so the output can be compared with a hash list from the CSP.
 - `--expect` compares with a hash the user supplies. It accepts uppercase or lowercase, spaces, a `sha256:` prefix, or a full `sha256sum` line. Exit code 0 on match, 4 on mismatch.
 - A hash weaker than SHA-256 is refused, with exit code 2.
-- `--sums` checks every listed file against a hash list file. A listed path that leaves the list's own folder is refused. Files in the list that are missing are reported.
+- `--sums` checks every listed file against a hash list file. A listed path that leaves the list's own folder, by name or through a link, is refused. Files in the list that are missing are reported.
 - The wording mirrors the app: "matches the hash you supplied," never "authentic" or "verified as genuine."
 
 ```

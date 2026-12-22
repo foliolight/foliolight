@@ -40,12 +40,14 @@ fn sniff(bytes: &[u8]) -> Option<&'static str> {
             b'P',
             ..,
         ] => Some("image/webp"),
+        [b'B', b'M', ..] => Some("image/bmp"),
         _ if is_svg(bytes) => Some("image/svg+xml"),
         _ => None,
     }
 }
 
-/// Width and height, where they are easy to read.
+/// Width and height. `None` for a drawing, which has no pixels to unpack, and
+/// for a picture whose size cannot be read.
 fn dimensions(kind: &str, bytes: &[u8]) -> Option<(u32, u32)> {
     let four = |at: usize| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
     let two = |at: usize| Some([*bytes.get(at)?, *bytes.get(at + 1)?]);
@@ -57,12 +59,50 @@ fn dimensions(kind: &str, bytes: &[u8]) -> Option<(u32, u32)> {
         "image/jpeg" => {
             let mut at = 2;
             loop {
+                if *bytes.get(at)? != 0xff {
+                    return None;
+                }
                 let marker = *bytes.get(at + 1)?;
+                // Padding, and markers with nothing after them.
+                if marker == 0xff {
+                    at += 1;
+                    continue;
+                }
+                if matches!(marker, 0x01 | 0xd0..=0xd8) {
+                    at += 2;
+                    continue;
+                }
+                if marker == 0xd9 {
+                    return None;
+                }
                 if matches!(marker, 0xc0..=0xcf) && !matches!(marker, 0xc4 | 0xc8 | 0xcc) {
                     return Some((big(at + 7)?, big(at + 5)?));
                 }
                 at += 2 + big(at + 2)?.max(2) as usize;
             }
+        }
+        "image/webp" => match bytes.get(12..16)? {
+            b"VP8 " => Some((little(26)? & 0x3fff, little(28)? & 0x3fff)),
+            b"VP8L" => {
+                let bits = u32::from_le_bytes(bytes.get(21..25)?.try_into().ok()?);
+                Some(((bits & 0x3fff) + 1, (bits >> 14 & 0x3fff) + 1))
+            }
+            b"VP8X" => {
+                let three = |at: usize| Some(little(at)? | u32::from(*bytes.get(at + 2)?) << 16);
+                Some((three(24)? + 1, three(27)? + 1))
+            }
+            _ => None,
+        },
+        "image/bmp" => {
+            let signed = |at: usize| {
+                let four = bytes.get(at..at + 4)?.try_into().ok()?;
+                Some(i32::from_le_bytes(four).unsigned_abs())
+            };
+            // The oldest kind of header has shorter sizes.
+            if bytes.get(14..18)? == [12, 0, 0, 0] {
+                return Some((little(18)?, little(20)?));
+            }
+            Some((signed(18)?, signed(22)?))
         }
         _ => None,
     }
@@ -80,6 +120,9 @@ pub fn show(bytes: &[u8], declared: Option<&str>) -> Answer<Value> {
         return Err(Failure::with("image-type-differs", detail));
     }
     let size = dimensions(kind, bytes);
+    if size.is_none() && kind != "image/svg+xml" {
+        return Err(Failure::new("not-an-image"));
+    }
     if size.is_some_and(|(w, h)| u64::from(w) * u64::from(h) > MAX_PIXELS) {
         return Err(Failure::new("image-too-large"));
     }
@@ -115,6 +158,24 @@ fn encode(bytes: &[u8]) -> String {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_kind_states_its_size() {
+        let jpeg = b"\xff\xd8\xff\xff\xe0\0\x04ab\xff\x01\xff\xc0\0\x11\x08\0\x03\0\x02";
+        let mut extended = b"RIFF\0\0\0\0WEBPVP8X\x0a\0\0\0\0\0\0\0".to_vec();
+        extended.extend([0x4f, 0xc3, 0, 0x4f, 0xc3, 0]);
+        let mut bitmap = b"BM\0\0\0\0\0\0\0\0\0\0\0\0\x28\0\0\0".to_vec();
+        bitmap.extend([2, 0, 0, 0, 0xfd, 0xff, 0xff, 0xff]);
+        assert_eq!(dimensions("image/jpeg", jpeg), Some((2, 3)));
+        assert_eq!(dimensions("image/webp", &extended), Some((50_000, 50_000)));
+        assert_eq!(show(&extended, None).unwrap_err().code, "image-too-large");
+        assert_eq!(dimensions("image/bmp", &bitmap), Some((2, 3)));
+        // A size that cannot be read could be any size.
+        assert_eq!(
+            show(b"\xff\xd8\xff\xd9", None).unwrap_err().code,
+            "not-an-image"
+        );
+    }
 
     #[test]
     fn content_decides_the_type() {

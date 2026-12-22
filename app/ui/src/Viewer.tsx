@@ -94,14 +94,19 @@ export function Viewer(props: {
   }, [outline, phase])
 
   const { onSourceLine } = props
+  // Only the last result asked for is shown, however late the others arrive.
+  const lastHit = useRef(0)
   const showHit = useCallback(
     async (hit: Hit) => {
+      lastHit.current += 1
+      const mine = lastHit.current
       if (tab === 'source') {
         onSourceLine(hit.line)
         return
       }
       const { offset, line } = hit
-      setTarget(await call<Step[]>('locate', { session, offset, line }).catch(() => null))
+      const way = await call<Step[]>('locate', { session, offset, line }).catch(() => null)
+      if (mine === lastHit.current) setTarget(way)
     },
     [onSourceLine, session, tab],
   )

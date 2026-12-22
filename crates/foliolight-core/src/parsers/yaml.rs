@@ -42,13 +42,18 @@ pub struct Tree {
 const CHARS_PER_MARK: usize = 1024;
 
 /// The parser reports characters. The rest of the app uses bytes.
+/// Enough to show the problem. Every one would be a long list.
+const MOST_WARNINGS: usize = 20;
+
 struct Offsets<'a> {
     text: &'a str,
     marks: Vec<usize>,
+    /// Bytes before the text, for a byte order mark.
+    before: u64,
 }
 
 impl<'a> Offsets<'a> {
-    fn new(text: &'a str) -> Self {
+    fn new(text: &'a str, before: u64) -> Self {
         let marks = if text.is_ascii() {
             Vec::new()
         } else {
@@ -57,10 +62,18 @@ impl<'a> Offsets<'a> {
                 .map(|(byte, _)| byte)
                 .collect()
         };
-        Self { text, marks }
+        Self {
+            text,
+            marks,
+            before,
+        }
     }
 
     fn byte(&self, chars: usize) -> u64 {
+        self.before + self.byte_of_text(chars)
+    }
+
+    fn byte_of_text(&self, chars: usize) -> u64 {
         if self.marks.is_empty() {
             return chars.min(self.text.len()) as u64;
         }
@@ -91,13 +104,14 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<Tree, ReadError> {
     if bytes.len() as u64 > limits.max_yaml_bytes {
         return Err(fail(Reason::TooLarge, 0, 0, "the YAML file is too large"));
     }
+    let whole = bytes.len();
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let text = String::from_utf8_lossy(bytes);
     let mut warnings = Vec::new();
     if matches!(text, std::borrow::Cow::Owned(_)) {
         warnings.push(Warning::InvalidText);
     }
-    let offsets = Offsets::new(&text);
+    let offsets = Offsets::new(&text, (whole - bytes.len()) as u64);
     let mut nodes: Vec<Node> = Vec::new();
     let mut stack: Vec<Open> = Vec::new();
     let mut parser = Parser::new_from_str(&text);
@@ -191,7 +205,9 @@ pub fn parse(bytes: &[u8], limits: &Limits) -> Result<Tree, ReadError> {
                     if key.len() > limits.max_name_bytes {
                         return Err(fail(Reason::NameTooLong, start, line, "a key is too long"));
                     }
-                    if let Some(first_line) = open.seen.insert(key.clone(), line) {
+                    if let Some(first_line) = open.seen.insert(key.clone(), line)
+                        && warnings.len() < MOST_WARNINGS
+                    {
                         warnings.push(Warning::DuplicateKey { first_line, line });
                     }
                     open.key = Some((key, line));
@@ -357,6 +373,20 @@ mod tests {
         let node = &tree.nodes[tree.root().children[1]];
         assert_eq!(&text[node.start as usize..node.end as usize], "here");
         assert_eq!(node.line, 2);
+    }
+
+    #[test]
+    fn positions_count_a_byte_order_mark() {
+        let text = "\u{feff}first: é\nsecond: here\n";
+        let tree = read(text).unwrap();
+        let node = &tree.nodes[tree.root().children[1]];
+        assert_eq!(&text[node.start as usize..node.end as usize], "here");
+    }
+
+    #[test]
+    fn repeated_names_are_not_listed_without_end() {
+        let tree = read(&"a: 1\n".repeat(500)).unwrap();
+        assert_eq!(tree.warnings.len(), MOST_WARNINGS);
     }
 
     #[test]

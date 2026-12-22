@@ -33,12 +33,21 @@ pub struct Oscal {
     pub version: String,
 }
 
+/// An XML name without its namespace prefix.
+fn local(node: &Node) -> Option<&str> {
+    let name = node.name.as_deref()?;
+    if node.kind == Kind::Element {
+        return Some(name.rsplit(':').next().unwrap_or(name));
+    }
+    Some(name)
+}
+
 fn child(document: &Document, of: &Node, name: &str) -> Result<Option<Node>, ReadError> {
     if !matches!(of.kind, Kind::Object | Kind::Element) {
         return Ok(None);
     }
     let page = document.children(of.at, 0, LOOK, TIME)?;
-    let named = |n: &Node| n.name.as_deref() == Some(name);
+    let named = |n: &Node| local(n) == Some(name);
     Ok(page.items.into_iter().find(named))
 }
 
@@ -52,9 +61,7 @@ pub fn identify(document: &Document) -> Result<Option<Oscal>, ReadError> {
         _ => return Ok(None),
     };
     for top in tops {
-        let named = MODELS
-            .iter()
-            .find(|(name, _)| top.name.as_deref() == Some(*name));
+        let named = MODELS.iter().find(|(name, _)| local(&top) == Some(*name));
         let Some(&(model, title)) = named else {
             continue;
         };
@@ -94,6 +101,10 @@ mod tests {
             ),
             (
                 "<catalog><metadata><title>t</title><oscal-version>1.1.2</oscal-version></metadata></catalog>",
+                Format::Xml,
+            ),
+            (
+                "<o:catalog xmlns:o='u'><o:metadata><o:oscal-version>1.1.2</o:oscal-version></o:metadata></o:catalog>",
                 Format::Xml,
             ),
             (

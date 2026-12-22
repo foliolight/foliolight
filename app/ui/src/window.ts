@@ -14,7 +14,8 @@ export interface Windowed {
   first: number
   last: number
   top: (index: number) => number
-  show: (index: number) => void
+  /** Bring a row into view, or a few rows together. */
+  show: (index: number, through?: number) => void
   page: number
 }
 
@@ -80,10 +81,11 @@ export function useWindow(rows: number, rowHeight: number): Windowed {
   }, [])
 
   const show = useCallback(
-    (index: number) => {
+    (index: number, through = index) => {
       const top = index * rowHeight
+      const bottom = (through + 1) * rowHeight
       if (top < at) move(top)
-      else if (top + rowHeight > at + view.height) move(top + rowHeight - view.height)
+      else if (bottom > at + view.height) move(Math.min(top, bottom - view.height))
     },
     [at, move, rowHeight, view.height],
   )

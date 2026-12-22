@@ -8,7 +8,7 @@ use crate::libraries::{Dates, Place, list};
 use foliolight_core::config::{Config, Library};
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Finding {
@@ -64,7 +64,19 @@ pub fn verify(library: &Library, config: &Config) -> Report {
     let pins = BTreeMap::new();
     let mut types = BTreeSet::new();
     let mut folders = vec![String::new()];
+    let mut seen = HashSet::new();
     while let Some(folder) = folders.pop() {
+        // Followed links can lead back to a folder already read.
+        if place.rules.follow_links
+            && let Ok(real) = place.resolve(&folder).map(|p| p.canonicalize())
+            && real.is_ok_and(|real| !seen.insert(real))
+        {
+            let message = "This folder was already read under another name";
+            report
+                .warnings
+                .push(finding("LIB_LINK_REPEATED", message, &folder));
+            continue;
+        }
         let listing = match list(&place, &folder, config, &pins, &dates) {
             Ok(listing) => listing,
             Err(failure) => {

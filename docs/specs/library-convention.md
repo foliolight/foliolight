@@ -163,7 +163,7 @@ Listing never reads file contents. One thing does read them without the user ope
 ## 7. Symlinks, junctions, and reparse points
 
 - Symbolic links, junctions, and other reparse points are **not followed** by default and are shown with an indicator and the reason.
-- A per-library setting `followLinks: within-root` allows following links whose canonical target remains inside the library root. Links pointing outside the root are never followed.
+- A per-library setting `followLinks: within-root` allows following links whose canonical target remains inside the library root. Links pointing outside the root are never followed. This is set in the app's settings only. A library is not trusted to turn it on, so `followLinks` in `foliolight-library.yaml` is ignored with a notice.
 - Loop protection: the scanner tracks visited volume and file IDs and stops on repeats.
 
 ## 8. OneDrive and cloud-only placeholders

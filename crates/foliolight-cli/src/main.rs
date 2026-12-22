@@ -8,7 +8,7 @@ mod commands;
 mod output;
 
 use clap::{Args, Parser, Subcommand};
-use foliolight_core::config::{Loaded, load};
+use foliolight_core::config::Loaded;
 use foliolight_service::folders::{self, Folders};
 use output::{Outcome, code};
 use std::path::PathBuf;
@@ -69,6 +69,16 @@ struct Setup {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    if let Some(config) = &cli.options.config {
+        let missing = (!config.exists()).then_some("There is nothing there.");
+        if let Some(problem) = folders::config_problem(config).or(missing) {
+            let mut outcome = Outcome::new("settings");
+            let shown = config.display().to_string();
+            outcome.fail(code::USAGE, "BAD_CONFIG", problem, &shown);
+            let _ = outcome.print(cli.options.json, cli.options.quiet);
+            return ExitCode::from(outcome.exit);
+        }
+    }
     let program = std::env::current_exe().unwrap_or_default();
     let env = |name: &str| {
         std::env::var_os(name)
@@ -76,10 +86,7 @@ fn main() -> ExitCode {
             .map(PathBuf::from)
     };
     let folders = folders::find(cli.options.config.as_deref(), &program, &env);
-    let settings = match &folders.data {
-        Some(data) => load(data, &folders.policy),
-        None => Loaded::default(),
-    };
+    let settings = folders.load();
     let setup = Setup { folders, settings };
     let outcome: Outcome = match &cli.command {
         Command::Detect { file } => commands::detect(&setup, file),

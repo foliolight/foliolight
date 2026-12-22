@@ -213,9 +213,20 @@ pub(crate) fn walk<R: Read, S: Sink>(
                     let detail = "an element has too many attributes";
                     return Err(fail(Reason::TooManyAttributes, start, at.line, detail));
                 }
-                if tag.attributes().any(|a| a.is_err()) {
-                    let detail = "an attribute is not valid";
-                    return Err(fail(Reason::Syntax, start, at.line, detail));
+                for attribute in tag.attributes() {
+                    let Ok(attribute) = attribute else {
+                        let detail = "an attribute is not valid";
+                        return Err(fail(Reason::Syntax, start, at.line, detail));
+                    };
+                    if attribute.key.as_ref().len() > limits.max_name_bytes {
+                        let detail = "an attribute name is too long";
+                        return Err(fail(Reason::NameTooLong, start, at.line, detail));
+                    }
+                    if attribute.normalized_value(XmlVersion::Implicit1_0).is_err() {
+                        let detail =
+                            "an attribute uses a custom XML entity, which is blocked for safety";
+                        return Err(fail(Reason::Entity, start, at.line, detail));
+                    }
                 }
                 let mut flow = sink.enter(tag, at)?;
                 if matches!(event, Event::Start(_)) {

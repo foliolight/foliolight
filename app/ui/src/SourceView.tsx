@@ -72,8 +72,7 @@ export function SourceView(props: {
       }
       const to = Math.max(1, Math.min(line, total))
       setMarked(to)
-      show(Math.min(total - 1, to + 4))
-      show(Math.max(0, to - 5))
+      show(Math.max(0, to - 5), Math.min(total - 1, to + 4))
     },
     [show, total],
   )

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { ArrowSquareOutIcon } from './icons'
 import { isPicture } from './LibraryPanel'
@@ -16,13 +16,19 @@ export function Attachment({ place }: { place: Place }) {
   const showable = isPicture(name)
   const [picture, setPicture] = useState<Picture | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
-  const [ask, setAsk] = useState<{ ask: string; extension: string } | null>(null)
+  const [ask, setAsk] = useState<{ ask: string; extension: string; path: string } | null>(null)
   const [opened, setOpened] = useState(false)
+  // Another file may be showing by the time an answer comes.
+  const gone = useRef(false)
 
   useEffect(() => {
-    setPicture(null)
-    setProblem(null)
-    setOpened(false)
+    gone.current = false
+    return () => {
+      gone.current = true
+    }
+  }, [])
+
+  useEffect(() => {
     if (!showable) return
     let stop = false
     call<Picture>('image', { library, path })
@@ -36,14 +42,18 @@ export function Attachment({ place }: { place: Place }) {
   const open = async (confirmed: boolean) => {
     setAsk(null)
     try {
-      const answer = await call<{ opened?: boolean; ask?: string; extension?: string }>(
+      const answer = await call<{ opened?: boolean; ask?: string; extension?: string; path?: string }>(
         'openOutside',
         { library, path, confirmed },
       )
+      if (gone.current) return
       if (answer.opened) setOpened(true)
-      else setAsk({ ask: answer.ask ?? '', extension: answer.extension ?? '' })
+      else {
+        const { ask = '', extension = '', path: full = path } = answer
+        setAsk({ ask, extension, path: full })
+      }
     } catch (error) {
-      setProblem(asProblem(error))
+      if (!gone.current) setProblem(asProblem(error))
     }
   }
 
@@ -105,7 +115,8 @@ export function Attachment({ place }: { place: Place }) {
               ? 'Foliolight does not know this kind of file. Only open it if you trust where it came from.'
               : 'This opens the file in another application, outside Foliolight. Only open it if you trust where it came from.'}
           </p>
-          <p className="path">{path}</p>
+          <p>{ask.extension ? `Type: .${ask.extension}` : 'This file has no type in its name.'}</p>
+          <p className="path">{ask.path}</p>
           {ask.ask === 'first-time' && (
             <p className="quiet">{`You will not be asked again for .${ask.extension} files until you close Foliolight.`}</p>
           )}

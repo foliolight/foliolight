@@ -24,6 +24,8 @@ export function Tree(props: {
   label: string
   rows: number
   row: (index: number) => TreeRow
+  /** The row that holds this one, where that can be told without a search. */
+  parentOf?: (index: number) => number
   active: number
   textScale: number
   onActive: (index: number) => void
@@ -44,6 +46,7 @@ export function Tree(props: {
   }, [active, rowHeight])
 
   const parentOf = (index: number) => {
+    if (props.parentOf) return props.parentOf(index)
     const level = row(index).level
     let at = index - 1
     while (at >= 0 && row(at).level >= level) at -= 1

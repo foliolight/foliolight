@@ -58,9 +58,9 @@ test('opens, closes and counts rows', async () => {
   const outline = new Outline(1)
   await outline.start()
   expect(addresses(outline, 0, outline.rows)).toEqual(['/list', '/last'])
-  await outline.expand('/list')
+  await outline.expand('0')
   expect(outline.rows).toBe(2 + ITEMS)
-  await outline.expand('/list/1')
+  await outline.expand('0.1')
   expect(addresses(outline, 1, 7)).toEqual([
     '/list/0',
     '/list/1',
@@ -70,17 +70,18 @@ test('opens, closes and counts rows', async () => {
     '/list/3',
   ])
   expect(outline.row(outline.rows - 1).address).toBe('/last')
-  for (const address of ['/list', '/list/1', '/list/1/name', '/list/7', '/last']) {
-    expect(outline.row(outline.rowOf(address)).address).toBe(address)
+  for (const place of ['0', '0.1', '0.1.1', '0.7', '1']) {
+    expect(outline.row(outline.rowOf(place)).place).toBe(place)
   }
-  outline.collapse('/list')
+  expect(outline.row(outline.parentRow(outline.rowOf('0.7'))).place).toBe('0')
+  outline.collapse('0')
   expect(outline.rows).toBe(2)
 })
 
 test('loads only the pages that are looked at', async () => {
   const outline = new Outline(1)
   await outline.start()
-  await outline.expand('/list')
+  await outline.expand('0')
   const before = call.mock.calls.length
   expect(outline.row(1 + 450).node).toBeNull()
   outline.row(1 + 451)
@@ -92,24 +93,24 @@ test('loads only the pages that are looked at', async () => {
 test('shows a place that was never loaded', async () => {
   const outline = new Outline(1)
   await outline.start()
-  await outline.expand('/list')
-  await outline.expand('/list/3')
+  await outline.expand('0')
+  await outline.expand('0.3')
   const way: Step[] = [
     { address: '', index: 0, node: node(0, '', 'object', 2) },
     { address: '/list', index: 0, node: list() },
     { address: '/list/420', index: 420, node: item(420) },
     { address: '/list/420/name', index: 1, node: node(5001, 'name', 'text', null) },
   ]
-  const row = outline.reveal(way)
-  expect(outline.row(row).address).toBe('/list/420/name')
-  expect(outline.rowOf('/list/420/name')).toBe(row)
+  const place = outline.reveal(way)
+  expect(place).toBe('0.420.1')
+  expect(outline.row(outline.rowOf(place)).address).toBe('/list/420/name')
 })
 
 test('unknown counts grow, then settle', async () => {
   known = false
   const outline = new Outline(1)
   await outline.start()
-  await outline.expand('/list')
+  await outline.expand('0')
   // 200 read so far, a row that loads more, then what follows the list.
   expect(outline.row(200).address).toBe('/list/199')
   expect(outline.row(201).node).toBeNull()
@@ -118,4 +119,36 @@ test('unknown counts grow, then settle', async () => {
   known = true
   await outline.recount()
   expect(outline.rows).toBe(2 + ITEMS)
+})
+
+test('a search result far ahead leaves no gap', async () => {
+  known = false
+  const outline = new Outline(1)
+  await outline.start()
+  await outline.expand('0')
+  outline.reveal([
+    { address: '', index: 0, node: node(0, '', 'object', 2) },
+    { address: '/list', index: 0, node: list() },
+    { address: '/list/420', index: 420, node: item(420) },
+  ])
+  expect(outline.row(outline.rowOf('0.420')).address).toBe('/list/420')
+  // Row 201 was never read. It loads as itself, not as a later item.
+  expect(outline.row(1 + 201).node).toBeNull()
+  await settle()
+  expect(outline.row(1 + 201).address).toBe('/list/201')
+  expect(outline.row(outline.rowOf('0.420')).address).toBe('/list/420')
+})
+
+test('two values with one name are two rows', async () => {
+  const twins = [node(10, 'same', 'object', 1), node(20, 'same', 'object', 1)]
+  call.mockImplementation(async (command: string, args: { id: number }) => {
+    if (command === 'root') return node(0, '', 'object', 2)
+    if (args.id === 0) return { items: twins, partial: false }
+    return { items: [node(args.id + 1, `inside ${args.id}`, 'text', null)], partial: false }
+  })
+  const outline = new Outline(1)
+  await outline.start()
+  await outline.expand('1')
+  expect(addresses(outline, 0, outline.rows)).toEqual(['/same', '/same', '/same/inside 20'])
+  expect(outline.rowOf('1')).toBe(1)
 })

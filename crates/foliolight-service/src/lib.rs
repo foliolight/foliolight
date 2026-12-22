@@ -29,6 +29,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use session::{Session, at, node, node_with_hint};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -62,6 +63,19 @@ fn read<T: DeserializeOwned>(args: Value) -> Answer<T> {
     serde_json::from_value(args).map_err(|e| Failure::with("bad-request", e.to_string()))
 }
 
+/// Without the `\\\\?\\` that Windows puts before a full path, which many
+/// programs cannot open.
+fn plain_path(path: PathBuf) -> PathBuf {
+    let plain = path.to_str().and_then(|text| {
+        let rest = text.strip_prefix(r"\\?\")?;
+        Some(match rest.strip_prefix(r"UNC\") {
+            Some(share) => format!(r"\\{share}"),
+            None => rest.to_owned(),
+        })
+    });
+    plain.map_or(path, PathBuf::from)
+}
+
 /// The nodes on the way to a place, so the outline can open down to it.
 fn way(document: &Document, steps: &[(u64, Node)]) -> Value {
     let mut address = String::new();
@@ -79,10 +93,7 @@ fn way(document: &Document, steps: &[(u64, Node)]) -> Value {
 
 impl Service {
     pub fn new(host: Arc<dyn Host>, folders: Folders) -> Self {
-        let settings = match &folders.data {
-            Some(data) => config::load(data, &folders.policy),
-            None => Loaded::default(),
-        };
+        let settings = folders.load();
         let mut pins = BTreeMap::new();
         if let Some(data) = &folders.data
             && let Ok(bytes) = std::fs::read(data.join(PINS))
@@ -393,7 +404,8 @@ impl Service {
         Ok(status)
     }
 
-    /// Open one file on its own, without a library.
+    /// Let the user pick one file, without adding a library. The answer is
+    /// where it is, for the window to open like any other.
     fn choose_file(&self) -> Answer<Value> {
         let Some(path) = self.host.choose_file() else {
             return Ok(Value::Null);
@@ -401,17 +413,21 @@ impl Service {
         let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
             return Err(Failure::new("not-a-file"));
         };
-        let id = format!("{LOOSE}{}", self.next.fetch_add(1, Relaxed));
         let mut library = libraries::describe(folder.to_path_buf(), &[])?;
-        library.id.clone_from(&id);
         library.use_library_file = false;
-        let place = Arc::new(Place::open(&library));
-        self.state().places.insert(id.clone(), place);
-        self.open(Open {
-            library: id,
-            path: name.to_string_lossy().into_owned(),
-            download: true,
-        })
+        let mut state = self.state();
+        let known = state
+            .places
+            .iter()
+            .find(|(id, place)| id.starts_with(LOOSE) && place.root == library.path)
+            .map(|(id, _)| id.clone());
+        let id = known.unwrap_or_else(|| {
+            library.id = format!("{LOOSE}{}", self.next.fetch_add(1, Relaxed));
+            let place = Arc::new(Place::open(&library));
+            state.places.insert(library.id.clone(), place);
+            library.id
+        });
+        Ok(json!({"library": id, "path": name.to_string_lossy()}))
     }
 
     fn session(&self, args: &Value) -> Answer<Arc<Session>> {
@@ -500,15 +516,21 @@ impl Service {
         if !std::fs::metadata(&path)?.is_file() {
             return Err(Failure::new("not-a-file"));
         }
-        // Judge the real name, which a short Windows name can hide.
-        let real = path.canonicalize()?;
+        // Judge the real name, which a short Windows name or a link can hide,
+        // and open that same file. The name asked for is judged as well.
+        let real = plain_path(path.canonicalize()?);
         let name = real.file_name().unwrap_or_default().to_string_lossy();
+        let asked = path.file_name().unwrap_or_default().to_string_lossy();
         let extension = name.rsplit_once('.').map(|(_, e)| e.to_lowercase());
         let extension = extension.unwrap_or_default();
         let mut state = self.state();
         let launch = &state.settings.config.links.launch;
         let blocks_unknown = launch.unknown_types == UnknownTypes::Block;
-        let ask = match classify(&name, &launch.allow_extensions) {
+        let mut verdict = classify(&name, &launch.allow_extensions);
+        if classify(&asked, &launch.allow_extensions) == Verdict::Blocked {
+            verdict = Verdict::Blocked;
+        }
+        let ask = match verdict {
             Verdict::Blocked => return Err(Failure::with("launch-blocked", extension)),
             Verdict::Unknown if blocks_unknown => {
                 return Err(Failure::with("launch-blocked-by-setting", extension));
@@ -519,14 +541,14 @@ impl Service {
         };
         if let Some(ask) = ask {
             if !args.confirmed {
-                return Ok(json!({"ask": ask, "path": path, "extension": extension}));
+                return Ok(json!({"ask": ask, "path": real, "extension": extension}));
             }
             if ask == "first-time" {
                 state.agreed.insert(extension);
             }
         }
         drop(state);
-        self.host.open(&path)?;
+        self.host.open(&real)?;
         Ok(json!({"opened": true}))
     }
 }

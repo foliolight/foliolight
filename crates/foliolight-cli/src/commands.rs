@@ -8,7 +8,7 @@ use foliolight_core::config::FILE;
 use foliolight_core::document::{Document, Format};
 use foliolight_core::oscal;
 use foliolight_core::parsers::node::Flow;
-use foliolight_core::paths::segments;
+use foliolight_core::paths::{PathError, resolve};
 use foliolight_service::hashes::{self, Pasted};
 use foliolight_service::verify;
 use serde_json::json;
@@ -172,7 +172,10 @@ fn listed(outcome: &mut Outcome, args: &Hash, list: &Path) {
         Ok(entries) => entries,
         Err(error) => return cannot_open(outcome, list, &error),
     };
-    let folder = list.parent().unwrap_or(Path::new(""));
+    let folder = match list.parent() {
+        Some(folder) if folder != Path::new("") => folder,
+        _ => Path::new("."),
+    };
     let mut wanted: Vec<(PathBuf, Option<String>)> = Vec::new();
     if args.files.is_empty() {
         if entries.is_empty() {
@@ -185,10 +188,16 @@ fn listed(outcome: &mut Outcome, args: &Hash, list: &Path) {
             );
         }
         for (name, hash) in entries {
-            // A list may not point outside its own folder.
-            match segments(&name) {
-                Ok(parts) => {
-                    wanted.push((folder.join(parts.iter().collect::<PathBuf>()), Some(hash)))
+            // A list may not lead outside its own folder, by name or by link.
+            let found = match resolve(folder, &name, false) {
+                _ if name.is_empty() => Err(PathError::NotAllowed),
+                found => found,
+            };
+            match found {
+                Ok(path) => wanted.push((path, Some(hash))),
+                Err(PathError::Missing) => {
+                    let message = "The list names this file, but it is missing";
+                    outcome.fail(code::NOT_FOUND, "NOT_FOUND", message, &name);
                 }
                 Err(_) => {
                     let message = "The list names a path that is not allowed";

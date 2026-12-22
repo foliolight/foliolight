@@ -35,7 +35,16 @@ impl Place {
         let mut problems = Vec::new();
         if library.use_library_file {
             match read_rules(&library.path.join(RULES_FILE)) {
-                Ok(Some(rules)) => layers.push(rules),
+                Ok(Some(rules)) => {
+                    // The library is not trusted to decide this.
+                    if rules.get("followLinks").and_then(Value::as_str) == Some("within-root") {
+                        problems.push(Problem {
+                            pointer: "/followLinks".into(),
+                            message: "Only the settings on this computer can allow links.".into(),
+                        });
+                    }
+                    layers.push(rules);
+                }
                 Ok(None) => {}
                 Err(message) => problems.push(Problem {
                     pointer: String::new(),
@@ -48,7 +57,7 @@ impl Place {
         }
         let (mut rules, found) = Rules::from_layers(&layers);
         problems.extend(found);
-        rules.follow_links |= library.follow_links == FollowLinks::WithinRoot;
+        rules.follow_links = library.follow_links == FollowLinks::WithinRoot;
         Self {
             id: library.id.clone(),
             root: library.path.clone(),

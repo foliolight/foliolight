@@ -87,6 +87,7 @@ pub fn read_list(path: &Path) -> io::Result<Vec<(String, String)>> {
         return Err(io::ErrorKind::FileTooLarge.into());
     }
     let text = String::from_utf8_lossy(&std::fs::read(path)?).into_owned();
+    let text = text.trim_start_matches('\u{feff}');
     let names = text.lines().filter_map(list_line);
     Ok(names.map(|(h, n)| (n.to_owned(), h.to_owned())).collect())
 }
@@ -147,7 +148,8 @@ fn list_line(line: &str) -> Option<(&str, &str)> {
 }
 
 fn listed_hash<'t>(text: &'t str, name: &str) -> Option<&'t str> {
-    text.lines()
+    text.trim_start_matches('\u{feff}')
+        .lines()
         .filter_map(list_line)
         .find(|(_, file)| segments(file).is_ok_and(|s| s == [name]))
         .map(|(hash, _)| hash)

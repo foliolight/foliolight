@@ -392,9 +392,14 @@ pub fn combine(user: Option<&Value>, policy: Option<&Value>) -> Loaded {
             problems.push("policy".to_owned());
         }
         let fixed = policy.get("locked").and_then(Value::as_object);
+        // A group stands for each setting listed in it.
+        let mut each = Vec::new();
         for (name, wanted) in fixed.into_iter().flatten() {
-            if apply(&mut value, name, wanted) {
-                locked.push(name.clone());
+            leaves(wanted, name, &mut each);
+        }
+        for (name, wanted) in each {
+            if apply(&mut value, &name, wanted) {
+                locked.push(name);
             } else {
                 problems.push(format!("policy {name}"));
             }
@@ -408,8 +413,8 @@ pub fn combine(user: Option<&Value>, policy: Option<&Value>) -> Loaded {
 }
 
 /// Load settings from `folder`, and policy from the first place that has one.
-pub fn load(folder: &Path, policy_folders: &[PathBuf]) -> Loaded {
-    let user = read_yaml(&folder.join(FILE));
+pub fn load(folder: Option<&Path>, policy_folders: &[PathBuf]) -> Loaded {
+    let user = folder.map_or(Ok(None), |f| read_yaml(&f.join(FILE)));
     let policy = policy_folders
         .iter()
         .find_map(|f| read_yaml(&f.join(POLICY_FILE)).transpose());
@@ -429,13 +434,24 @@ pub fn load(folder: &Path, policy_folders: &[PathBuf]) -> Loaded {
     loaded
 }
 
+/// A policy can fix one setting or a group of them. A setting is locked if it,
+/// the group it is in, or anything inside it is fixed.
+pub fn is_locked(locked: &[String], name: &str) -> bool {
+    let inside = |inner: &str, outer: &str| {
+        inner
+            .strip_prefix(outer)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+    };
+    locked.iter().any(|l| inside(name, l) || inside(l, name))
+}
+
 /// Change some settings. Returns the names that were refused, because they
 /// are locked or not valid, and changes nothing in that case.
 pub fn change(loaded: &Loaded, changes: &Map<String, Value>) -> Result<Config, Vec<String>> {
     let mut value = serde_json::to_value(&loaded.config).unwrap_or_default();
     let refused: Vec<String> = changes
         .iter()
-        .filter(|(name, new)| loaded.locked.contains(name) || !apply(&mut value, name, new))
+        .filter(|(name, new)| is_locked(&loaded.locked, name) || !apply(&mut value, name, new))
         .map(|(name, _)| name.clone())
         .collect();
     if refused.is_empty() {
@@ -455,7 +471,7 @@ pub fn save(folder: &Path, config: &Config, locked: &[String]) -> io::Result<()>
     for (name, leaf) in found {
         let path = parts(&name);
         let default = path.iter().try_fold(&defaults, |at, key| at.get(*key));
-        if default != Some(leaf) && !locked.contains(&name) {
+        if default != Some(leaf) && !is_locked(locked, &name) {
             set(&mut out, &path, leaf.clone());
         }
     }
@@ -518,7 +534,7 @@ mod tests {
         });
         save(dir.path(), &config, &[]).unwrap();
         save(dir.path(), &config, &[]).unwrap();
-        let loaded = load(dir.path(), &[]);
+        let loaded = load(Some(dir.path()), &[]);
         assert_eq!(loaded.problems, [""; 0]);
         assert_eq!(loaded.config, config);
         let text = std::fs::read_to_string(dir.path().join(FILE)).unwrap();
@@ -566,11 +582,45 @@ mod tests {
     }
 
     #[test]
+    fn locking_a_group_locks_each_setting_listed_in_it() {
+        let policy = json!({"apiVersion": POLICY_VERSION, "locked": {
+            "links.launch": {"unknownTypes": "block"}
+        }});
+        let loaded = combine(None, Some(&policy));
+        assert_eq!(loaded.locked, ["links.launch.unknownTypes"]);
+        assert_eq!(
+            loaded.config.links.launch.unknown_types,
+            UnknownTypes::Block
+        );
+        let mut links = serde_json::to_value(&loaded.config.links).unwrap();
+        links["launch"]["unknownTypes"] = json!("confirm");
+        for (name, value) in [
+            ("links.launch.unknownTypes", json!("confirm")),
+            ("links.launch", links["launch"].clone()),
+            ("links", links.clone()),
+        ] {
+            let change_to = Map::from_iter([(name.to_owned(), value)]);
+            // The value itself is fine. Only the lock refuses it.
+            assert!(change(&combine(None, None), &change_to).is_ok(), "{name}");
+            assert_eq!(change(&loaded, &change_to), Err(vec![name.to_owned()]));
+        }
+        assert!(is_locked(
+            &["links.launch".into()],
+            "links.launch.unknownTypes"
+        ));
+        assert!(!is_locked(&["links.launch".into()], "links.launcher"));
+        let dir = tempfile::tempdir().unwrap();
+        save(dir.path(), &loaded.config, &loaded.locked).unwrap();
+        let text = std::fs::read_to_string(dir.path().join(FILE)).unwrap();
+        assert!(!text.contains("unknownTypes"), "{text}");
+    }
+
+    #[test]
     fn unreadable_files_are_reported() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join(FILE), "a: [").unwrap();
         std::fs::write(dir.path().join(POLICY_FILE), "a: &x 1").unwrap();
-        let loaded = load(dir.path(), &[dir.path().to_path_buf()]);
+        let loaded = load(Some(dir.path()), &[dir.path().to_path_buf()]);
         assert_eq!(loaded.problems, [FILE, POLICY_FILE]);
         assert_eq!(loaded.config, Config::default());
     }

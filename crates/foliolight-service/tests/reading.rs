@@ -5,6 +5,7 @@
 
 #![allow(clippy::unwrap_used)]
 
+use foliolight_core::config::{POLICY_FILE, Theme};
 use foliolight_service::{Folders, Host, Service};
 use serde_json::{Value, json};
 use std::fs::File;
@@ -275,6 +276,66 @@ fn opening_in_another_program() {
     assert_eq!(link("https://example.org")["kind"], "web");
 }
 
+/// A link's own name says nothing about what it would open.
+#[cfg(unix)]
+#[test]
+fn a_link_cannot_disguise_a_program() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("library");
+    let folder = root.join("Aster/SSP");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("real.pdf"), "").unwrap();
+    std::fs::write(folder.join("tool.exe"), "").unwrap();
+    std::os::unix::fs::symlink(folder.join("real.pdf"), folder.join("alias.exe")).unwrap();
+    std::os::unix::fs::symlink(folder.join("tool.exe"), folder.join("report.pdf")).unwrap();
+    std::os::unix::fs::symlink(folder.join("real.pdf"), folder.join("other.pdf")).unwrap();
+    let data = dir.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    let text = format!(
+        "libraries:\n  - id: sample\n    name: Sample\n    path: {}\n    followLinks: within-root\n",
+        json!(root)
+    );
+    std::fs::write(data.join("config.yaml"), text).unwrap();
+    let host = Arc::new(Fake::default());
+    let service = service(&host, &data);
+    let open = |name: &str| {
+        let path = format!("Aster/SSP/{name}");
+        let args = json!({"library": "sample", "path": path, "confirmed": true});
+        service.call("openOutside", args).map_err(|e| e.code)
+    };
+    assert_eq!(open("alias.exe").unwrap_err(), "launch-blocked");
+    assert_eq!(open("report.pdf").unwrap_err(), "launch-blocked");
+    assert!(open("other.pdf").is_ok());
+    let real = folder.join("real.pdf").canonicalize().unwrap();
+    assert_eq!(*host.opened.lock().unwrap(), [real]);
+}
+
+/// Policy and saved settings count even where nothing can be written.
+#[test]
+fn policy_applies_without_a_place_to_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let policy = "apiVersion: foliolight/policy/v1\nlocked:\n  ui.theme: dark\n";
+    std::fs::write(dir.path().join(POLICY_FILE), policy).unwrap();
+    let fixed = dir.path().join("data");
+    std::fs::create_dir_all(&fixed).unwrap();
+    std::fs::write(
+        fixed.join("config.yaml"),
+        "ui:\n  theme: light\n  textScale: 160\n",
+    )
+    .unwrap();
+    let folders = Folders {
+        fixed: Some(fixed),
+        policy: vec![dir.path().to_path_buf()],
+        read_only: true,
+        portable: true,
+        ..Folders::default()
+    };
+    let loaded = folders.load();
+    assert_eq!(loaded.locked, ["ui.theme"]);
+    assert_eq!(loaded.config.ui.theme, Theme::Dark);
+    assert_eq!(loaded.config.ui.text_scale, 160);
+}
+
 #[test]
 fn damaged_and_changed_files() {
     let dir = tempfile::tempdir().unwrap();
@@ -306,8 +367,12 @@ fn one_file_on_its_own() {
     let app = start(fixtures());
     let path = fixtures().join("Aster Example Cloud/SSP/ssp-2026-07.json");
     *app.host.file.lock().unwrap() = Some(path);
-    let status = app.ask("chooseFile", json!({}));
-    assert_eq!(status["name"], "ssp-2026-07.json");
+    let chosen = app.ask("chooseFile", json!({}));
+    assert_eq!(chosen["path"], "ssp-2026-07.json");
+    let opened = app.service.call("open", chosen.clone()).unwrap();
+    assert_eq!(opened["name"], "ssp-2026-07.json");
+    // Choosing from the same folder again does not add another place.
+    assert_eq!(app.ask("chooseFile", json!({})), chosen);
     let state = app.ask("state", json!({}));
     let libraries = state["settings"]["libraries"].as_array().unwrap();
     assert_eq!(libraries.len(), 1);

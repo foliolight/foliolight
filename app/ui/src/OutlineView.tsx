@@ -52,14 +52,14 @@ export function OutlineView(props: {
 }) {
   const { outline, target, onSelect } = props
   useSyncExternalStore(outline.subscribe, outline.snapshot)
-  const [active, setActive] = useState('')
+  const [active, setActive] = useState({ place: '', address: '' })
 
   useEffect(() => {
     if (!target || target.length === 0) return
-    outline.reveal(target)
+    const place = outline.reveal(target)
     const last = target.at(-1)
     if (last) {
-      setActive(last.address)
+      setActive({ place, address: last.address })
       onSelect(last.address, last.node)
     }
   }, [onSelect, outline, target])
@@ -67,12 +67,12 @@ export function OutlineView(props: {
   const version = outline.version
   // `version` stands for the rows, which live outside React.
   // eslint-disable-next-line react/exhaustive-deps
-  const at = useMemo(() => outline.rowOf(active), [outline, active, version])
+  const at = useMemo(() => outline.rowOf(active.place), [outline, active, version])
 
   const row = (index: number): TreeRow => {
-    const { address, level, index: position, siblings, node, branch } = outline.row(index)
+    const { place, level, index: position, siblings, node, branch } = outline.row(index)
     return {
-      key: `${address}#${position}`,
+      key: place,
       level,
       position: position + 1,
       siblings: siblings ?? -1,
@@ -88,14 +88,14 @@ export function OutlineView(props: {
   const select = (index: number) => {
     const found = outline.row(index)
     if (!found.node) return
-    setActive(found.address)
+    setActive({ place: found.place, address: found.address })
     onSelect(found.address, found.node)
   }
 
   const expand = (index: number, open: boolean) => {
-    const { address } = outline.row(index)
-    if (open) void outline.expand(address)
-    else outline.collapse(address)
+    const { place } = outline.row(index)
+    if (open) void outline.expand(place)
+    else outline.collapse(place)
   }
 
   return (
@@ -104,6 +104,7 @@ export function OutlineView(props: {
         label="Outline"
         rows={outline.rows}
         row={row}
+        parentOf={(index) => outline.parentRow(index)}
         active={at}
         textScale={props.textScale}
         onActive={select}
@@ -115,8 +116,8 @@ export function OutlineView(props: {
       />
       <div className="path-bar">
         <span className="quiet">Path</span>
-        <code>{active || 'Select a row to see its path'}</code>
-        {active && <CopyButton text={active} label="Copy path" />}
+        <code>{active.address || 'Select a row to see its path'}</code>
+        {active.address && <CopyButton text={active.address} label="Copy path" />}
         <button type="button" className="button small" onClick={() => outline.collapseAll()}>
           Collapse all
         </button>

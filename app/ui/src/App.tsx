@@ -199,11 +199,8 @@ export function App() {
   const chooseFile = async () => {
     try {
       setProblem(null)
-      const opened = await call<Status | null>('chooseFile')
-      if (!opened) return
-      // The viewer opens it again itself, so this one is not needed.
-      await call('close', { session: opened.session })
-      show({ library: opened.library, path: opened.path, attachment: false })
+      const chosen = await call<Place | null>('chooseFile')
+      if (chosen) show({ ...chosen, attachment: false })
     } catch (error) {
       setProblem(asProblem(error))
     }
@@ -265,7 +262,7 @@ export function App() {
       else if (event.altKey && !ctrl && key === 'arrowleft') go(-1)
       else if (event.altKey && !ctrl && key === 'arrowright') go(1)
       else if (key === 'f5') {
-        document.querySelector<HTMLElement>('.panel-head .icon-button')?.click()
+        document.querySelector<HTMLElement>('[aria-label^="Refresh library"]')?.click()
       } else if (key === 'f6') {
         const parts = [...document.querySelectorAll<HTMLElement>('[data-part]')]
         const now = parts.findIndex((p) => p.contains(document.activeElement))
@@ -378,7 +375,7 @@ export function App() {
 
         <main className="pane viewer" data-part>
           {problem && <div className="notices">{failed}</div>}
-          {shown?.attachment && <Attachment place={shown} />}
+          {shown?.attachment && <Attachment key={`${shown.library}/${shown.path}`} place={shown} />}
           {shown && !shown.attachment && (
             <OpenDocument
               key={`${shown.library}/${shown.path}`}

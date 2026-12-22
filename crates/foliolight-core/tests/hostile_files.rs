@@ -66,6 +66,21 @@ fn the_corpus_is_refused_or_read_as_stated() {
 }
 
 /// Files too large to keep in the repository.
+/// The pass that says a file was read to its end must see what a page would.
+#[test]
+fn an_entity_in_an_attribute_is_refused_while_reading() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.xml");
+    let go = &mut |_| Flow::Continue;
+    std::fs::write(&path, "<a><b/><c d=\"&other;\"/></a>").unwrap();
+    let document = Document::open(&path, &Limits::default(), go)
+        .unwrap()
+        .unwrap();
+    assert_eq!(document.build_index(go).unwrap_err().reason, Reason::Entity);
+    std::fs::write(&path, "<a><b/><c d=\"&amp;&#65;\"/></a>").unwrap();
+    assert!(read(&path).is_ok());
+}
+
 #[test]
 fn very_large_hostile_files_are_refused_quickly() {
     let folder = tempfile::tempdir().unwrap();

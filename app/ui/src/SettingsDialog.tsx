@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { asProblem, call } from './api'
 import { ArrowCounterClockwiseIcon, LockIcon, MinusIcon, PlusIcon, TrashIcon } from './icons'
 import { Dialog, IconButton, Status } from './parts'
@@ -77,6 +77,8 @@ export function SettingsDialog(props: {
   const [chosen, setChosen] = useState<Partial<About['settings']['ui']>>({})
   const ui = { ...about.settings.ui, ...chosen }
   const [error, setError] = useState('')
+  const queue = useRef<Promise<void>>(Promise.resolve())
+  const waiting = useRef(0)
   const locked = (name: string) => about.locked.some((l) => name === l || name.startsWith(`${l}.`))
 
   const run = async (command: string, args: object) => {
@@ -89,8 +91,15 @@ export function SettingsDialog(props: {
     }
   }
   const set = (name: string, value: unknown) => {
-    if (name.startsWith('ui.')) setChosen({ [name.slice(3)]: value })
-    void run('changeSettings', { [name]: value }).finally(() => setChosen({}))
+    if (name.startsWith('ui.')) setChosen((c) => ({ ...c, [name.slice(3)]: value }))
+    // One at a time, so an earlier answer never replaces a later choice.
+    waiting.current += 1
+    queue.current = queue.current
+      .then(() => run('changeSettings', { [name]: value }))
+      .finally(() => {
+        waiting.current -= 1
+        if (waiting.current === 0) setChosen({})
+      })
   }
   const scaleLocked = locked('ui.textScale')
 

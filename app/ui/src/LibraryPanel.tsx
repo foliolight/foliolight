@@ -34,7 +34,7 @@ interface Row {
 
 const isFolder = (entry: Entry) => entry.kind === 'system' || entry.kind === 'folder'
 
-const PICTURE = /\.(png|jpe?g|gif|webp|svg)$/i
+const PICTURE = /\.(png|jpe?g|gif|webp|svg|bmp)$/i
 export const isPicture = (name: string) => PICTURE.test(name)
 
 function EntryIcon({ entry }: { entry: Entry }) {
@@ -93,10 +93,13 @@ function useListings(library: string) {
     (path: string, again = false): Promise<Listing | Problem> => {
       const before = asked.current.get(path)
       if (before && !again) return before
-      const answer = call<Listing>('list', { library, path })
+      const answer: Promise<Listing | Problem> = call<Listing>('list', { library, path })
         .catch(asProblem)
         .then((found) => {
-          setListings((all) => new Map(all).set(path, found))
+          // A newer request for the same folder has the better answer.
+          if (asked.current.get(path) === answer) {
+            setListings((all) => new Map(all).set(path, found))
+          }
           return found
         })
       asked.current.set(path, answer)

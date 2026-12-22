@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-use foliolight_core::config::{FILE, PORTABLE_MARKER};
+use foliolight_core::config::{FILE, Loaded, PORTABLE_MARKER, load};
 use std::path::{Path, PathBuf};
 
 /// Where settings live, and where an administrator's policy may be.
@@ -9,12 +9,28 @@ use std::path::{Path, PathBuf};
 pub struct Folders {
     /// `None` keeps settings in memory only.
     pub data: Option<PathBuf>,
+    /// Settings to read when they cannot be written.
+    pub fixed: Option<PathBuf>,
     /// The web view's own files. They hold no package content.
     pub webview: Option<PathBuf>,
     pub policy: Vec<PathBuf>,
     pub portable: bool,
     /// A portable folder that cannot be written to.
     pub read_only: bool,
+}
+
+impl Folders {
+    /// Settings and policy. Policy counts even with nowhere to save settings.
+    pub fn load(&self) -> Loaded {
+        load(self.data.as_deref().or(self.fixed.as_deref()), &self.policy)
+    }
+}
+
+/// Why `--config` cannot be used as given.
+pub fn config_problem(config: &Path) -> Option<&'static str> {
+    let other_name = config.file_name().is_none_or(|n| n != FILE);
+    (config.is_file() && other_name)
+        .then_some("Give the folder that holds config.yaml, or a file with that name.")
 }
 
 /// Work out the folders from `--config`, the program's own folder, and the
@@ -53,6 +69,7 @@ pub fn find(
             } else {
                 data.join("webview")
             }),
+            fixed: read_only.then(|| data.clone()),
             data: (!read_only).then_some(data),
             policy,
             portable: true,

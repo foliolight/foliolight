@@ -70,7 +70,24 @@ test('source text matches the file, line by line', async ({ app, page }) => {
   const text = readFileSync(join(library, SSP.join('/')), 'utf8').split('\n')
   await page.getByRole('textbox', { name: 'Go to line' }).fill('400')
   await page.keyboard.press('Enter')
-  await expect(page.locator('.line.marked code')).toHaveText(text[399] ?? '')
+  const marked = page.locator('.line.marked')
+  await expect(marked.locator('code')).toHaveText(text[399] ?? '')
+  // Rows just outside the view are drawn too, so being there is not enough.
+  await expect(marked).toBeInViewport({ ratio: 1 })
+  await page.getByRole('textbox', { name: 'Go to line' }).fill('20')
+  await page.keyboard.press('Enter')
+  await expect(marked.locator('code')).toHaveText(text[19] ?? '')
+  await expect(marked).toBeInViewport({ ratio: 1 })
+})
+
+test('F5 leaves the panels alone when the library is hidden', async ({ app, page }) => {
+  await app.start()
+  await app.open(...SSP)
+  await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible()
+  await page.getByRole('button', { name: 'Library', exact: true }).click()
+  await expect(page.getByRole('tree', { name: 'Library' })).toHaveCount(0)
+  await page.keyboard.press('F5')
+  await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible()
 })
 
 test('hash check', async ({ app, page }) => {

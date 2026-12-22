@@ -7,16 +7,23 @@ import type { Node, Step } from './types'
 const PAGE = 200
 
 interface Branch {
+  place: string
   address: string
   node: Node
   /** How many children, or null while that is not known. */
   count: number | null
   items: Map<number, Node>
+  /** Children read from the start with none missing. */
+  read: number
+  /** One past the last child seen, which a search can put far ahead. */
+  seen: number
   open: Map<number, Branch>
   loading: Set<number>
 }
 
 export interface OutlineRow {
+  /** Positions from the top, such as 0.12.3. Names can repeat, these cannot. */
+  place: string
   address: string
   level: number
   index: number
@@ -25,6 +32,8 @@ export interface OutlineRow {
   node: Node | null
   branch: Branch | null
 }
+
+const join = (place: string, index: number) => (place === '' ? `${index}` : `${place}.${index}`)
 
 export function canOpen(node: Node): boolean {
   if (node.kind === 'object' || node.kind === 'list') return node.children !== 0
@@ -62,9 +71,16 @@ export class Outline {
     for (const listener of this.listeners) listener()
   }
 
-  private branch(address: string, node: Node): Branch {
+  private branch(place: string, address: string, node: Node): Branch {
     const count = node.children
-    return { address, node, count, items: new Map(), open: new Map(), loading: new Set() }
+    const empty = { items: new Map(), open: new Map(), loading: new Set<number>(), read: 0, seen: 0 }
+    return { place, address, node, count, ...empty }
+  }
+
+  private keep(branch: Branch, index: number, node: Node) {
+    branch.items.set(index, node)
+    branch.seen = Math.max(branch.seen, index + 1)
+    while (branch.items.has(branch.read)) branch.read += 1
   }
 
   /** Start with the document's own contents showing. */
@@ -73,51 +89,53 @@ export class Outline {
     if (this.stale) return
     if (node.kind === 'element') {
       // An XML document has one main element, shown as the first row.
-      this.root = this.branch('', { ...node, children: 1 })
-      this.root.items.set(0, node)
-      await this.expand(`/${node.step}`)
+      this.root = this.branch('', '', { ...node, children: 1 })
+      this.keep(this.root, 0, node)
+      await this.expand('0')
     } else {
-      this.root = this.branch('', node)
+      this.root = this.branch('', '', node)
       this.changed()
       await this.load(this.root, 0)
       const only = this.root.items.get(0)
-      if (this.root.items.size === 1 && only && canOpen(only)) await this.expand(`/${only.step}`)
+      if (this.root.items.size === 1 && only && canOpen(only)) await this.expand('0')
     }
   }
 
   /** The file has been read to its end, so every count is now known. */
   async recount(): Promise<void> {
-    const unknown: Branch[] = []
-    const visit = (branch: Branch) => {
-      if (branch.count === null) unknown.push(branch)
-      for (const inner of branch.open.values()) visit(inner)
-    }
-    if (this.root) visit(this.root)
-    for (const branch of unknown) {
-      const way = await this.ask(branch.address)
-      const node = way.at(-1)?.node
-      if (node) {
-        branch.node = node
-        branch.count = node.children
+    const visit = async (branch: Branch, fresh: () => Promise<Node | undefined>) => {
+      if (branch.count === null) {
+        const node = await fresh()
+        if (this.stale) return
+        if (node) {
+          branch.node = node
+          branch.count = node.children
+        }
+      }
+      for (const [index, inner] of branch.open) {
+        await visit(inner, async () => (await this.page(branch, index, 1)).items[0])
       }
     }
-    this.changed()
+    if (this.root) await visit(this.root, () => call<Node>('root', { session: this.session }))
+    if (!this.stale) this.changed()
   }
 
-  private async ask(address: string): Promise<Step[]> {
-    return call<Step[]>('find', { session: this.session, address })
+  private page(branch: Branch, first: number, count: number) {
+    const { id, line } = branch.node
+    const args = { session: this.session, id, line, first, count }
+    return call<{ items: Node[]; partial: boolean }>('children', args)
+  }
+
+  /** Rows for a branch's own children. One more loads the rest. */
+  private length(branch: Branch): number {
+    return branch.count ?? branch.seen + 1
   }
 
   /** Rows a branch takes up, with everything open inside it. */
   private size(branch: Branch): number {
-    let rows = branch.count ?? this.known(branch) + 1
+    let rows = this.length(branch)
     for (const inner of branch.open.values()) rows += this.size(inner)
     return rows
-  }
-
-  /** Children read so far, when the total is not known. */
-  private known(branch: Branch): number {
-    return branch.items.size
   }
 
   get rows(): number {
@@ -146,7 +164,7 @@ export class Outline {
       }
       return this.make(branch, next + left, level, null)
     }
-    return { address: '', level: 1, index: 0, siblings: null, node: null, branch: null }
+    return { place: '', address: '', level: 1, index: 0, siblings: null, node: null, branch: null }
   }
 
   private make(parent: Branch, index: number, level: number, open: Branch | null): OutlineRow {
@@ -154,59 +172,52 @@ export class Outline {
     if (!node) void this.load(parent, index)
     const step = node?.step ?? `?${index}`
     const address = `${parent.address}/${step}`
-    return { address, level, index, siblings: parent.count, node, branch: open }
+    const place = join(parent.place, index)
+    return { place, address, level, index, siblings: parent.count, node, branch: open }
   }
 
   private async load(branch: Branch, index: number): Promise<void> {
-    const known = branch.count !== null
-    const first = known ? Math.floor(index / PAGE) * PAGE : branch.items.size
+    // While the file is still being read, carry on from what is there.
+    const next = branch.count === null && index === branch.read
+    const first = next ? index : Math.floor(index / PAGE) * PAGE
     if (branch.loading.has(first)) return
     branch.loading.add(first)
     try {
-      const page = await call<{ items: Node[]; partial: boolean }>('children', {
-        session: this.session,
-        id: branch.node.id,
-        line: branch.node.line,
-        first,
-        count: PAGE,
-      })
+      const page = await this.page(branch, first, PAGE)
       if (this.stale) return
-      page.items.forEach((node, i) => branch.items.set(first + i, node))
+      page.items.forEach((node, i) => this.keep(branch, first + i, node))
       if (page.partial && page.items.length < PAGE) branch.loading.delete(first)
       else if (branch.count === null && page.items.length < PAGE) {
         branch.count = first + page.items.length
       }
     } catch {
       // A damaged file ends here. A notice above the outline says so.
-      if (branch.count === null) branch.count = branch.items.size
+      if (branch.count === null) branch.count = branch.seen
     }
     this.changed()
   }
 
-  private find(address: string): { parent: Branch; index: number } | null {
+  /** The list a place is in, if everything above it is open. */
+  private find(place: string): { parent: Branch; index: number } | null {
+    const way = place === '' ? [] : place.split('.').map(Number)
+    const index = way.pop()
     let branch = this.root
-    while (branch) {
-      const at: string = branch.address
-      for (const [index, node] of branch.items) {
-        if (`${at}/${node.step}` === address) return { parent: branch, index }
-      }
-      branch = [...branch.open.values()].find((b) => address.startsWith(`${b.address}/`)) ?? null
-    }
-    return null
+    for (const step of way) branch = branch?.open.get(step) ?? null
+    return branch && index !== undefined ? { parent: branch, index } : null
   }
 
-  async expand(address: string): Promise<void> {
-    const found = this.find(address)
+  async expand(place: string): Promise<void> {
+    const found = this.find(place)
     const node = found?.parent.items.get(found.index)
     if (!found || !node || !canOpen(node) || found.parent.open.has(found.index)) return
-    const branch = this.branch(address, node)
+    const branch = this.branch(place, `${found.parent.address}/${node.step}`, node)
     found.parent.open.set(found.index, branch)
     this.changed()
     await this.load(branch, 0)
   }
 
-  collapse(address: string) {
-    const found = this.find(address)
+  collapse(place: string) {
+    const found = this.find(place)
     if (found?.parent.open.delete(found.index)) this.changed()
   }
 
@@ -215,52 +226,45 @@ export class Outline {
     this.changed()
   }
 
-  /** Open everything on the way to a place, and say which row it is on. */
-  reveal(way: Step[]): number {
+  /** Open everything on the way to somewhere, and give its place. */
+  reveal(way: Step[]): string {
     let branch = this.root
-    if (!branch) return -1
-    let row = 0
+    if (!branch) return ''
     // The first step is the document itself, which has no row in JSON.
     const steps = branch.node.kind === 'element' ? way : way.slice(1)
-    steps.forEach((step, i) => {
-      if (!branch) return
-      branch.items.set(step.index, step.node)
-      row += step.index
-      for (const [index, inner] of branch.open) {
-        if (index < step.index) row += this.size(inner)
-      }
-      if (i === steps.length - 1) return
+    let place = ''
+    for (const [i, step] of steps.entries()) {
+      place = join(place, step.index)
+      this.keep(branch, step.index, step.node)
+      if (i === steps.length - 1) break
       let inner: Branch | undefined = branch.open.get(step.index)
       if (!inner) {
-        inner = this.branch(step.address, step.node)
+        inner = this.branch(place, step.address, step.node)
         branch.open.set(step.index, inner)
       }
-      row += 1
       branch = inner
-    })
+    }
     this.changed()
+    return place
+  }
+
+  /** The row a place is on, or -1 if something above it is closed. */
+  rowOf(place: string): number {
+    if (!this.find(place) || !this.root) return -1
+    let branch: Branch | null = this.root
+    let row = -1
+    for (const index of place.split('.').map(Number)) {
+      if (!branch || index >= this.length(branch)) return -1
+      row += 1 + index
+      for (const [i, inner] of branch.open) if (i < index) row += this.size(inner)
+      branch = branch.open.get(index) ?? null
+    }
     return row
   }
 
-  /** The row an address is on, if everything above it is open. */
-  rowOf(address: string): number {
-    const found = this.find(address)
-    if (!found) return -1
-    let row = 0
-    let branch = this.root
-    while (branch) {
-      const here: Branch = branch
-      const target: number =
-        here === found.parent
-          ? found.index
-          : ([...here.open].find(([, b]) => address.startsWith(`${b.address}/`))?.[0] ?? -1)
-      if (target < 0) return -1
-      row += target
-      for (const [index, inner] of here.open) if (index < target) row += this.size(inner)
-      if (here === found.parent) return row
-      row += 1
-      branch = here.open.get(target) ?? null
-    }
-    return -1
+  /** The row that holds this one, found without loading anything between. */
+  parentRow(row: number): number {
+    const { place } = this.row(row)
+    return this.rowOf(place.slice(0, Math.max(0, place.lastIndexOf('.'))))
   }
 }
