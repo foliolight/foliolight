@@ -1,0 +1,243 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+import { useId, useState } from 'react'
+import { ListChecksIcon } from './icons'
+import { Dialog, Notice, Status } from './parts'
+import { useAnswer } from './useAnswer'
+import type { Check, Fit, Recognition, ViewsAnswer } from './view-types'
+import { differenceText } from './words'
+
+const option = (v: { id: string; name: string }) => (
+  <option key={v.id} value={v.id}>
+    {v.name}
+  </option>
+)
+
+/** Which view a file is shown with, and whether its folder keeps it. */
+export function ViewSelect(props: {
+  views: ViewsAnswer
+  active: string | null
+  onChoose: (view: string | null) => void
+  onBind: (view: string | null) => void
+}) {
+  const { views, active } = props
+  const id = useId()
+  const matching = views.all.filter((v) => views.matching.includes(v.id))
+  const others = views.all.filter((v) => !views.matching.includes(v.id))
+  return (
+    <div className="view-choice">
+      <label htmlFor={id}>View</label>
+      <select id={id} value={active ?? ''} onChange={(event) => props.onChoose(event.target.value || null)}>
+        <option value="">None</option>
+        {matching.length > 0 && <optgroup label="Made for this kind of file">{matching.map(option)}</optgroup>}
+        <optgroup label={matching.length > 0 ? 'Other views' : 'Views'}>{others.map(option)}</optgroup>
+      </select>
+      {views.canBind && active !== null && active !== views.bound?.view && (
+        <button type="button" className="button small" onClick={() => props.onBind(active)}>
+          Use for this folder
+        </button>
+      )}
+      {active !== null && active === views.bound?.view && (
+        <button type="button" className="button small" onClick={() => props.onBind(null)}>
+          Stop using for this folder
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Offer the view made for a file. Nothing changes until someone agrees. */
+export function Suggestion(props: {
+  views: ViewsAnswer
+  onUse: (view: string, forFolder: boolean) => void
+  onDismiss: () => void
+}) {
+  const { recognition, matching, all, canBind } = props.views
+  const best = all.find((v) => v.id === matching[0])
+  if (!best) return null
+  const matches = recognition.result !== 'looks-like'
+  const differences = recognition.formats[0]?.differences ?? []
+  return (
+    <Notice
+      tone={matches ? 'matches' : 'lookslike'}
+      title={matches ? `Matches: ${best.name}` : `Looks like: ${best.name}`}
+      onDismiss={props.onDismiss}
+      actions={
+        <>
+          {canBind && (
+            <button type="button" className="button primary" onClick={() => props.onUse(best.id, true)}>
+              Use this view for the folder
+            </button>
+          )}
+          <button
+            type="button"
+            className={canBind ? 'button' : 'button primary'}
+            onClick={() => props.onUse(best.id, false)}
+          >
+            {canBind ? 'Just this file' : 'Use this view'}
+          </button>
+        </>
+      }
+    >
+      {matches ? (
+        <p>This file has the structure this view was made for.</p>
+      ) : (
+        <Differences recognition={recognition} />
+      )}
+      {!matches && differences.length === 0 && recognition.issues.length === 0 && (
+        <p>It has some of the fields this view was made for.</p>
+      )}
+    </Notice>
+  )
+}
+
+export function Differences({ recognition }: { recognition: Recognition }) {
+  const differences = recognition.formats[0]?.differences ?? []
+  const texts = [
+    ...(recognition.otherVersion ? [`It names another version: ${recognition.otherVersion}`] : []),
+    ...differences.map(differenceText),
+    ...recognition.issues.map((i) => `Line ${i.line.toLocaleString()}: ${i.message}`),
+  ]
+  if (texts.length === 0) return null
+  return (
+    <>
+      <p>It differs from the published structure:</p>
+      <ul className="plain-list">
+        {texts.slice(0, 6).map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+        {texts.length > 6 && <li>{`${(texts.length - 6).toLocaleString()} more`}</li>}
+      </ul>
+    </>
+  )
+}
+
+/** What a view expected and did not find, and what it does not show. */
+export function FitNotice(props: {
+  name: string
+  fit: Fit
+  dismissed: string[]
+  onLater: () => void
+  onNever: () => void
+}) {
+  const { fit } = props
+  const fresh = fit.new.filter((f) => !props.dismissed.includes(f.name))
+  if (fresh.length === 0 && fit.blank.length === 0) return null
+  return (
+    <Notice
+      tone="info"
+      title={fresh.length > 0 ? 'This file has fields this view does not show' : 'Some fields are not stated in this file'}
+      actions={
+        <>
+          <button type="button" className="button small" onClick={props.onLater}>
+            Not now
+          </button>
+          {fresh.length > 0 && (
+            <button type="button" className="button small" onClick={props.onNever}>
+              Don't show again for these fields
+            </button>
+          )}
+        </>
+      }
+    >
+      {fresh.length > 0 && <p>{`Not shown: ${fresh.map((f) => f.label).join(', ')}. Outline shows them.`}</p>}
+      {fit.blank.length > 0 && <p>{`Not stated: ${fit.blank.join(', ')}.`}</p>}
+    </Notice>
+  )
+}
+
+/** Compare the file with its published structure. For information only. */
+export function StructureCheck(props: {
+  session: number
+  format: string
+  /** Check without being asked. */
+  auto: boolean
+  onLine: (line: number) => void
+}) {
+  const [asked, setAsked] = useState(false)
+  const [open, setOpen] = useState(false)
+  const run = props.auto || asked
+  const { value, problem } = useAnswer<Check>(
+    'structure',
+    run ? { session: props.session, format: props.format } : null,
+  )
+  const count = value?.issues.length ?? 0
+  const words = !run
+    ? 'Check structure'
+    : problem
+      ? 'Structure not checked'
+      : !value
+        ? 'Checking structure...'
+        : count === 0
+          ? 'Structure: no differences'
+          : `Structure: ${count.toLocaleString()}${value.more ? '+' : ''} ${count === 1 ? 'difference' : 'differences'}`
+  if (problem?.code === 'no-view') return null
+  return (
+    <>
+      <button
+        type="button"
+        className="button small"
+        disabled={run && !value && !problem}
+        onClick={() => {
+          setAsked(true)
+          setOpen(true)
+        }}
+      >
+        <ListChecksIcon aria-hidden />
+        {words}
+      </button>
+      {open && (value || problem) && (
+        <Dialog
+          wide
+          title="Structure check"
+          onClose={() => setOpen(false)}
+          footer={
+            <button type="button" className="button primary" onClick={() => setOpen(false)}>
+              Close
+            </button>
+          }
+        >
+          {problem && <Status tone="warning">{`The check could not finish: ${problem.detail || problem.code}`}</Status>}
+          {value && (
+            <>
+              <p>
+                {`This compares the file with the published structure of ${value.name}. It is for information only. It says nothing about whether the content is right.`}
+              </p>
+              <p className="quiet path">{value.source}</p>
+              {value.sampled && <p>The file is large, so only part of it was compared.</p>}
+              {value.partial && <p>Part of the published structure uses rules this check does not read.</p>}
+              {count === 0 ? (
+                <Status tone="matches">No differences found.</Status>
+              ) : (
+                <ul className="issues">
+                  {value.issues.map((issue, i) => (
+                    // The order never changes, so the position is a stable key.
+                    // eslint-disable-next-line react/no-array-index-key
+                    <li key={i}>
+                      <button
+                        type="button"
+                        className="button small"
+                        onClick={() => {
+                          setOpen(false)
+                          props.onLine(issue.line)
+                        }}
+                      >
+                        Line {issue.line.toLocaleString()}
+                      </button>
+                      <div>
+                        <p>{issue.message}</p>
+                        <code className="path">{issue.address || '/'}</code>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {value.more && <p>There are more differences than shown here.</p>}
+            </>
+          )}
+        </Dialog>
+      )}
+    </>
+  )
+}

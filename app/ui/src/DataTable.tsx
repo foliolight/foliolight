@@ -1,0 +1,374 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+import { useEffect, useId, useRef, useState } from 'react'
+import { asProblem, type Problem } from './api'
+import { CellValue } from './FieldValues'
+import { CaretDownIcon, CaretUpIcon, FunnelIcon, XIcon } from './icons'
+import { FailurePanel, IconButton } from './parts'
+import { ask, useAnswer } from './useAnswer'
+import type { Terms } from './values'
+import type { Column, Filter, Group, Row, Rows, Section } from './view-types'
+
+const PAGE = 100
+/** Most rows the window asks for at once. */
+const CHUNK = 500
+/** Longer tables are read a page at a time. */
+const SHOW_ALL = 5000
+
+/** What a person has asked a table for. Kept while they look elsewhere. */
+export interface TableAsk {
+  /** Filters that came with a number from a dashboard, instead of the table's own. */
+  given: Filter[] | null
+  picked: Record<string, Filter>
+  search: string
+  sort: [string, boolean] | null
+}
+
+export function freshAsk(section: Section, given: Filter[] | null = null): TableAsk {
+  return { given, picked: {}, search: '', sort: section.sort ?? null }
+}
+
+interface Loaded {
+  question: string
+  total: number
+  all: number
+  rows: Row[]
+}
+
+function useRows(command: object, wanted: number) {
+  const question = JSON.stringify(command)
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
+  const [read, setRead] = useState<number | null>(null)
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const now = useRef<Loaded | null>(null)
+  useEffect(() => {
+    let stop = false
+    const load = async () => {
+      setProblem(null)
+      let have = now.current?.question === question ? now.current : null
+      while (!have || have.rows.length < Math.min(wanted, have.total)) {
+        const from: number = have?.rows.length ?? 0
+        const args = { ...(JSON.parse(question) as object), from, count: Math.min(CHUNK, wanted - from) }
+        const page: Rows = await ask<Rows>('rows', args, (n) => !stop && setRead(n), () => stop)
+        if (stop) return
+        have = { question, total: page.total, all: page.all, rows: [...(have?.rows ?? []), ...page.rows] }
+        if (page.rows.length === 0) break
+      }
+      now.current = have
+      setRead(null)
+      setLoaded(have)
+    }
+    load().catch((error) => !stop && setProblem(asProblem(error)))
+    return () => {
+      stop = true
+    }
+  }, [question, wanted])
+  return { loaded, read, problem, old: loaded?.question !== question }
+}
+
+/** One filter: the values a field has, with how many records have each. */
+function Picker(props: {
+  session: number
+  view: string
+  terms: Terms
+  field: string
+  value: Filter | undefined
+  onPick: (filter: Filter | null) => void
+}) {
+  const { terms, field, value } = props
+  const id = useId()
+  const dataset = terms.dataset.id
+  const answer = useAnswer<{ groups: Group[]; more: number }>('values', {
+    session: props.session,
+    view: props.view,
+    dataset,
+    field,
+  })
+  const groups = answer.value?.groups ?? []
+  const chosen = value ? groups.findIndex((g) => JSON.stringify(g.filter) === JSON.stringify(value)) : -1
+  return (
+    <div className="picker">
+      <label htmlFor={id}>{terms.name(field)}</label>
+      <select
+        id={id}
+        value={chosen}
+        onChange={(event) => props.onPick(groups[Number(event.target.value)]?.filter ?? null)}
+      >
+        <option value={-1}>Any</option>
+        {groups.map((group, i) => (
+          <option key={JSON.stringify(group.filter)} value={i}>
+            {`${terms.group(field, group)} (${group.rows.toLocaleString()})`}
+          </option>
+        ))}
+      </select>
+      {!!answer.value?.more && (
+        <span className="quiet">{answer.value.more.toLocaleString()} more values. Use Search for those.</span>
+      )}
+    </div>
+  )
+}
+
+function Heading(props: { column: Column; sort: TableAsk['sort']; onSort: (sort: TableAsk['sort']) => void }) {
+  const { column, sort } = props
+  const down = sort?.[0] === column.field ? sort[1] : null
+  const next: TableAsk['sort'] = down === null ? [column.field, false] : down ? null : [column.field, true]
+  return (
+    <th
+      scope="col"
+      className={`col-${column.width}`}
+      aria-sort={down === null ? undefined : down ? 'descending' : 'ascending'}
+    >
+      <button type="button" onClick={() => props.onSort(next)}>
+        {column.label}
+        {down === true && <CaretDownIcon weight="bold" aria-hidden />}
+        {down === false && <CaretUpIcon weight="bold" aria-hidden />}
+      </button>
+    </th>
+  )
+}
+
+export function DataTable(props: {
+  session: number
+  view: string
+  section: Section
+  terms: Terms
+  /** The table has the page to itself and scrolls inside it. */
+  alone: boolean
+  asked: TableAsk
+  onAsk: (asked: TableAsk) => void
+  selected: number | null
+  onSelect: (row: number) => void
+}) {
+  const { session, view, section, terms, asked, onAsk } = props
+  const columns = Array.isArray(section.columns) ? section.columns : []
+  const dataset = terms.dataset.id
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState(asked.search)
+  const group = section.groupBy ?? null
+  const filters = [
+    ...(asked.given ?? (section.filter ? [section.filter] : [])),
+    ...Object.values(asked.picked),
+  ]
+  const fields = [...columns.map((c) => c.field), ...(group ? [group] : [])]
+  const { search, sort } = asked
+  const question = { session, view, dataset, filters, search, sort, group, fields }
+  const key = JSON.stringify(question)
+  const [more, setMore] = useState({ key, wanted: PAGE })
+  const wanted = more.key === key ? more.wanted : PAGE
+  const { loaded, read, problem, old } = useRows(question, wanted)
+  const groups = useAnswer<{ groups: Group[] }>(
+    'values',
+    group && !search ? { session, view, dataset, field: group, filters } : null,
+  )
+  const body = useRef<HTMLTableSectionElement>(null)
+
+  // Search as you type, a moment after the last key.
+  useEffect(() => {
+    if (text === asked.search) return
+    const timer = setTimeout(() => onAsk({ ...asked, search: text }), 250)
+    return () => clearTimeout(timer)
+  }, [asked, onAsk, text])
+
+  const reset = () => {
+    setText('')
+    onAsk({ ...freshAsk(section), sort: asked.sort })
+  }
+  const move = (event: React.KeyboardEvent) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    if (!step) return
+    const all = [...(body.current?.querySelectorAll<HTMLElement>('.row-button') ?? [])]
+    const at = all.indexOf(document.activeElement as HTMLElement)
+    if (at < 0) return
+    event.preventDefault()
+    all[at + step]?.focus()
+  }
+
+  const chips = [
+    ...(asked.given ?? []).map((filter, i) => ({
+      text: terms.filter(filter),
+      remove: () => onAsk({ ...asked, given: (asked.given ?? []).filter((_, j) => j !== i) }),
+    })),
+    ...Object.entries(asked.picked).map(([field, filter]) => ({
+      text: terms.filter(filter),
+      remove: () => {
+        const picked = { ...asked.picked }
+        delete picked[field]
+        onAsk({ ...asked, picked })
+      },
+    })),
+  ]
+  const total = loaded?.total ?? 0
+  const shown = loaded?.rows.length ?? 0
+  const narrowed = !!loaded && total < loaded.all
+
+  return (
+    <div className={props.alone ? 'data-table alone' : 'data-table'}>
+      <div className="table-bar">
+        <input
+          type="search"
+          aria-label={`Search ${terms.dataset.label.toLowerCase()}`}
+          placeholder="Search these records"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+        {!!section.filters?.length && (
+          <button type="button" className="button small" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <FunnelIcon aria-hidden />
+            Filters
+          </button>
+        )}
+        <span className="table-count" role="status">
+          {loaded &&
+            (narrowed
+              ? `${total.toLocaleString()} of ${loaded.all.toLocaleString()} records`
+              : `${total.toLocaleString()} ${total === 1 ? 'record' : 'records'}`)}
+        </span>
+      </div>
+      {open && (
+        <div className="pickers">
+          {section.filters?.map((field) => (
+            <Picker
+              key={field}
+              session={session}
+              view={view}
+              terms={terms}
+              field={field}
+              value={asked.picked[field]}
+              onPick={(filter) => {
+                const picked = { ...asked.picked }
+                if (filter) picked[field] = filter
+                else delete picked[field]
+                onAsk({ ...asked, picked })
+              }}
+            />
+          ))}
+        </div>
+      )}
+      {chips.length > 0 && (
+        <div className="chips">
+          <ul>
+            {chips.map((chip) => (
+              <li key={chip.text} className="chip">
+                <span>{chip.text}</span>
+                <IconButton small label={`Remove filter ${chip.text}`} onClick={chip.remove}>
+                  <XIcon aria-hidden />
+                </IconButton>
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="button small" onClick={reset}>
+            Show all records
+          </button>
+        </div>
+      )}
+      {problem && <FailurePanel title="Cannot show these records" code={problem.code} detail={problem.detail} />}
+      {!loaded && !problem && (
+        <p className="empty-note" role="status">
+          {read ? `Reading records. ${read.toLocaleString()} so far.` : 'Reading records...'}
+        </p>
+      )}
+      {loaded && total === 0 && (
+        <div className="empty-note">
+          <p>
+            {loaded.all === 0
+              ? section.emptyText || 'This file has no records here.'
+              : 'No records match. Change the search or filters to see more.'}
+          </p>
+        </div>
+      )}
+      {loaded && total > 0 && (
+        <div className="table-scroll" aria-busy={old}>
+          {/* The arrow keys move between the buttons inside. */}
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+          <table onKeyDown={move}>
+            <caption className="sr-only">{section.label || terms.dataset.label}</caption>
+            <thead>
+              <tr>
+                {columns.map((column) => (
+                  <Heading
+                    key={column.field}
+                    column={column}
+                    sort={asked.sort}
+                    onSort={(to) => onAsk({ ...asked, sort: to })}
+                  />
+                ))}
+              </tr>
+            </thead>
+            <tbody ref={body}>
+              {loaded.rows.map((row, at) => {
+                const cell = group ? row.cells[columns.length] : undefined
+                const own = JSON.stringify(cell)
+                const before = loaded.rows[at - 1]?.cells[columns.length]
+                const starts = group !== null && (at === 0 || own !== JSON.stringify(before))
+                const kind = cell === null ? 'not-stated' : typeof cell === 'string' ? 'value' : 'unreadable'
+                const found = groups.value?.groups.find(
+                  (g) => g.kind === kind && (kind !== 'value' || g.value === cell),
+                )
+                const name =
+                  group &&
+                  terms.group(group, {
+                    kind,
+                    value: typeof cell === 'string' ? cell : '',
+                    rows: 0,
+                    measure: null,
+                    filter: {},
+                    parts: [],
+                  })
+                return [
+                  starts && (
+                    <tr key={`group ${own}`} className="group-row">
+                      <th scope="colgroup" colSpan={columns.length}>
+                        {name}
+                        {found && !search && (
+                          <span className="quiet">
+                            {` ${found.rows.toLocaleString()} ${found.rows === 1 ? 'record' : 'records'}`}
+                          </span>
+                        )}
+                      </th>
+                    </tr>
+                  ),
+                  // The button in the first cell does the same for the keyboard.
+                  // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+                  <tr
+                    key={row.row}
+                    aria-current={props.selected === row.row ? 'true' : undefined}
+                    onClick={() => props.onSelect(row.row)}
+                  >
+                    {columns.map((column, i) => {
+                      const value = <CellValue cell={row.cells[i] ?? null} shape={column} />
+                      return (
+                        <td key={column.field} className={`col-${column.width}`}>
+                          {i === 0 ? (
+                            <button type="button" className="row-button">
+                              {value}
+                            </button>
+                          ) : (
+                            <div className="cell-text">{value}</div>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>,
+                ]
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {loaded && shown < total && (
+        <div className="table-foot">
+          <span>{`Showing 1 to ${shown.toLocaleString()} of ${total.toLocaleString()}`}</span>
+          <button type="button" className="button small" onClick={() => setMore({ key, wanted: shown + PAGE })}>
+            Load more
+          </button>
+          {total < SHOW_ALL && (
+            <button type="button" className="button small" onClick={() => setMore({ key, wanted: total })}>
+              Show all {total.toLocaleString()}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

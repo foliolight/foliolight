@@ -16,6 +16,9 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 
 const DAY: Millis = 86_400_000;
+/// Empty periods are only filled in for charts this long or shorter.
+const MAX_PERIODS: usize = 120;
+const MAX_DAYS: i64 = 366 * 120;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FieldType {
@@ -547,13 +550,13 @@ impl Table {
     }
 
     /// Row numbers in file order, or sorted by a field. Rows that do not state
-    /// the field come last in both directions.
-    pub fn rows(&self, mask: &Mask, sort: Option<(&str, bool)>) -> Result<Vec<u32>, QueryError> {
+    /// the field come last in both directions. The first field matters most.
+    pub fn rows(&self, mask: &Mask, sort: &[(&str, bool)]) -> Result<Vec<u32>, QueryError> {
         let mut rows: Vec<u32> = (0u32..)
             .zip(mask)
             .filter_map(|(row, fits)| fits.then_some(row))
             .collect();
-        if let Some((field, descending)) = sort {
+        for &(field, descending) in sort.iter().rev() {
             let column = self.column(field)?;
             // Sort the different values once, then place rows by rank.
             let mut order: Vec<usize> = (0..column.distinct.len()).collect();
@@ -707,6 +710,44 @@ impl Table {
                     parts,
                 },
             ));
+        }
+        // A gap in time is part of the picture, so empty periods show too.
+        if let Some(bucket) = by.bucket {
+            let days = groups
+                .iter()
+                .filter_map(|(id, _)| match column.distinct[*id] {
+                    Cell::Date { day, .. } => Some(day),
+                    _ => None,
+                });
+            let (first, last) = days.fold((i64::MAX, i64::MIN), |(a, b), d| (a.min(d), b.max(d)));
+            let mut names: Vec<String> = Vec::new();
+            // A mistyped year must not turn into thousands of columns.
+            if first < last && last - first <= MAX_DAYS {
+                for day in first..=last {
+                    let name = period(day, bucket);
+                    if names.last() != Some(&name) {
+                        names.push(name);
+                    }
+                }
+            }
+            if names.len() <= MAX_PERIODS {
+                let is_new = |n: &String| !groups.iter().any(|(_, g)| g.value == *n);
+                let new: Vec<String> = names.into_iter().filter(is_new).collect();
+                groups.extend(new.into_iter().map(|value| {
+                    let field = by.field.clone();
+                    let test = Test::Period(bucket, value.clone());
+                    let counts = matches!(measure, Measure::Count | Measure::CountDistinct(_));
+                    let empty = Group {
+                        kind: GroupKind::Value,
+                        value,
+                        rows: 0,
+                        measure: counts.then_some(0.0),
+                        condition: Condition::Field { field, test },
+                        parts: Vec::new(),
+                    };
+                    (0, empty)
+                }));
+            }
         }
         // Listed values that no record has still show, as zero.
         for value in &by.order {

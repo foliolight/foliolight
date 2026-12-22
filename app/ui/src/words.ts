@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { DocumentNotice, Entry, Node } from './types'
+import type { Difference } from './view-types'
 
 /** Plain sentences for every failure: what happened, then what to do. */
 const FAILURES: Record<string, [string, string]> = {
@@ -200,4 +201,28 @@ export function orderText(entry: Entry): string {
 
 export function entryName(entry: Entry): string {
   return entry.displayName ?? entry.name
+}
+
+/** A field name as words: `vendorDependency` as "Vendor dependency". */
+export function nameText(name: string): string {
+  const spaced = name
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .trim()
+  const words = spaced.split(/\s+/).map((w) => (/^[A-Z0-9]{2,}$/.test(w) ? w : w.toLowerCase()))
+  const text = words.join(' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** How a file differs from a published structure. */
+export function differenceText(difference: Difference): string {
+  switch (difference.kind) {
+    case 'missing':
+      return `Missing field: ${difference.field}`
+    case 'wrong-type':
+      return `Not in the expected form: ${difference.field} (${difference.found ?? 'unknown'})`
+    case 'unknown':
+      return `Extra field: ${difference.field}`
+  }
 }

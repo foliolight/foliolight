@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { expect, test } from './app'
+import { cpSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, root, test } from './app'
 
 // Pictures of the main screens for a person to look at. Only run on request.
 test.skip(!process.env.LOOK, 'set LOOK to take screenshots')
@@ -41,6 +43,55 @@ for (const theme of ['light', 'dark']) {
         await page.keyboard.press('Escape')
         await page.getByRole('button', { name: 'Settings' }).click()
         await page.screenshot({ path: out(`${name}-settings`) })
+      })
+
+      test(`${name} views`, async ({ app, page }) => {
+        await page.setViewportSize({ width, height })
+        const folder = join(app.data, 'packages')
+        for (const format of ['vulnerability-detail-report', 'security-decision-record', 'incident-report']) {
+          mkdirSync(join(folder, 'Example', format), { recursive: true })
+          cpSync(join(root, 'fixtures/formats', format, 'valid.json'), join(folder, 'Example', format, `${format}.json`))
+        }
+        await app.start({ 'ui.theme': theme, 'ui.textScale': scale }, folder).catch(() => undefined)
+        const library = page.getByRole('button', { name: 'Library', exact: true })
+        const tree = page.getByRole('tree', { name: 'Systems and files' })
+        const open = async (format: string) => {
+          if (!(await tree.isVisible())) await library.click()
+          await expect(app.row('Example')).toBeVisible()
+          if ((await app.row('Example').getAttribute('aria-expanded')) !== 'true') await app.row('Example').click()
+          await app.row(format).first().click()
+          await app.row(`${format}.json`).click()
+        }
+        await open('vulnerability-detail-report')
+        await expect(page.getByRole('heading', { name: /^Matches/ })).toBeVisible()
+        await page.screenshot({ path: out(`${name}-suggestion`) })
+        await page.getByRole('button', { name: 'Just this file' }).click()
+        await expect(page.locator('.tile').first()).toBeVisible()
+        await expect(page.getByRole('button', { name: /^Structure:/ })).toBeVisible()
+        await page.screenshot({ path: out(`${name}-dashboard`) })
+        await page.locator('.card').nth(2).scrollIntoViewIfNeeded()
+        await page.screenshot({ path: out(`${name}-dashboard-2`) })
+        await page.locator('.columns').scrollIntoViewIfNeeded()
+        await page.screenshot({ path: out(`${name}-dashboard-3`) })
+        await page.getByRole('button', { name: 'Show all as tables' }).click()
+        await page.screenshot({ path: out(`${name}-numbers`) })
+        await page.locator('.tile').nth(1).click()
+        await page.locator('.row-button').first().click()
+        await expect(page.locator('.details .field-list')).toBeVisible()
+        await page.screenshot({ path: out(`${name}-table`) })
+        await page.keyboard.press('Escape')
+        await open('security-decision-record')
+        await page.getByRole('button', { name: 'Just this file' }).click()
+        await expect(page.locator('.page')).toBeVisible()
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: out(`${name}-decisions`) })
+        await page.locator('.pages [role=tab]').last().click()
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: out(`${name}-decisions-2`) })
+        await open('incident-report')
+        await page.getByRole('button', { name: 'Just this file' }).click()
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: out(`${name}-incident`) })
       })
     }
   }

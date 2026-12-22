@@ -69,6 +69,7 @@ comments:
 ui:
   theme: system                # system | light | dark
   textScale: 100               # percent, 90 to 160 in steps of 10; separate from Ctrl+Plus zoom
+  chartsAsTables: false         # show the numbers behind each chart instead of its bars
   reduceMotion: system         # system | always
 packs:
   dropFolders: []

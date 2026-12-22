@@ -149,14 +149,11 @@ fn sorting_is_natural_and_gaps_stay_last() {
     let table = table(text, &[("c", FieldType::Text)]);
     let every = vec![true; 5];
     assert_eq!(
-        table.rows(&every, Some(("c", false))).unwrap(),
+        table.rows(&every, &[("c", false)]).unwrap(),
         [2, 3, 0, 4, 1]
     );
-    assert_eq!(
-        table.rows(&every, Some(("c", true))).unwrap(),
-        [4, 0, 3, 2, 1]
-    );
-    assert_eq!(table.rows(&every, None).unwrap(), [0, 1, 2, 3, 4]);
+    assert_eq!(table.rows(&every, &[("c", true)]).unwrap(), [4, 0, 3, 2, 1]);
+    assert_eq!(table.rows(&every, &[]).unwrap(), [0, 1, 2, 3, 4]);
 }
 
 #[test]
@@ -218,4 +215,29 @@ fn mistakes_say_where() {
         deep = json!({"not": deep});
     }
     assert!(Condition::parse(&deep, "").is_err());
+}
+
+#[test]
+fn empty_months_show_as_zero() {
+    let table = table(
+        r#"[{"at": "2026-01-31"}, {"at": "2026-04-01"}, {"at": "2026-04-30"}]"#,
+        &[("at", FieldType::Date)],
+    );
+    let by = Grouping {
+        field: "at".into(),
+        bucket: Some(Bucket::Month),
+        order: vec![],
+    };
+    let mask = vec![true; table.len()];
+    let groups = table.groups(&mask, &by, None, &Measure::Count).unwrap();
+    let found: Vec<_> = groups.iter().map(|g| (g.value.as_str(), g.rows)).collect();
+    assert_eq!(
+        found,
+        [
+            ("2026-01", 1),
+            ("2026-02", 0),
+            ("2026-03", 0),
+            ("2026-04", 2)
+        ]
+    );
 }

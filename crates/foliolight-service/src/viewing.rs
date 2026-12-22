@@ -64,6 +64,9 @@ pub struct RowsAsked {
     /// A field, and whether the largest comes first.
     #[serde(default)]
     pub sort: Option<(String, bool)>,
+    /// Keep rows with the same value of this field together.
+    #[serde(default)]
+    pub group: Option<String>,
     #[serde(default)]
     pub fields: Vec<String>,
     #[serde(default)]
@@ -329,8 +332,10 @@ pub fn select(table: &Table, dataset: &Dataset, asked: &RowsAsked) -> Answer<Vec
             *slot &= fits;
         }
     }
+    let group = asked.group.as_ref().map(|f| (f.as_str(), false));
     let sort = asked.sort.as_ref().map(|(f, down)| (f.as_str(), *down));
-    table.rows(&mask, sort).map_err(unknown)
+    let sort: Vec<_> = group.into_iter().chain(sort).collect();
+    table.rows(&mask, &sort).map_err(unknown)
 }
 
 fn widget(table: &Table, widget: &Widget, base: &Condition) -> Answer<Value> {
@@ -343,7 +348,8 @@ fn widget(table: &Table, widget: &Widget, base: &Condition) -> Answer<Value> {
     let Some(by) = &widget.group else {
         if widget.chart == Chart::Table {
             let sort = widget.sort.as_ref().map(|(f, down)| (f.as_str(), *down));
-            let rows = table.rows(&mask, sort).map_err(unknown)?;
+            let sort: Vec<_> = sort.into_iter().collect();
+            let rows = table.rows(&mask, &sort).map_err(unknown)?;
             let most = widget.limit.unwrap_or(10) as usize;
             let fields: Vec<String> = widget.columns.iter().map(|c| c.field.clone()).collect();
             let rows = rows.into_iter().take(most);
@@ -555,7 +561,7 @@ impl Service {
             Ok(table) => table,
             Err(read) => return Ok(waiting(read)),
         };
-        let question = json!([asked.filters, asked.search, asked.sort]).to_string();
+        let question = json!([asked.filters, asked.search, asked.group, asked.sort]).to_string();
         let rows = records.rows(question, || select(&table, dataset, asked))?;
         let page = rows.iter().skip(asked.from).take(asked.count.min(MAX_ROWS));
         let page = page.map(|row| one_row(&table, *row, &asked.fields));
@@ -711,7 +717,7 @@ impl Service {
         let report = checker.check(&document, Effort::FULL)?;
         Ok(json!({
             "name": format.name,
-            "schema": format.schema_id,
+            "source": format.schema_id,
             "issues": report.issues.iter().map(issue).collect::<Vec<_>>(),
             "more": report.more,
             "sampled": report.sampled,

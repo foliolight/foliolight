@@ -2,21 +2,26 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { call } from './api'
+import { asProblem, call, type Problem } from './api'
+import { DocumentView, type Chosen } from './DocumentView'
 import { FindBar } from './FindBar'
 import { HashBadge } from './HashBadge'
-import { CodeIcon, SidebarIcon, TreeStructureIcon } from './icons'
+import { ArticleIcon, CodeIcon, SidebarIcon, TreeStructureIcon } from './icons'
 import { Outline } from './outline-model'
 import { OutlineView } from './OutlineView'
 import { FailurePanel, IconButton, Notice } from './parts'
 import { SourceView } from './SourceView'
-import type { Hit, Node, Place, Status, Step } from './types'
+import type { Hit, Node, Place, Settings, Status, Step } from './types'
+import { useAnswer } from './useAnswer'
 import type { Opened } from './useSession'
+import type { ViewAnswer, ViewsAnswer } from './view-types'
+import { FitNotice, StructureCheck, Suggestion, ViewSelect } from './ViewChoice'
 import { fileSize, noticeText } from './words'
 
-export type Tab = 'outline' | 'source'
+export type Tab = 'document' | 'outline' | 'source'
 
 const TABS: [Tab, string, typeof CodeIcon][] = [
+  ['document', 'Document', ArticleIcon],
   ['outline', 'Outline', TreeStructureIcon],
   ['source', 'Source', CodeIcon],
 ]
@@ -63,8 +68,14 @@ export function Viewer(props: {
   side: { open: boolean; toggle: () => void }
   onSelect: (address: string, node: Node | null) => void
   onReopen: (download: boolean) => void
+  settings: Settings
+  onSetting: (name: string, value: unknown) => void
+  chosen: Chosen | null
+  onChoose: (chosen: Chosen | null) => void
+  /** A place to show in the outline. */
+  outlinePlace: { address: string; ask: number } | null
 }) {
-  const { opened, place, tab, setTab } = props
+  const { opened, place, setTab, settings } = props
   const { status, problem } = opened
   const session = status?.session ?? null
   const phase = status?.phase
@@ -74,6 +85,27 @@ export function Viewer(props: {
   // How many notices had been seen when they were dismissed. More can follow.
   const [dismissed, setDismissed] = useState(0)
   const tabs = useRef<HTMLDivElement>(null)
+  // Asked again after a folder starts or stops using a view.
+  const [again, setAgain] = useState(0)
+  // A view chosen for this file only. Undefined leaves it to the folder.
+  const [picked, setPicked] = useState<string | null | undefined>(undefined)
+  const [later, setLater] = useState<string[]>([])
+  const [bindProblem, setBindProblem] = useState<Problem | null>(null)
+  const views = useAnswer<ViewsAnswer>('views', readable && session !== null ? { session, again } : null)
+  const bound = views.value?.bound ?? null
+  const usual = bound?.installed ? bound.view : null
+  const wanted = picked === undefined ? usual : picked
+  const answer = useAnswer<ViewAnswer>(
+    'view',
+    readable && session !== null && wanted ? { session, view: wanted } : null,
+  )
+  const view = wanted && answer.value?.about.id === wanted ? answer.value : null
+  // A folder's view that does not fit is not forced on a file.
+  const misfit = picked === undefined && view?.fit.outcome === 'does-not-fit' ? view : null
+  const active = misfit ? null : view
+  const settling = !views.problem && (!views.value || (!!wanted && !view && !answer.problem))
+  const tab = props.tab === 'document' && !active && !settling ? 'outline' : props.tab
+  const shownTabs = active || settling ? TABS : TABS.filter(([id]) => id !== 'document')
 
   useEffect(() => {
     if (!readable || session === null) return
@@ -81,6 +113,8 @@ export function Viewer(props: {
     setOutline(fresh)
     setTarget(null)
     setDismissed(0)
+    setPicked(undefined)
+    setLater([])
     // A failure here is also in the status, which has the words for it.
     fresh.start().catch(() => undefined)
     return () => {
@@ -104,12 +138,45 @@ export function Viewer(props: {
         onSourceLine(hit.line)
         return
       }
+      if (tab === 'document') setTab('outline')
       const { offset, line } = hit
       const way = await call<Step[]>('locate', { session, offset, line }).catch(() => null)
       if (mine === lastHit.current) setTarget(way)
     },
-    [onSourceLine, session, tab],
+    [onSourceLine, session, setTab, tab],
   )
+
+  const { outlinePlace } = props
+  useEffect(() => {
+    if (!outlinePlace) return
+    lastHit.current += 1
+    const mine = lastHit.current
+    call<Step[]>('find', { session, address: outlinePlace.address })
+      .then((way) => mine === lastHit.current && setTarget(way))
+      .catch(() => undefined)
+  }, [outlinePlace, session])
+
+  const choose = (to: string | null) => {
+    setPicked(to)
+    props.onChoose(null)
+    setTab(to ? 'document' : 'outline')
+  }
+  const bind = async (to: string | null) => {
+    setBindProblem(null)
+    try {
+      await call('bindView', { session, view: to })
+      // Stopping keeps the view on screen for now.
+      setPicked(to ?? wanted)
+      setAgain((n) => n + 1)
+      setTab('document')
+    } catch (error) {
+      setBindProblem(asProblem(error))
+    }
+  }
+  const notNow = (what: string) => setLater((l) => [...l, what])
+  const recognized = views.value?.recognition
+  const format = recognized?.result === 'not-recognized' ? undefined : recognized?.formats[0]?.id
+  const { dismissedFields } = settings.openChecks
 
   const crumbs = [...(props.libraryName ? [props.libraryName] : []), ...place.path.split('/')]
   const name = crumbs.pop() ?? ''
@@ -137,7 +204,7 @@ export function Viewer(props: {
       {readable && status && (
         <div className="view-bar">
           <div ref={tabs} className="tabs" role="tablist" aria-label="How to show this file">
-            {TABS.map(([id, label, Icon], i) => (
+            {shownTabs.map(([id, label, Icon], i) => (
               <button
                 key={id}
                 id={`tab-${id}`}
@@ -150,7 +217,7 @@ export function Viewer(props: {
                 onKeyDown={(event) => {
                   const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
                   if (!step) return
-                  const next = TABS[(i + step + TABS.length) % TABS.length]?.[0]
+                  const next = shownTabs[(i + step + shownTabs.length) % shownTabs.length]?.[0]
                   if (!next) return
                   setTab(next)
                   tabs.current?.querySelector<HTMLElement>(`#tab-${next}`)?.focus()
@@ -168,6 +235,20 @@ export function Viewer(props: {
             inputRef={props.findRef}
             onHit={(hit) => void showHit(hit)}
           />
+        </div>
+      )}
+      {readable && session !== null && views.value && (
+        <div className="view-tools">
+          <ViewSelect views={views.value} active={active?.about.id ?? null} onChoose={choose} onBind={(v) => void bind(v)} />
+          {format && status?.finished && (
+            <StructureCheck
+              key={`${session} ${format}`}
+              session={session}
+              format={format}
+              auto={settings.openChecks.structureCheck}
+              onLine={onSourceLine}
+            />
+          )}
         </div>
       )}
 
@@ -252,6 +333,68 @@ export function Viewer(props: {
             {status.notices.length > 5 && <p>There are more like these.</p>}
           </Notice>
         )}
+        {readable && views.value && !wanted && picked === undefined && !later.includes('suggestion') && (
+          <Suggestion
+            views={views.value}
+            onUse={(v, forFolder) => (forFolder ? void bind(v) : choose(v))}
+            onDismiss={() => notNow('suggestion')}
+          />
+        )}
+        {bound && !bound.installed && picked === undefined && (
+          <Notice tone="warning" title="The view this folder uses is not on this computer">
+            <p>{`It is called ${bound.view}. Choose another view, or use Outline.`}</p>
+          </Notice>
+        )}
+        {misfit && (
+          <Notice
+            tone="warning"
+            title={`${misfit.about.name} does not fit this file`}
+            actions={
+              <>
+                {views.value?.all
+                  .filter((v) => views.value?.matching.includes(v.id) && v.id !== misfit.about.id)
+                  .slice(0, 3)
+                  .map((v) => (
+                    <button key={v.id} type="button" className="button" onClick={() => choose(v.id)}>
+                      Use {v.name}
+                    </button>
+                  ))}
+                <button type="button" className="button" onClick={() => choose(misfit.about.id)}>
+                  Show it anyway
+                </button>
+              </>
+            }
+          >
+            <p>{`This folder uses that view, but the file has no ${misfit.fit.missing.join(', ')}. Outline shows everything in the file.`}</p>
+          </Notice>
+        )}
+        {active && tab === 'document' && active.fit.outcome === 'does-not-fit' && !later.includes('misfit') && (
+          <Notice tone="warning" title="This view does not fit this file" onDismiss={() => notNow('misfit')}>
+            <p>{`The file has no ${active.fit.missing.join(', ')}, so parts of this view are empty.`}</p>
+          </Notice>
+        )}
+        {active && tab === 'document' && settings.openChecks.fitNotices && !later.includes('fit') && (
+          <FitNotice
+            name={active.about.name}
+            fit={active.fit}
+            dismissed={dismissedFields
+              .filter((d) => d.startsWith(`${active.about.id}#`))
+              .map((d) => d.slice(active.about.id.length + 1))}
+            onLater={() => notNow('fit')}
+            onNever={() =>
+              props.onSetting('openChecks.dismissedFields', [
+                ...new Set([...dismissedFields, ...active.fit.new.map((f) => `${active.about.id}#${f.name}`)]),
+              ])
+            }
+          />
+        )}
+        {(bindProblem ?? answer.problem) && (
+          <FailurePanel
+            title={bindProblem ? 'Could not save this choice' : 'Cannot use this view'}
+            code={(bindProblem ?? answer.problem)?.code ?? ''}
+            detail={(bindProblem ?? answer.problem)?.detail}
+          />
+        )}
         {status && (phase === 'indexing' || phase === 'opening') && (
           <Progress
             status={status}
@@ -262,7 +405,22 @@ export function Viewer(props: {
 
       {readable && status && outline && (
         <div className="view" id="view" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-          {tab === 'outline' ? (
+          {/* Kept while hidden, so a search or an open page is still there. */}
+          {active && (
+            <div className="keep" hidden={tab !== 'document'}>
+            <DocumentView
+              key={`${status.session} ${active.about.id}`}
+              session={status.session}
+              view={active}
+              textScale={props.textScale}
+              asTables={settings.ui.chartsAsTables}
+              onAsTables={(on) => props.onSetting('ui.chartsAsTables', on)}
+              chosen={props.chosen}
+              onChoose={props.onChoose}
+            />
+            </div>
+          )}
+          {tab === 'outline' && (
             <OutlineView
               key={status.session}
               outline={outline}
@@ -270,7 +428,8 @@ export function Viewer(props: {
               target={target}
               onSelect={props.onSelect}
             />
-          ) : (
+          )}
+          {tab === 'source' && (
             <SourceView
               key={status.session}
               status={status}

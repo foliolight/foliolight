@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { failureText } from './words'
 import {
   CheckCircleIcon,
+  CircleHalfIcon,
   CopyIcon,
   InfoIcon,
   WarningIcon,
@@ -12,13 +13,14 @@ import {
   XIcon,
 } from './icons'
 
-export type Tone = 'info' | 'warning' | 'danger' | 'matches'
+export type Tone = 'info' | 'warning' | 'danger' | 'matches' | 'lookslike'
 
 const TONES = {
   info: InfoIcon,
   warning: WarningIcon,
   danger: XCircleIcon,
   matches: CheckCircleIcon,
+  lookslike: CircleHalfIcon,
 }
 
 /** A status: always an icon and words, never color alone. */
@@ -109,7 +111,7 @@ export function IconButton(props: {
   )
 }
 
-export function CopyButton(props: { text: string; label: string }) {
+export function CopyButton(props: { text: string; label: string; small?: boolean }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
   useEffect(() => {
     if (state === 'idle') return
@@ -126,7 +128,7 @@ export function CopyButton(props: { text: string; label: string }) {
   }
   const words = { idle: props.label, copied: 'Copied', failed: 'Could not copy' }
   return (
-    <button type="button" className="button" onClick={copy}>
+    <button type="button" className={props.small ? 'button small' : 'button'} onClick={copy}>
       <CopyIcon aria-hidden />
       <span aria-live="polite">{words[state]}</span>
     </button>

@@ -11,9 +11,10 @@ export interface Library {
 
 export interface Settings {
   libraries: Library[]
-  ui: { theme: Theme; textScale: number; reduceMotion: 'system' | 'always' }
+  ui: { theme: Theme; textScale: number; reduceMotion: 'system' | 'always'; chartsAsTables: boolean }
   links: { launch: { allowExtensions: string[]; unknownTypes: 'confirm' | 'block' } }
   limits: { maxFileSizeMB: number }
+  openChecks: { fitNotices: boolean; structureCheck: boolean; dismissedFields: string[] }
 }
 
 export interface About {

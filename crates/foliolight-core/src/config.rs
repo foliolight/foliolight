@@ -148,6 +148,8 @@ pub struct Ui {
     /// Percent, from 90 to 160 in steps of 10.
     pub text_scale: u32,
     pub reduce_motion: ReduceMotion,
+    /// Show the numbers behind each chart instead of its bars.
+    pub charts_as_tables: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -235,6 +237,7 @@ impl Default for Config {
                 theme: Theme::System,
                 text_scale: 100,
                 reduce_motion: ReduceMotion::System,
+                charts_as_tables: false,
             },
             packs: Packs {
                 drop_folders: Vec::new(),

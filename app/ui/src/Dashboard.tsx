@@ -1,0 +1,564 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { CellValue } from './FieldValues'
+import { ChartBarIcon, TableIcon, WarningIcon, XCircleIcon } from './icons'
+import { FailurePanel, IconButton } from './parts'
+import { useAnswer } from './useAnswer'
+import { filtersOf, periodText, share, type Terms } from './values'
+import type { Filter, Group, Section, Widget, WidgetAnswer } from './view-types'
+import { pixels } from './window'
+
+/** Slices of a donut before the rest are put together. */
+const SLICES = 6
+
+interface Drawn {
+  key: string
+  name: string
+  rows: number
+  /** What the bar stands for: records, or a sum or average of a field. */
+  size: number
+  filter: Filter
+  parts: Drawn[]
+  stated: boolean
+}
+
+function drawn(terms: Terms, widget: Widget, groups: Group[], counts: boolean, field: string): Drawn[] {
+  return groups.map((group) => ({
+    key: JSON.stringify(group.filter),
+    name:
+      widget.type === 'timeline' && group.kind === 'value'
+        ? periodText(group.value)
+        : terms.group(field, group),
+    rows: group.rows,
+    size: counts ? group.rows : (group.measure ?? 0),
+    filter: group.filter,
+    parts: widget.then ? drawn(terms, widget, group.parts, counts, widget.then) : [],
+    stated: group.kind === 'value',
+  }))
+}
+
+/** Groups left out of a chart, as one group. */
+function rest(shown: Drawn[], groups: number, rows: number): Drawn {
+  const filter: Filter = { not: { any: shown.map((g) => g.filter) } }
+  return {
+    key: 'rest',
+    name: `${groups.toLocaleString()} other values`,
+    rows,
+    size: rows,
+    filter,
+    parts: [],
+    stated: false,
+  }
+}
+
+const amount = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+const records = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'record' : 'records'}`
+
+/** Every second part of a chart, in the same order in each group. */
+function kinds(groups: Drawn[]): Drawn[] {
+  const found = new Map<string, Drawn>()
+  for (const group of groups) for (const part of group.parts) if (!found.has(part.key)) found.set(part.key, part)
+  // Values that are not stated come last.
+  const all = [...found.values()]
+  return [...all.filter((p) => p.stated), ...all.filter((p) => !p.stated)]
+}
+
+const fill = (part: Drawn, i: number) => (part.stated ? `fill-${(i % 8) + 1}` : 'fill-none')
+
+type Open = (...filters: Filter[]) => void
+
+function Bars({ groups, total, counts, open }: { groups: Drawn[]; total: number; counts: boolean; open: Open }) {
+  const most = Math.max(...groups.map((g) => g.size), 0)
+  return (
+    <ul className="bars">
+      {groups.map((group) => (
+        <li key={group.key}>
+          <button type="button" className="bar" onClick={() => open(group.filter)}>
+            <span className="bar-name">{group.name}</span>
+            <span className="bar-track">
+              <span
+                className={group.stated ? 'bar-fill fill-1' : 'bar-fill fill-none'}
+                style={{ width: `${most > 0 ? Math.max(0, group.size / most) * 100 : 0}%` }}
+              />
+            </span>
+            <span className="bar-value">
+              {amount(group.size)}
+              <span className="quiet"> {counts ? share(group.rows, total) : records(group.rows)}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Stacks({ groups, open }: { groups: Drawn[]; open: Open }) {
+  const most = Math.max(...groups.map((g) => g.size), 0)
+  const all = kinds(groups)
+  return (
+    <>
+      <ul className="legend">
+        {all.map((part, i) => (
+          <li key={part.key}>
+            <span className={`swatch ${fill(part, i)}`} />
+            {part.name}
+          </li>
+        ))}
+      </ul>
+      <ul className="bars">
+        {groups.map((group) => (
+          <li key={group.key} className="bar">
+            <span className="bar-name">{group.name}</span>
+            <span className="bar-track">
+              {all.map((kind, i) => {
+                const part = group.parts.find((p) => p.key === kind.key)
+                if (!part || part.size <= 0) return null
+                const says = `${group.name}, ${part.name}: ${records(part.rows)}`
+                return (
+                  <button
+                    key={part.key}
+                    type="button"
+                    className={`bar-fill ${fill(part, i)}`}
+                    style={{ width: `${(part.size / most) * 100}%` }}
+                    aria-label={says}
+                    title={says}
+                    onClick={() => open(group.filter, part.filter)}
+                  />
+                )
+              })}
+            </span>
+            <button
+              type="button"
+              className="bar-value number-button"
+              aria-label={`${group.name}: ${records(group.rows)}`}
+              onClick={() => open(group.filter)}
+            >
+              {amount(group.size)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+function Columns({ groups, open }: { groups: Drawn[]; open: Open }) {
+  const most = Math.max(...groups.map((g) => g.size), 0)
+  return (
+    <ul className="columns">
+      {groups.map((group) => (
+        <li key={group.key}>
+          <button type="button" onClick={() => open(group.filter)}>
+            <span className="column-track">
+              <span className="column-value">{amount(group.size)}</span>
+              <span
+                className={group.stated ? 'column-fill fill-1' : 'column-fill fill-none'}
+                style={{ height: `${most > 0 ? Math.max(0, group.size / most) * 80 : 0}%` }}
+              />
+            </span>
+            <span className="column-name">{group.name}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Donut({ groups, open }: { groups: Drawn[]; open: Open }) {
+  const id = useId()
+  const whole = groups.reduce((sum, g) => sum + g.size, 0)
+  let shown = groups
+  if (groups.length > SLICES + 1) {
+    const kept = groups.slice(0, SLICES)
+    const others = groups.slice(SLICES)
+    const other = rest(kept, others.length, others.reduce((sum, g) => sum + g.rows, 0))
+    shown = [...kept, { ...other, size: others.reduce((sum, g) => sum + g.size, 0) }]
+  }
+  // Each slice is part of a circle whose length is 100.
+  const part = (group: Drawn) => (whole > 0 ? (group.size / whole) * 100 : 0)
+  const from = (i: number) => shown.slice(0, i).reduce((sum, g) => sum + part(g), 0)
+  return (
+    <div className="donut">
+      <svg viewBox="0 0 42 42" aria-hidden="true">
+        <mask id={id}>
+          <rect width="42" height="42" fill="#fff" />
+          {shown.length > 1 &&
+            shown.map((group, i) => (
+              <line
+                key={group.key}
+                x1="21"
+                y1="21"
+                x2="21"
+                y2="0"
+                stroke="#000"
+                strokeWidth="0.6"
+                transform={`rotate(${from(i) * 3.6} 21 21)`}
+              />
+            ))}
+        </mask>
+        <g mask={`url(#${id})`}>
+          {shown.map((group, i) => (
+            <circle
+              key={group.key}
+              className={group.stated ? `slice-${(i % 8) + 1}` : 'slice-none'}
+              cx="21"
+              cy="21"
+              r="15.9155"
+              strokeDasharray={`${part(group)} ${100 - part(group)}`}
+              strokeDashoffset={25 - from(i)}
+            />
+          ))}
+        </g>
+        <text x="21" y="23">
+          {amount(whole)}
+        </text>
+      </svg>
+      <ul className="donut-legend">
+        {shown.map((group, i) => (
+          <li key={group.key}>
+            <button type="button" className="bar" onClick={() => open(group.filter)}>
+              <span className={`swatch ${fill(group, i)}`} />
+              <span className="bar-name">{group.name}</span>
+              <span className="bar-value">
+                {amount(group.size)} <span className="quiet">{share(group.size, whole)}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Two fields against each other. Also the table behind a stacked chart. */
+function Matrix(props: { widget: Widget; terms: Terms; groups: Drawn[]; shaded: boolean; open: Open }) {
+  const { widget, terms, groups, open } = props
+  const all = kinds(groups)
+  const most = Math.max(...groups.flatMap((g) => g.parts.map((p) => p.size)), 0)
+  const down = widget.group ? terms.name(widget.group) : ''
+  const across = widget.then ? terms.name(widget.then) : ''
+  return (
+    <div className="chart-scroll">
+      <table className="matrix">
+        <caption className="sr-only">{widget.label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">
+              {down} <span className="quiet">by {across.toLowerCase()}</span>
+            </th>
+            {all.map((part) => (
+              <th key={part.key} scope="col">
+                {part.name}
+              </th>
+            ))}
+            <th scope="col">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map((group) => (
+            <tr key={group.key}>
+              <th scope="row">{group.name}</th>
+              {all.map((kind) => {
+                const part = group.parts.find((p) => p.key === kind.key)
+                const size = part?.size ?? 0
+                const shade = props.shaded && most > 0 ? Math.ceil((size / most) * 4) : 0
+                return (
+                  <td key={kind.key} className={`shade-${shade}`}>
+                    {part && part.rows > 0 ? (
+                      <button
+                        type="button"
+                        className="number-button"
+                        aria-label={`${group.name}, ${kind.name}: ${records(part.rows)}`}
+                        onClick={() => open(group.filter, part.filter)}
+                      >
+                        {amount(size)}
+                      </button>
+                    ) : (
+                      0
+                    )}
+                  </td>
+                )
+              })}
+              <td>
+                <button
+                  type="button"
+                  className="number-button"
+                  aria-label={`${group.name}: ${records(group.rows)}`}
+                  onClick={() => open(group.filter)}
+                >
+                  {amount(group.size)}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function Numbers(props: { widget: Widget; terms: Terms; groups: Drawn[]; total: number; counts: boolean; open: Open }) {
+  const { widget, terms, groups, total, counts, open } = props
+  return (
+    <div className="chart-scroll">
+      <table className="matrix">
+        <caption className="sr-only">{widget.label}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{widget.group ? terms.name(widget.group) : ''}</th>
+            {!counts && <th scope="col">Value</th>}
+            <th scope="col">Records</th>
+            <th scope="col">Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map((group) => (
+            <tr key={group.key}>
+              <th scope="row">{group.name}</th>
+              {!counts && <td>{amount(group.size)}</td>}
+              <td>
+                <button
+                  type="button"
+                  className="number-button"
+                  aria-label={`${group.name}: ${records(group.rows)}`}
+                  onClick={() => open(group.filter)}
+                >
+                  {group.rows.toLocaleString()}
+                </button>
+              </td>
+              <td>{share(group.rows, total)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+const CHARTS = ['bar', 'stacked-bar', 'donut', 'timeline']
+
+function Card(props: {
+  widget: Widget
+  answer: WidgetAnswer
+  terms: Terms
+  span: number
+  asTable: boolean
+  onAsTable: () => void
+  open: Open
+  onRow: (row: number) => void
+}) {
+  const { widget, answer, terms, asTable, open } = props
+  const id = useId()
+  const counts = answer.counts ?? true
+  const groups = widget.group ? drawn(terms, widget, answer.groups ?? [], counts, widget.group) : []
+  const left = answer.left
+  if (left && left.groups > 0) groups.push(rest(groups, left.groups, left.rows))
+  // Nothing in the file has this field, so bars would only repeat that.
+  const absent = groups.length > 0 && groups.every((g) => !g.stated && g.key !== 'rest')
+  const total = answer.rows
+  let body: ReactNode
+  if (widget.type === 'table') {
+    body = (
+      <div className="chart-scroll">
+        <table className="matrix words">
+          <caption className="sr-only">{widget.label}</caption>
+          <thead>
+            <tr>
+              {widget.columns.map((c) => (
+                <th key={c.field} scope="col">
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {answer.table?.map((row) => (
+              <tr key={row.row}>
+                {widget.columns.map((c, i) => {
+                  const value = <CellValue cell={row.cells[i] ?? null} shape={c} />
+                  return (
+                    <td key={c.field}>
+                      {i === 0 ? (
+                        <button type="button" className="row-button" onClick={() => props.onRow(row.row)}>
+                          {value}
+                        </button>
+                      ) : (
+                        value
+                      )}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  } else if (total === 0) body = <p className="quiet">No records.</p>
+  else if (absent) {
+    body = (
+      <button type="button" className="button small" onClick={() => open()}>
+        Not stated in any of {records(total)}
+      </button>
+    )
+  } else if (widget.type === 'matrix' || (asTable && widget.then)) {
+    body = <Matrix widget={widget} terms={terms} groups={groups} shaded={!asTable} open={open} />
+  } else if (asTable) {
+    body = <Numbers widget={widget} terms={terms} groups={groups} total={total} counts={counts} open={open} />
+  } else if (widget.type === 'stacked-bar') body = <Stacks groups={groups} open={open} />
+  else if (widget.type === 'donut') body = <Donut groups={groups} open={open} />
+  else if (widget.type === 'timeline') body = <Columns groups={groups} open={open} />
+  else body = <Bars groups={groups} total={total} counts={counts} open={open} />
+  return (
+    <div className="card" role="group" aria-labelledby={id} style={{ gridColumn: `span ${props.span}` }}>
+      <header>
+        <h3 id={id}>{widget.label}</h3>
+        {CHARTS.includes(widget.type) && total > 0 && !absent && (
+          <IconButton
+            small
+            label={asTable ? `Show ${widget.label} as a chart` : `Show ${widget.label} as a table`}
+            onClick={props.onAsTable}
+          >
+            {asTable ? <ChartBarIcon aria-hidden /> : <TableIcon aria-hidden />}
+          </IconButton>
+        )}
+      </header>
+      {widget.note && <p className="quiet">{widget.note}</p>}
+      {body}
+    </div>
+  )
+}
+
+const TILE_ICONS = { danger: XCircleIcon, warning: WarningIcon }
+
+function Tile({ widget, answer, open }: { widget: Widget; answer: WidgetAnswer; open: Open }) {
+  // An alarming color with a zero beside it would mislead.
+  const tone = answer.rows > 0 && (widget.tone === 'danger' || widget.tone === 'warning') ? widget.tone : null
+  const Icon = tone && TILE_ICONS[tone]
+  return (
+    <button type="button" className={tone ? `tile tile-${tone}` : 'tile'} onClick={() => open()}>
+      <span className="tile-name">
+        {Icon && <Icon weight="fill" aria-hidden />}
+        {widget.label}
+      </span>
+      <span className="tile-value">
+        {answer.measure === null || answer.measure === undefined ? 'Not stated' : amount(answer.measure)}
+        {widget.ofTotal && answer.total > 0 && (
+          <span className="tile-share">{` ${share(answer.rows, answer.total)} of ${answer.total.toLocaleString()}`}</span>
+        )}
+      </span>
+      {widget.note && <span className="quiet">{widget.note}</span>}
+    </button>
+  )
+}
+
+export function Dashboard(props: {
+  session: number
+  view: string
+  section: Section
+  terms: Terms
+  textScale: number
+  asTables: boolean
+  onAsTables: (on: boolean) => void
+  onOpen: (filters: Filter[]) => void
+  onRow: (row: number) => void
+}) {
+  const { session, view, section, terms, asTables } = props
+  const answer = useAnswer<{ all: number; widgets: WidgetAnswer[] }>('dashboard', {
+    session,
+    view,
+    section: section.id,
+  })
+  const area = useRef<HTMLDivElement>(null)
+  const [fits, setFits] = useState(1)
+  // Charts shown the other way round from the rest.
+  const [turned, setTurned] = useState<number[]>([])
+  const { textScale } = props
+  useEffect(() => {
+    const element = area.current
+    if (!element) return
+    const measure = () => setFits(Math.max(1, Math.floor(element.clientWidth / pixels(18, textScale))))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [textScale])
+
+  const widgets = section.widgets ?? []
+  const most = typeof section.columns === 'number' ? section.columns : 3
+  const columns = Math.min(fits, most)
+  const found = answer.value
+  const charts = widgets.some((w) => CHARTS.includes(w.type))
+  // Tiles stand together in rows of their own.
+  const runs: { tiles: boolean; at: number[] }[] = []
+  widgets.forEach((widget, i) => {
+    const tiles = widget.type === 'tile'
+    const last = runs.at(-1)
+    if (last?.tiles === tiles) last.at.push(i)
+    else runs.push({ tiles, at: [i] })
+  })
+  return (
+    <div className="dashboard" ref={area}>
+      {charts && found && found.all > 0 && (
+        <button
+          type="button"
+          className="button small all-tables"
+          aria-pressed={asTables}
+          onClick={() => {
+            setTurned([])
+            props.onAsTables(!asTables)
+          }}
+        >
+          <TableIcon aria-hidden />
+          Show all as tables
+        </button>
+      )}
+      {answer.problem && (
+        <FailurePanel title="Cannot count these records" code={answer.problem.code} detail={answer.problem.detail} />
+      )}
+      {!found && !answer.problem && (
+        <p className="empty-note" role="status">
+          {answer.read ? `Reading records. ${answer.read.toLocaleString()} so far.` : 'Reading records...'}
+        </p>
+      )}
+      {found &&
+        (found.all === 0 ? (
+          <p className="empty-note">{section.emptyText || 'This file has no records here.'}</p>
+        ) : (
+          runs.map((run) => (
+            <div
+              key={run.at[0]}
+              className={run.tiles ? 'tiles' : 'cards'}
+              style={run.tiles ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+            >
+              {run.at.map((i) => {
+                const widget = widgets[i]
+                const own = found.widgets[i]
+                if (!widget || !own) return null
+                const open: Open = (...filters) => props.onOpen([...filtersOf(section, widget), ...filters])
+                return run.tiles ? (
+                  <Tile key={i} widget={widget} answer={own} open={open} />
+                ) : (
+                  <Card
+                    key={i}
+                    widget={widget}
+                    answer={own}
+                    terms={terms}
+                    span={Math.min(columns, widget.span || 1)}
+                    asTable={asTables !== turned.includes(i)}
+                    onAsTable={() =>
+                      setTurned((t) => (t.includes(i) ? t.filter((n) => n !== i) : [...t, i]))
+                    }
+                    open={open}
+                    onRow={props.onRow}
+                  />
+                )
+              })}
+            </div>
+          ))
+        ))}
+    </div>
+  )
+}

@@ -11,7 +11,7 @@ const KEYS: [string, string][] = [
   ['Ctrl+Shift+H', 'File identity and hash check'],
   ['F6, Shift+F6', 'Move between parts of the window'],
   ['Alt+Left, Alt+Right', 'Back and forward'],
-  ['Alt+1, Alt+2', 'Outline, Source'],
+  ['Alt+1, Alt+2, Alt+3', 'Document, Outline, Source'],
   ['Arrow keys', 'Move in lists. Right opens, Left closes'],
   ['Shift+F10', 'Actions for a file or folder'],
   ['F5', 'Refresh the library'],
@@ -31,8 +31,8 @@ export function HelpDialog(props: { mac: boolean; onClose: () => void }) {
       }
     >
       <p>
-        Foliolight reads files and never changes them. Choose a file on the left, then browse it as
-        an outline or as source text.
+        Foliolight reads files and never changes them. Choose a file on the left, then read it
+        with a view, as an outline, or as source text.
       </p>
       <h3>Keyboard</h3>
       <dl className="keys">

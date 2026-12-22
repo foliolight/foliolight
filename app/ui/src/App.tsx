@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { Attachment } from './Attachment'
 import { DetailsPanel } from './DetailsPanel'
+import { RecordPanel, type Chosen } from './DocumentView'
 import { HelpDialog } from './HelpDialog'
 import {
   ArrowLeftIcon,
@@ -19,7 +20,7 @@ import {
 import { LibraryPanel } from './LibraryPanel'
 import { FailurePanel, IconButton } from './parts'
 import { SettingsDialog } from './SettingsDialog'
-import type { About, Entry, Node, Place, Status } from './types'
+import type { About, Entry, Node, Place, Settings, Status } from './types'
 import { useSession } from './useSession'
 import { Viewer, statusText, type Tab } from './Viewer'
 import { pixels } from './window'
@@ -110,6 +111,11 @@ function OpenDocument(props: {
   onSourceLine: (line: number) => void
   onStatus: (status: Status | null) => void
   onSelect: (address: string, node: Node | null) => void
+  settings: Settings
+  onSetting: (name: string, value: unknown) => void
+  chosen: Chosen | null
+  onChoose: (chosen: Chosen | null) => void
+  outlinePlace: { address: string; ask: number } | null
 }) {
   const [asked, setAsked] = useState({ download: false, again: 0 })
   const opened = useSession(props.place, asked.download, asked.again)
@@ -130,10 +136,12 @@ export function App() {
   const [library, setLibrary] = useState<string | null>(null)
   const [history, setHistory] = useState<{ items: Shown[]; at: number }>({ items: [], at: -1 })
   const [dialog, setDialog] = useState<'settings' | 'help' | null>(null)
-  const [tab, setTab] = useState<Tab>('outline')
+  const [tab, setTab] = useState<Tab>('document')
   const [hashOpen, setHashOpen] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
   const [selected, setSelected] = useState<{ address: string; node: Node } | null>(null)
+  const [chosen, setChosen] = useState<Chosen | null>(null)
+  const [outlinePlace, setOutlinePlace] = useState<{ address: string; ask: number } | null>(null)
   const [sourceLine, setSourceLine] = useState<{ line: number; ask: number } | null>(null)
   const [panels, setPanels] = useState({ library: true, side: true })
   const [drawer, setDrawer] = useState<'library' | 'side' | null>(null)
@@ -179,6 +187,8 @@ export function App() {
   // A different file starts clean.
   useEffect(() => {
     setSelected(null)
+    setChosen(null)
+    setOutlinePlace(null)
     setSourceLine(null)
     setStatus(null)
     setHashOpen(false)
@@ -217,6 +227,7 @@ export function App() {
 
   const select = useCallback((address: string, node: Node | null) => {
     setSelected(node && { address, node })
+    if (node) setChosen(null)
   }, [])
 
   const libraryFits = layout === 'three-pane' || layout === 'two-pane'
@@ -232,6 +243,22 @@ export function App() {
     },
     [libraryFits, sideFits],
   )
+
+  const choose = useCallback(
+    (to: Chosen | null) => {
+      setChosen(to)
+      if (!to) return
+      if (sideFits) setPanels((p) => ({ ...p, side: true }))
+      else setDrawer('side')
+    },
+    [sideFits],
+  )
+
+  const changeSetting = useCallback((name: string, value: unknown) => {
+    call<About>('changeSettings', { [name]: value })
+      .then(setAbout)
+      .catch((error) => setProblem(asProblem(error)))
+  }, [])
 
   useEffect(() => {
     // At once if it is showing, so the next key typed is not lost.
@@ -257,8 +284,9 @@ export function App() {
         setTab('source')
         focus(goToRef)
       } else if (is('h', true)) setHashOpen((open) => !open)
-      else if (event.altKey && !ctrl && event.code === 'Digit1') setTab('outline')
-      else if (event.altKey && !ctrl && event.code === 'Digit2') setTab('source')
+      else if (event.altKey && !ctrl && event.code === 'Digit1') setTab('document')
+      else if (event.altKey && !ctrl && event.code === 'Digit2') setTab('outline')
+      else if (event.altKey && !ctrl && event.code === 'Digit3') setTab('source')
       else if (event.altKey && !ctrl && key === 'arrowleft') go(-1)
       else if (event.altKey && !ctrl && key === 'arrowright') go(1)
       else if (key === 'f5') {
@@ -393,6 +421,11 @@ export function App() {
               onSourceLine={showSource}
               onStatus={setStatus}
               onSelect={select}
+              settings={about.settings}
+              onSetting={changeSetting}
+              chosen={chosen}
+              onChoose={choose}
+              outlinePlace={outlinePlace}
             />
           )}
           {!shown && (
@@ -454,14 +487,30 @@ export function App() {
                 <XIcon aria-hidden />
               </IconButton>
             </div>
-            <DetailsPanel
-              session={status?.session ?? null}
-              selected={selected}
-              onShowSource={(line) => {
-                showSource(line)
-                setDrawer(null)
-              }}
-            />
+            {chosen && status ? (
+              <RecordPanel
+                session={status.session}
+                chosen={chosen}
+                onShowSource={(line) => {
+                  showSource(line)
+                  setDrawer(null)
+                }}
+                onShowOutline={(address) => {
+                  setTab('outline')
+                  setOutlinePlace((p) => ({ address, ask: (p?.ask ?? 0) + 1 }))
+                  setDrawer(null)
+                }}
+              />
+            ) : (
+              <DetailsPanel
+                session={status?.session ?? null}
+                selected={selected}
+                onShowSource={(line) => {
+                  showSource(line)
+                  setDrawer(null)
+                }}
+              />
+            )}
           </aside>
         )}
       </div>

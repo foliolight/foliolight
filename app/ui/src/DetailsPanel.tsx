@@ -37,7 +37,7 @@ export function DetailsPanel(props: {
   }, [node, session])
 
   if (!selected || !node) {
-    return <p className="empty-note">Select a row in the outline to see its details.</p>
+    return <p className="empty-note">Select a row to see its details.</p>
   }
   const shown = all ? text : text?.slice(0, SHOWN)
   return (

@@ -51,7 +51,7 @@ pages:
     label: Requirements
     sections:
       - id: requirements-summary
-        label: Requirements
+        label: Summary
         layout: dashboard
         dataset: requirements
         columns: 3
@@ -78,7 +78,7 @@ pages:
     label: Key security indicators
     sections:
       - id: indicators-summary
-        label: Key security indicators
+        label: Summary
         layout: dashboard
         dataset: indicators
         columns: 3
@@ -107,7 +107,7 @@ pages:
     label: Security controls
     sections:
       - id: controls-summary
-        label: Security controls
+        label: Summary
         layout: dashboard
         dataset: controls
         columns: 3
