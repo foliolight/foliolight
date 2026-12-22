@@ -7,6 +7,7 @@
 
 use super::node::{
     Child, Flow, IndexBuilder, Kind, OffsetIndex, Outcome, Page, Position, Request, STRIDE, seek,
+    stopped_by_damage,
 };
 use crate::{Limits, ReadError, Reason};
 use quick_xml::errors::{Error, IllFormedError};
@@ -399,9 +400,11 @@ fn run_page<R: Read + Seek>(
     mut pager: Pager,
     limits: &Limits,
 ) -> Result<Page, ReadError> {
+    let mut damage = None;
     if pager.want > 0 {
         seek(reader, from.0)?;
-        walk(reader, from.0, from.1, inside, limits, &mut pager)?;
+        let scan = walk(reader, from.0, from.1, inside, limits, &mut pager);
+        damage = stopped_by_damage(scan, &pager.items)?;
     }
     for child in &mut pager.items {
         if child.children.is_none() {
@@ -411,6 +414,7 @@ fn run_page<R: Read + Seek>(
     Ok(Page {
         items: pager.items,
         partial: pager.timed_out,
+        damage,
     })
 }
 
@@ -448,6 +452,7 @@ pub fn children<R: Read + Seek>(
             return Ok(Page {
                 items: Vec::new(),
                 partial: false,
+                damage: None,
             });
         }
         let nearest = (request.first / STRIDE) as usize;
@@ -495,6 +500,19 @@ mod tests {
         };
         let mut reader = Cursor::new(text.as_bytes());
         children(&mut reader, index, request, &Limits::default()).unwrap()
+    }
+
+    #[test]
+    fn a_page_keeps_what_came_before_the_damage() {
+        let text = "<r><a>1</a><b>2</b><c><d>";
+        let mut reader = Cursor::new(text.as_bytes());
+        let top = root(&mut reader, None, LONG, &Limits::default()).unwrap();
+        assert!(top.damage.is_some());
+        let got = page(text, None, top.items[0].start, 0);
+        assert!(got.damage.is_some());
+        let names: Vec<_> = got.items.iter().map(|c| c.name.as_deref()).collect();
+        assert_eq!(names, [Some("a"), Some("b"), Some("c")]);
+        assert_eq!(got.items[2].children, None);
     }
 
     #[test]

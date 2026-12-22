@@ -21,6 +21,18 @@ step() {
   "$@" || { printf 'FAILED: %s\n' "$name" >&2; exit 1; }
 }
 
+if [ ! -d app/node_modules ]; then
+  echo "Install the interface's packages first: (cd app && npm ci --ignore-scripts)" >&2
+  exit 1
+fi
+tool() { (cd app && "node_modules/.bin/$1" "${@:2}"); }
+
+# The application embeds the built interface, so that comes first.
+step "types" tool tsc --noEmit
+step "interface lint" tool oxlint --deny-warnings
+step "interface build" tool vite build --logLevel warn
+step "interface tests" tool vitest run --reporter=dot
+
 step "format" cargo fmt --all --check
 step "clippy" cargo clippy --workspace --all-targets --locked -- -D warnings
 step "tests" cargo nextest run --workspace --locked --status-level fail
@@ -31,8 +43,16 @@ step "bundled schema provenance" python3 tools/refresh-bundled-schemas.py --veri
 step "fixtures match their generator" python3 fixtures/generator/generate.py --check
 step "fixture data scan" python3 scripts/check-fixtures
 step "color contrast" python3 tools/check-contrast.py
+step "what ships" python3 scripts/check-bundle
+
+# These drive the real interface and core in a browser. Chromium cannot start
+# inside some command sandboxes, so run this script outside them.
+step "test bridge build" cargo build --quiet --locked -p foliolight-bridge
+step "test interface build" tool vite build --mode bridge --logLevel warn
+step "browser tests" tool playwright test --reporter=dot
 
 if [ "$quick" -eq 0 ]; then
-  step "release build" cargo build --workspace --release --locked
+  step "release build" cargo build --release --locked -p foliolight --features tauri/custom-protocol
+  step "nothing of the bridge ships" python3 scripts/check-bundle target/release/foliolight
 fi
 printf 'All checks passed.\n'

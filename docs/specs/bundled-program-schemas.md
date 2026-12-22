@@ -48,8 +48,11 @@ The first release of the pack generates Document views by inference from each sc
 
 ## 4. Detection and version choice
 
-- A file's `$schema` value is matched with `jsonSchemaId` globs against the schema `$id`, for example `https://fedramp.gov/schemas/fedramp-vulnerability-detail-report-schema-*.json`, and the same glob with a `www.` host, so any dated version matches one view (see [view-schema Section 4](view-schema.md#4-match-rules)). The value is compared as text and never fetched.
-- ASSUMPTION A-31: a submission file sets `$schema` to that `$id`. The schema files confirm the `$id` form. A real submission file has not been seen yet, so views also match on `rootKey` and `exists` rules for the schema's required properties. When only those match, the suggestion says "This looks like a vulnerability detail report" instead of "This is."
+- **Structure decides.** A file is compared with every bundled format by its top-level fields: which required ones are present, with the right types. The scan covers the whole file up to a cap, because a deciding field can sit megabytes in. It does not stop at the first 64 KB. If a cap stops it, the result says it is partial.
+- Fields that several formats share, such as `reportPeriod`, never decide a match alone.
+- **Matches** means one format fits, with no missing required fields and no differences in a sampled structure check. **Looks like** means the best fit has differences, or two formats tie. The differences are listed. Anything else is **Not recognized**.
+- When a file does set `$schema`, its value is matched with `jsonSchemaId` globs against the schema `$id`, for example `https://fedramp.gov/schemas/fedramp-vulnerability-detail-report-schema-*.json`, and the same glob with a `www.` host, so any dated version matches one view (see [view-schema Section 4](view-schema.md#4-match-rules)). The value is compared as text and never fetched.
+- ASSUMPTION A-31 (corrected 2026-12-22): `$schema` is a hint. Files are often written without it, so it is used when present and never required.
 - **Dated versions:** schema file names carry a date. The pack keeps every dated version it has shipped (they are small), so an older file is still checked against the version it names. If the file names a version, that one is used. If it does not, the newest bundled version is used and the result says which.
 - **Newer than the app:** if a file names a version newer than any in this copy of Foliolight, the check says so ("This file follows a newer schema version than this copy of Foliolight includes. The check used version 2026-06-24 and may report differences that are not real.") and offers to open the folder where the user can add a newer schema to a personal pack.
 

@@ -181,7 +181,7 @@ flowchart LR
 | Component | Responsibility | Key constraints |
 | --- | --- | --- |
 | Library scanner | Enumerate CSP and document-type folders, apply mapping rules, report name, type, size, and modified time. | Never reads file contents during listing. Does not follow symlinks or junctions. Skips OneDrive cloud-only placeholders for any content sniffing. |
-| Detection | Decide format (JSON, XML, YAML, others), OSCAL model and version, and matching view schema. | Reads at most the first 64 KB for sniffing, and only when the user selects a file. |
+| Detection | Decide format (JSON, XML, YAML, others), OSCAL model and version, and matching view schema. | Recognizes formats by structure, with one capped streaming pass over the top-level fields. Runs when the user opens a file, and in the background when a new system folder is added (see 7.1). Never during ordinary listing. |
 | Parsers | Convert bytes to a unified node model with byte spans. | Hard limits on size, depth, node count, string length. No DTDs, no YAML aliases. |
 | Structural index | For large files, build an offset index incrementally and serve child pages on demand. | UI never receives a whole large document; it requests pages. |
 | OSCAL module | Model detection, UUID index, back-matter resource resolution, internal `#uuid` link resolution, Markdown rendering of markup fields. | No remote fetches. Imports are displayed, not resolved remotely. |
@@ -204,7 +204,7 @@ sequenceDiagram
   participant Disk as Library folder
   User->>UI: Select file in library
   UI->>Core: detect(fileId)
-  Core->>Disk: Read first 64 KB (read-only, shared)
+  Core->>Disk: Stream top-level fields, capped (read-only, shared)
   Core-->>UI: Format, OSCAL model, candidate view schemas
   User->>UI: Open
   UI->>Core: open(fileId, schemaId)
@@ -294,7 +294,8 @@ Full spec: [specs/library-convention.md](specs/library-convention.md).
 
 - Default convention: `Packages/<CSP>/<DocType>/<files>` with document types `SSP`, `SAP`, `SAR`, `POAM`, and `Other` (ASSUMPTION A-14 adds `SAP` to the example layout because SAP is an in-scope OSCAL model).
 - Optional `foliolight-library.yaml` at the library root, or rules stored in app config, maps arbitrary folder names to document types using case-insensitive names, aliases, globs, or regular expressions.
-- Lazy listing: names, types (by extension), sizes, and modified dates only. Content sniffing happens only on selection.
+- Lazy listing: names, types (by extension), sizes, and modified dates only. Ordinary listing never reads contents.
+- **New systems are checked when they are added.** When a system folder is seen for the first time, Foliolight reads its files in the background, says which known format each one matches, and shows one screen to confirm them. This replaces the earlier rule that nothing is read until a file is opened. The work can be cancelled, skips cloud-only files, and never blocks reading. Files added later to a system already set up are checked when they are opened. See [opening-files Section 3A](specs/opening-files.md#3a-reviewing-a-new-systems-files).
 - "Current" file per document type: **challenge** to the original idea of "most recently modified" ([issue #5](https://github.com/foliolight/foliolight/issues/5)). The default `auto` order is:
   1. The date inside the document (OSCAL `metadata/last-modified`, or a date field named by the view or pack), read from the first 64 KB of each file only when that folder is expanded.
   2. A version or date in the file name (for example `ssp-v4` or `2026-10`).
@@ -587,7 +588,7 @@ Each item is an ASSUMPTION until the project owner or community confirms it.
 | A-28 | An XLSX writer crate with a streaming (constant-memory) mode and an allowed license is available (candidate: `rust_xlsxwriter`). If none passes the dependency policy, XLSX export slips and CSV ships alone. | Export, dependency policy |
 | A-29 | Quick fit check defaults: sample 500 records per dataset, flag new fields present in at least 20 percent of sampled records, and refine once after full indexing. | Opening files, view schemas |
 | A-30 | Every export opens a Save As dialog that starts in the user's Downloads folder (owner preference), with a suggested name of `<source file> - <document type> - <page or table>` made safe for Windows file names. Saving inside a library folder needs one extra confirmation. | Export, principles |
-| A-31 | A submission file sets `$schema` to the schema's `$id`, which is `https://fedramp.gov/schemas/` plus the file name (confirmed from the schema files on 2026-11-20; the `www.` host is also accepted). A real submission file has not been seen, so views also match on the schema's required properties and say "this looks like" when only those match. | Bundled schemas, detection |
+| A-31 | **Corrected 2026-12-22.** Submission files cannot be relied on to set `$schema`. Files seen so far leave it out, and each still fits exactly one published schema. Structure is the main signal: the required top-level fields, with the right types. `$schema` is used when present (`https://fedramp.gov/schemas/` plus the file name, with or without `www.`) and is never required. | Bundled schemas, detection |
 | A-32 | Owner decision, 2026-11-20: these are suggested schemas published for industry use, and Foliolight references and includes unmodified copies pulled from the public GitHub repository. The repository declares no license and the website states no terms, so inclusion rests on that decision, with both sources cited. If a license is stated later, it is recorded and followed. | Bundled schemas, licensing |
 | A-33 | Owner decision, 2026-11-20: these schemas are not required, and the files are not sensitive. Every check against them is informational and optional, and the wording never says what a program requires. Foliolight will include other schemas that agencies publish publicly on the same terms. | Bundled schemas, UI wording |
 

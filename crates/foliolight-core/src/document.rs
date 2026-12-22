@@ -85,6 +85,18 @@ pub struct Nodes {
     pub items: Vec<Node>,
     /// Time ran out before the page was full. Ask again for the rest.
     pub partial: bool,
+    /// The damage in the file that stopped the page here, if any.
+    pub damage: Option<ReadError>,
+}
+
+impl Nodes {
+    /// For work that must see everything: damage is an error, not a short page.
+    pub fn undamaged(self) -> Result<Self, ReadError> {
+        match self.damage {
+            Some(damage) => Err(damage),
+            None => Ok(self),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -414,6 +426,7 @@ impl Document {
                         .map(|(child, i)| self.node(child, i))
                         .collect::<Result<_, _>>()?,
                     partial: page.partial,
+                    damage: page.damage,
                 })
             }
             Body::Yaml(tree) => {
@@ -425,6 +438,7 @@ impl Document {
                 Ok(Nodes {
                     items: page.map(|(i, &c)| yaml_node(tree, c, i as u64)).collect(),
                     partial: false,
+                    damage: None,
                 })
             }
             Body::Csv(table, converted) => {
@@ -475,6 +489,7 @@ impl Document {
                 Ok(Nodes {
                     items,
                     partial: false,
+                    damage: None,
                 })
             }
         }
@@ -812,7 +827,8 @@ impl Document {
                     Some(node) => {
                         let mut first = 0;
                         loop {
-                            let page = self.children(node.at, first, PAGE, NO_HURRY)?;
+                            let page =
+                                self.children(node.at, first, PAGE, NO_HURRY)?.undamaged()?;
                             first += page.items.len() as u64;
                             let last = page.items.len() < PAGE;
                             next.extend(
@@ -945,7 +961,9 @@ impl Document {
         let fields = match self.format {
             Format::Xml => vec![field(&root)],
             _ => {
-                let page = self.children(root.at, 0, budget.max_fields, NO_HURRY)?;
+                let page = self
+                    .children(root.at, 0, budget.max_fields, NO_HURRY)?
+                    .undamaged()?;
                 page.items.iter().map(field).collect()
             }
         };

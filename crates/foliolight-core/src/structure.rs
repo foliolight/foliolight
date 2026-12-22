@@ -163,7 +163,9 @@ impl Checker {
         let mut lists = Vec::new();
         let mut first = 0;
         loop {
-            let page = document.children(root.at, first, 200, Duration::from_secs(60))?;
+            let page = document
+                .children(root.at, first, 200, Duration::from_secs(60))?
+                .undamaged()?;
             first += page.items.len() as u64;
             let last = page.items.len() < 200;
             for node in page.items {

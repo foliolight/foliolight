@@ -1,0 +1,486 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { asProblem, call, type Problem } from './api'
+import { Attachment } from './Attachment'
+import { DetailsPanel } from './DetailsPanel'
+import { HelpDialog } from './HelpDialog'
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  BookOpenIcon,
+  FolderOpenIcon,
+  GearIcon,
+  PlusIcon,
+  SidebarSimpleIcon,
+  XIcon,
+} from './icons'
+import { LibraryPanel } from './LibraryPanel'
+import { FailurePanel, IconButton } from './parts'
+import { SettingsDialog } from './SettingsDialog'
+import type { About, Entry, Node, Place, Status } from './types'
+import { useSession } from './useSession'
+import { Viewer, statusText, type Tab } from './Viewer'
+import { pixels } from './window'
+
+type Layout = 'three-pane' | 'two-pane' | 'one-pane' | 'stacked'
+
+interface Shown extends Place {
+  attachment: boolean
+}
+
+/** Which panels fit. The widths follow the text size. */
+function useLayout(textScale: number): Layout {
+  const [layout, setLayout] = useState<Layout>('three-pane')
+  useEffect(() => {
+    const measure = () => {
+      const width = document.documentElement.clientWidth
+      if (width < pixels(38, textScale)) setLayout('stacked')
+      else if (width < pixels(47, textScale)) setLayout('one-pane')
+      else if (width < pixels(64.5, textScale)) setLayout('two-pane')
+      else setLayout('three-pane')
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(document.documentElement)
+    return () => observer.disconnect()
+  }, [textScale])
+  return layout
+}
+
+/** A bar between two panels that can be dragged, or moved with the arrows. */
+function Splitter(props: {
+  label: string
+  width: number
+  min: number
+  max: number
+  /** 1 when the panel is on the left of the bar, -1 when on the right. */
+  side: 1 | -1
+  onWidth: (width: number) => void
+}) {
+  const { width, min, max, side, onWidth } = props
+  const clamp = (to: number) => onWidth(Math.round(Math.max(min, Math.min(max, to))))
+  return (
+    // A focusable separator is a control, though the rule does not know it.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <div
+      className="splitter"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={props.label}
+      aria-valuenow={Math.round(width)}
+      aria-valuemin={Math.round(min)}
+      aria-valuemax={Math.round(max)}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={0}
+      onKeyDown={(event) => {
+        const step = { ArrowLeft: -16, ArrowRight: 16 }[event.key]
+        if (!step) return
+        event.preventDefault()
+        clamp(width + step * side)
+      }}
+      onPointerDown={(event) => {
+        event.preventDefault()
+        const bar = event.currentTarget
+        const from = event.clientX
+        bar.setPointerCapture(event.pointerId)
+        const move = (e: PointerEvent) => clamp(width + (e.clientX - from) * side)
+        bar.addEventListener('pointermove', move)
+        bar.addEventListener('lostpointercapture', () => bar.removeEventListener('pointermove', move), {
+          once: true,
+        })
+      }}
+    />
+  )
+}
+
+function OpenDocument(props: {
+  place: Shown
+  libraryName: string | null
+  textScale: number
+  tab: Tab
+  setTab: (tab: Tab) => void
+  side: { open: boolean; toggle: () => void }
+  hashOpen: boolean
+  setHashOpen: (open: boolean) => void
+  findRef: React.RefObject<HTMLInputElement | null>
+  goToRef: React.RefObject<HTMLInputElement | null>
+  sourceLine: { line: number; ask: number } | null
+  onSourceLine: (line: number) => void
+  onStatus: (status: Status | null) => void
+  onSelect: (address: string, node: Node | null) => void
+}) {
+  const [asked, setAsked] = useState({ download: false, again: 0 })
+  const opened = useSession(props.place, asked.download, asked.again)
+  const { onStatus } = props
+  useEffect(() => onStatus(opened.status), [onStatus, opened.status])
+  return (
+    <Viewer
+      {...props}
+      opened={opened}
+      onReopen={(download) => setAsked((a) => ({ download, again: a.again + 1 }))}
+    />
+  )
+}
+
+export function App() {
+  const [about, setAbout] = useState<About | null>(null)
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const [library, setLibrary] = useState<string | null>(null)
+  const [history, setHistory] = useState<{ items: Shown[]; at: number }>({ items: [], at: -1 })
+  const [dialog, setDialog] = useState<'settings' | 'help' | null>(null)
+  const [tab, setTab] = useState<Tab>('outline')
+  const [hashOpen, setHashOpen] = useState(false)
+  const [status, setStatus] = useState<Status | null>(null)
+  const [selected, setSelected] = useState<{ address: string; node: Node } | null>(null)
+  const [sourceLine, setSourceLine] = useState<{ line: number; ask: number } | null>(null)
+  const [panels, setPanels] = useState({ library: true, side: true })
+  const [drawer, setDrawer] = useState<'library' | 'side' | null>(null)
+  const [widths, setWidths] = useState<{ library?: number; side?: number }>({})
+  const findRef = useRef<HTMLInputElement>(null)
+  const filterRef = useRef<HTMLInputElement>(null)
+  const goToRef = useRef<HTMLInputElement>(null)
+
+  const textScale = about?.settings.ui.textScale ?? 100
+  const layout = useLayout(textScale)
+  const shown = history.items[history.at] ?? null
+  const libraries = about?.settings.libraries ?? []
+  const current = libraries.find((l) => l.id === library) ?? libraries[0] ?? null
+  const mac = about?.platform === 'macos'
+
+  useEffect(() => {
+    call<About>('state')
+      .then(setAbout)
+      .catch((error) => setProblem(asProblem(error)))
+  }, [])
+
+  // The theme and text size are attributes that the design tokens react to.
+  const ui = about?.settings.ui
+  useEffect(() => {
+    if (!ui) return
+    const { dataset } = document.documentElement
+    if (ui.theme === 'system') delete dataset.theme
+    else dataset.theme = ui.theme
+    dataset.textScale = String(ui.textScale)
+    dataset.motion = ui.reduceMotion
+  }, [ui])
+
+  const show = useCallback((place: Shown) => {
+    setHistory(({ items, at }) => {
+      const now = items[at]
+      if (now?.library === place.library && now.path === place.path) return { items, at }
+      const kept = items.slice(Math.max(0, at - 49), at + 1)
+      return { items: [...kept, place], at: kept.length }
+    })
+    setDrawer(null)
+  }, [])
+
+  // A different file starts clean.
+  useEffect(() => {
+    setSelected(null)
+    setSourceLine(null)
+    setStatus(null)
+    setHashOpen(false)
+  }, [shown])
+
+  const chooseLibrary = useCallback(async () => {
+    try {
+      setProblem(null)
+      const added = await call<{ library: string } | null>('chooseLibrary')
+      if (!added) return
+      setAbout(await call<About>('state'))
+      setLibrary(added.library)
+    } catch (error) {
+      setProblem(asProblem(error))
+    }
+  }, [])
+
+  const chooseFile = async () => {
+    try {
+      setProblem(null)
+      const opened = await call<Status | null>('chooseFile')
+      if (!opened) return
+      // The viewer opens it again itself, so this one is not needed.
+      await call('close', { session: opened.session })
+      show({ library: opened.library, path: opened.path, attachment: false })
+    } catch (error) {
+      setProblem(asProblem(error))
+    }
+  }
+
+  const go = useCallback((by: number) => {
+    setHistory((h) => ({ ...h, at: Math.max(0, Math.min(h.items.length - 1, h.at + by)) }))
+  }, [])
+
+  const showSource = useCallback((line: number) => {
+    setTab('source')
+    setSourceLine((s) => ({ line, ask: (s?.ask ?? 0) + 1 }))
+  }, [])
+
+  const select = useCallback((address: string, node: Node | null) => {
+    setSelected(node && { address, node })
+  }, [])
+
+  const libraryFits = layout === 'three-pane' || layout === 'two-pane'
+  const sideFits = layout === 'three-pane'
+  const libraryOpen = !!current && (libraryFits ? panels.library : drawer === 'library')
+  const sideOpen = !!shown && !shown.attachment && (sideFits ? panels.side : drawer === 'side')
+
+  const toggle = useCallback(
+    (panel: 'library' | 'side') => {
+      const fits = panel === 'library' ? libraryFits : sideFits
+      if (fits) setPanels((p) => ({ ...p, [panel]: !p[panel] }))
+      else setDrawer((d) => (d === panel ? null : panel))
+    },
+    [libraryFits, sideFits],
+  )
+
+  useEffect(() => {
+    // At once if it is showing, so the next key typed is not lost.
+    const focus = (ref: React.RefObject<HTMLInputElement | null>) => {
+      const now = () => {
+        ref.current?.focus()
+        ref.current?.select()
+      }
+      if (ref.current) now()
+      else setTimeout(now)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
+      const ctrl = event.ctrlKey || event.metaKey
+      const key = event.key.toLowerCase()
+      const is = (k: string, shift = false) => ctrl && !event.altKey && key === k && event.shiftKey === shift
+      if (is('o')) void chooseLibrary()
+      else if (is('f')) focus(findRef)
+      else if (is('f', true)) {
+        if (!libraryOpen) toggle('library')
+        focus(filterRef)
+      } else if (is('g')) {
+        setTab('source')
+        focus(goToRef)
+      } else if (is('h', true)) setHashOpen((open) => !open)
+      else if (event.altKey && !ctrl && event.code === 'Digit1') setTab('outline')
+      else if (event.altKey && !ctrl && event.code === 'Digit2') setTab('source')
+      else if (event.altKey && !ctrl && key === 'arrowleft') go(-1)
+      else if (event.altKey && !ctrl && key === 'arrowright') go(1)
+      else if (key === 'f5') {
+        document.querySelector<HTMLElement>('.panel-head .icon-button')?.click()
+      } else if (key === 'f6') {
+        const parts = [...document.querySelectorAll<HTMLElement>('[data-part]')]
+        const now = parts.findIndex((p) => p.contains(document.activeElement))
+        const step = event.shiftKey ? -1 : 1
+        const next = parts[(now + step + parts.length) % parts.length]
+        next?.querySelector<HTMLElement>('[role=tree], input, button, [tabindex="0"]')?.focus()
+      } else if (key === 'escape' && drawer) setDrawer(null)
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [chooseLibrary, drawer, go, libraryOpen, toggle])
+
+  const libraryMin = pixels(15, textScale)
+  const sideMin = pixels(17.5, textScale)
+  const failed = problem && (
+    <FailurePanel title="That did not work" code={problem.code} detail={problem.detail} />
+  )
+
+  if (!about) return problem ? <main className="welcome">{failed}</main> : null
+
+  const libraryWidth = Math.max(libraryMin, widths.library ?? pixels(19, textScale))
+  const sideWidth = Math.max(sideMin, widths.side ?? pixels(20, textScale))
+  return (
+    <div className="shell" data-layout={layout}>
+      <header className="toolbar" data-part>
+        {current && (
+          <IconButton label="Library" pressed={libraryOpen} onClick={() => toggle('library')}>
+            <SidebarSimpleIcon aria-hidden />
+          </IconButton>
+        )}
+        <span className="wordmark">Foliolight</span>
+        {current && (
+          <>
+            <select
+              aria-label="Library"
+              value={current.id}
+              onChange={(event) => setLibrary(event.target.value)}
+            >
+              {libraries.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+            <IconButton label="Add a library (Ctrl+O)" onClick={() => void chooseLibrary()}>
+              <PlusIcon aria-hidden />
+            </IconButton>
+          </>
+        )}
+        {history.items.length > 0 && (
+          <>
+            <IconButton label="Back" disabled={history.at <= 0} onClick={() => go(-1)}>
+              <ArrowLeftIcon aria-hidden />
+            </IconButton>
+            <IconButton
+              label="Forward"
+              disabled={history.at >= history.items.length - 1}
+              onClick={() => go(1)}
+            >
+              <ArrowRightIcon aria-hidden />
+            </IconButton>
+          </>
+        )}
+        <span className="spacer" />
+        <IconButton label="Help and keyboard shortcuts" onClick={() => setDialog('help')}>
+          <BookOpenIcon aria-hidden />
+        </IconButton>
+        <IconButton label="Settings" onClick={() => setDialog('settings')}>
+          <GearIcon aria-hidden />
+        </IconButton>
+      </header>
+
+      <div className="panes">
+        {current && libraryOpen && (
+          <nav
+            className={libraryFits ? 'pane library' : 'pane library drawer'}
+            aria-label="Library"
+            data-part
+            style={{ width: libraryWidth }}
+          >
+            {!libraryFits && (
+              <IconButton label="Close library" onClick={() => setDrawer(null)}>
+                <XIcon aria-hidden />
+              </IconButton>
+            )}
+            <LibraryPanel
+              key={current.id}
+              library={current.id}
+              textScale={textScale}
+              platform={about.platform}
+              open={shown}
+              filterRef={filterRef}
+              onOpen={(e: Entry) => show({ library: current.id, path: e.path, attachment: false })}
+              onAttachment={(e: Entry) => show({ library: current.id, path: e.path, attachment: true })}
+            />
+            {libraryFits && (
+              <Splitter
+                label="Library width"
+                side={1}
+                width={libraryWidth}
+                min={libraryMin}
+                max={libraryMin * 2}
+                onWidth={(width) => setWidths((w) => ({ ...w, library: width }))}
+              />
+            )}
+          </nav>
+        )}
+
+        <main className="pane viewer" data-part>
+          {problem && <div className="notices">{failed}</div>}
+          {shown?.attachment && <Attachment place={shown} />}
+          {shown && !shown.attachment && (
+            <OpenDocument
+              key={`${shown.library}/${shown.path}`}
+              place={shown}
+              libraryName={libraries.find((l) => l.id === shown.library)?.name ?? null}
+              textScale={textScale}
+              tab={tab}
+              setTab={setTab}
+              side={{ open: sideOpen, toggle: () => toggle('side') }}
+              hashOpen={hashOpen}
+              setHashOpen={setHashOpen}
+              findRef={findRef}
+              goToRef={goToRef}
+              sourceLine={sourceLine}
+              onSourceLine={showSource}
+              onStatus={setStatus}
+              onSelect={select}
+            />
+          )}
+          {!shown && (
+            <div className="welcome">
+              <FolderOpenIcon aria-hidden />
+              {current ? (
+                <>
+                  <h1>Choose a file to read</h1>
+                  <p>Open a system on the left, then choose one of its files.</p>
+                  {!libraryOpen && (
+                    <button type="button" className="button primary" onClick={() => toggle('library')}>
+                      Show the library
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <h1>Choose a folder to start</h1>
+                  <p>
+                    Pick the folder that holds your security packages, with one folder inside it for
+                    each system. Foliolight only reads your files. It never changes them.
+                  </p>
+                  <button
+                    type="button"
+                    className="button primary"
+                    onClick={() => void chooseLibrary()}
+                  >
+                    Choose a folder...
+                  </button>
+                </>
+              )}
+              <button type="button" className="button" onClick={() => void chooseFile()}>
+                Open a single file...
+              </button>
+            </div>
+          )}
+        </main>
+
+        {sideOpen && (
+          <aside
+            className={sideFits ? 'pane side' : 'pane side drawer'}
+            aria-label="Details"
+            data-part
+            style={{ width: sideWidth }}
+          >
+            {sideFits && (
+              <Splitter
+                label="Details width"
+                side={-1}
+                width={sideWidth}
+                min={sideMin}
+                max={sideMin * 2}
+                onWidth={(width) => setWidths((w) => ({ ...w, side: width }))}
+              />
+            )}
+            <div className="panel-head">
+              <h2>Details</h2>
+              <IconButton label="Close details" onClick={() => toggle('side')}>
+                <XIcon aria-hidden />
+              </IconButton>
+            </div>
+            <DetailsPanel
+              session={status?.session ?? null}
+              selected={selected}
+              onShowSource={(line) => {
+                showSource(line)
+                setDrawer(null)
+              }}
+            />
+          </aside>
+        )}
+      </div>
+
+      <footer className="statusbar">
+        {shown && !shown.attachment && status
+          ? statusText(status).map((text) => <span key={text}>{text}</span>)
+          : <span>Ready</span>}
+        <span className="spacer" />
+        {!about.settingsSaved && <span>Settings are not being saved</span>}
+      </footer>
+
+      {dialog === 'settings' && (
+        <SettingsDialog about={about} onChange={setAbout} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'help' && <HelpDialog mac={mac} onClose={() => setDialog(null)} />}
+    </div>
+  )
+}

@@ -26,7 +26,7 @@ flowchart LR
 
 ## 3. Detection
 
-Detection runs in stages and records a confidence for each candidate. It reads at most the first 64 KB and only after the user selects a file.
+Detection runs in stages and records a confidence for each candidate. The file kind comes from the first 64 KB. Recognizing a known format needs every top-level field, which one capped streaming pass collects without building a tree. It runs when the user opens a file, and in the background for the files of a [new system](opening-files.md#3a-reviewing-a-new-systems-files).
 
 | Stage | Signal | Example |
 | --- | --- | --- |

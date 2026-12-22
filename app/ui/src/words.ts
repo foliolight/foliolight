@@ -1,0 +1,202 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+import type { DocumentNotice, Entry, Node } from './types'
+
+/** Plain sentences for every failure: what happened, then what to do. */
+const FAILURES: Record<string, [string, string]> = {
+  'too-large': [
+    'This is larger than the size limit set for this computer.',
+    'Ask the provider for a smaller file, or open it in another application.',
+  ],
+  'too-deep': [
+    'This file is nested more deeply than Foliolight reads.',
+    'Ask the provider to check how the file was made.',
+  ],
+  'string-too-long': [
+    'One value in this file is too long to read safely.',
+    'Ask the provider to check how the file was made.',
+  ],
+  'name-too-long': [
+    'One field name in this file is too long to read safely.',
+    'Ask the provider to check how the file was made.',
+  ],
+  'too-many-attributes': [
+    'One element in this file has too many attributes to read safely.',
+    'Ask the provider to check how the file was made.',
+  ],
+  dtd: [
+    'This file uses an XML feature that Foliolight blocks for safety (a DTD).',
+    'Ask the provider for a version without it.',
+  ],
+  entity: [
+    'This file uses an XML feature that Foliolight blocks for safety (a custom entity).',
+    'Ask the provider for a version without it.',
+  ],
+  alias: [
+    'This file uses a YAML feature that Foliolight blocks for safety (an alias).',
+    'Ask the provider for a version without it.',
+  ],
+  'unknown-format': [
+    'This does not look like JSON, XML, YAML or CSV.',
+    'It may have the wrong file name ending. Try opening it in another application.',
+  ],
+  'unexpected-end': [
+    'The file ends too early. It looks damaged or incomplete.',
+    'Copy it again, or ask the provider for a new copy.',
+  ],
+  syntax: [
+    'The file is damaged, or it was not written correctly.',
+    'Copy it again, or ask the provider for a new copy.',
+  ],
+  io: [
+    'The file could not be read from the disk or network.',
+    'Check that you are connected, then try again.',
+  ],
+  denied: [
+    'You do not have permission to read this.',
+    'Ask the person who manages the folder for access.',
+  ],
+  'cloud-only': [
+    'This file is stored in the cloud and is not on this computer yet.',
+    'Download it to read it here.',
+  ],
+  'path-not-allowed': [
+    'Foliolight does not open names like this one, for safety.',
+    'Ask the provider to rename the file.',
+  ],
+  'path-link': [
+    'This is a link to another place, and Foliolight does not follow links here.',
+    'Open the original folder instead.',
+  ],
+  'path-outside': [
+    'This points outside the library folder, so Foliolight does not open it.',
+    'Open the original folder instead.',
+  ],
+  'path-missing': ['This is no longer there.', 'Refresh the library to see what changed.'],
+  'folder-too-deep': [
+    'This folder is nested more deeply than Foliolight reads.',
+    'Add the inner folder as its own library.',
+  ],
+  'folder-denied': [
+    'You do not have permission to read this folder.',
+    'Ask the person who manages it for access.',
+  ],
+  'folder-unreadable': [
+    'This folder cannot be reached right now.',
+    'Check that you are connected, then refresh.',
+  ],
+  'launch-blocked': [
+    'Foliolight does not open this kind of file, because it can run programs.',
+    'If you trust it, open it from the folder yourself.',
+  ],
+  'launch-blocked-by-setting': [
+    'Opening this kind of file is turned off in the settings.',
+    'You can change this under Settings, Files.',
+  ],
+  'not-an-image': [
+    'This is not a picture that Foliolight can show.',
+    'Open it in its own application instead.',
+  ],
+  'image-too-large': [
+    'This picture is too large to show safely.',
+    'Open it in its own application instead.',
+  ],
+  'attachment-too-large': [
+    'This attachment is larger than the limit for showing it here.',
+    'Open it in its own application instead.',
+  ],
+  'setting-refused': ['That setting could not be changed.', 'Check the value and try again.'],
+  cancelled: ['Opening was cancelled.', 'Open the file again when you are ready.'],
+}
+
+const UNKNOWN: [string, string] = [
+  'Something went wrong in Foliolight.',
+  'Try again. If it keeps happening, copy the technical details and report it.',
+]
+
+export function failureText(code: string): { what: string; next: string } {
+  const [what, next] = FAILURES[code] ?? UNKNOWN
+  return { what, next }
+}
+
+export function noticeText(notice: DocumentNotice): string {
+  const line = notice.line?.toLocaleString() ?? '?'
+  switch (notice.kind) {
+    case 'extension-differs':
+      return 'The content is a different format from what the file name says. It is shown as what it really is.'
+    case 'duplicate-key':
+      return `A field name appears twice in the same place, on line ${notice.firstLine?.toLocaleString() ?? '?'} and line ${line}. Both are shown.`
+    case 'more-documents':
+      return `This file holds more than one document. Only the first is shown. The next one starts on line ${line}.`
+    case 'invalid-text':
+      return 'Some characters could not be read and are shown as a replacement mark.'
+    case 'older-encoding':
+      return 'This file uses an older text encoding. If accented letters look wrong, ask for a UTF-8 copy.'
+    case 'uneven-rows':
+      return `${count(notice.rows ?? 0, 'row')} ${notice.rows === 1 ? 'has' : 'have'} more or fewer cells than the heading row.`
+    default:
+      return 'Foliolight noticed something unusual in this file.'
+  }
+}
+
+export function count(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString()} ${n === 1 ? one : many}`
+}
+
+export function fileSize(bytes: number): string {
+  if (bytes < 1000) return count(bytes, 'byte')
+  const units = ['KB', 'MB', 'GB']
+  let value = bytes / 1000
+  let unit = 0
+  while (value >= 999.5 && unit < units.length - 1) {
+    value /= 1000
+    unit += 1
+  }
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`
+}
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** A date as 2026-10-14, in local time. */
+export function day(millis: number | null): string {
+  if (millis === null) return 'No date'
+  const date = new Date(millis)
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
+}
+
+const KINDS: Record<Node['kind'], string> = {
+  object: 'Group of fields',
+  list: 'List',
+  text: 'Text',
+  number: 'Number',
+  boolean: 'Yes or no',
+  null: 'Empty value',
+  element: 'Element',
+  attribute: 'Attribute',
+  content: 'Text',
+}
+
+export function kindText(kind: Node['kind']): string {
+  return KINDS[kind]
+}
+
+/** What is inside a node, such as "6 fields". */
+export function insideText(node: Node): string {
+  if (node.children === null) return ''
+  if (node.kind === 'object') return count(node.children, 'field')
+  if (node.kind === 'list') return count(node.children, 'item')
+  if (node.kind === 'element' && node.preview === null) return count(node.children, 'part')
+  return ''
+}
+
+export function orderText(entry: Entry): string {
+  const basis = entry.version?.basis
+  if (basis === 'document-date') return 'the date inside each file'
+  if (basis === 'file-name') return 'the date or version in the file name'
+  return 'the date each file was last changed'
+}
+
+export function entryName(entry: Entry): string {
+  return entry.displayName ?? entry.name
+}

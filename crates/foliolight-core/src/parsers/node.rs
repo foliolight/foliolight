@@ -64,6 +64,22 @@ pub struct Page {
     pub items: Vec<Child>,
     /// True when the time budget ran out before the page was full.
     pub partial: bool,
+    /// The damage that stopped the page, if any. The items before it are good,
+    /// and the last may have been cut short.
+    pub damage: Option<ReadError>,
+}
+
+/// Keep what came before the damage. A page with nothing in it, or a disk that
+/// failed, is still an error.
+pub(super) fn stopped_by_damage<T>(
+    scan: Result<T, ReadError>,
+    items: &[Child],
+) -> Result<Option<ReadError>, ReadError> {
+    match scan {
+        Ok(_) => Ok(None),
+        Err(error) if error.reason != Reason::Io && !items.is_empty() => Ok(Some(error)),
+        Err(error) => Err(error),
+    }
 }
 
 /// Which children to return.

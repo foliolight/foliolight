@@ -18,7 +18,7 @@ pub use folders::Folders;
 pub use host::Host;
 
 use foliolight_core::config::{self, Library, Loaded, UnknownTypes};
-use foliolight_core::document::{Node, Shared};
+use foliolight_core::document::{Document, Node, Shared};
 use foliolight_core::launch::{Link, Verdict, classify, classify_link};
 use foliolight_core::parsers::yaml;
 use foliolight_core::{Limits, yaml_write::to_yaml};
@@ -26,7 +26,7 @@ use libraries::{Dates, LOOSE, Place, pin_key};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
-use session::{Session, at, node};
+use session::{Session, at, node, node_with_hint};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -62,14 +62,16 @@ fn read<T: DeserializeOwned>(args: Value) -> Answer<T> {
 }
 
 /// The nodes on the way to a place, so the outline can open down to it.
-fn way(steps: &[(u64, Node)]) -> Value {
+fn way(document: &Document, steps: &[(u64, Node)]) -> Value {
     let mut address = String::new();
     let mut found = Vec::new();
     for (index, step) in steps {
         if !step.step.is_empty() {
             address = format!("{address}/{}", step.step);
         }
-        found.push(json!({"address": address, "index": index, "node": node(step)}));
+        found.push(
+            json!({"address": address, "index": index, "node": node_with_hint(document, step)}),
+        );
     }
     json!(found)
 }
@@ -140,12 +142,15 @@ impl Service {
             "children" => self.children(args),
             "find" => {
                 let document = self.document(&args)?;
-                Ok(way(&document.find_way(&read::<Address>(args)?.address)?))
+                Ok(way(
+                    &document,
+                    &document.find_way(&read::<Address>(args)?.address)?,
+                ))
             }
             "locate" => {
                 let document = self.document(&args)?;
                 let place: Spot = read(args)?;
-                Ok(way(&document.locate(place.offset, place.line)?))
+                Ok(way(&document, &document.locate(place.offset, place.line)?))
             }
             "value" => self.value(args),
             "lines" => self.lines(args),
@@ -425,8 +430,9 @@ impl Service {
         let count = args.count.min(MAX_PAGE);
         let page = document.children(at(args.id, args.line), args.first, count, PAGE_TIME)?;
         Ok(json!({
-            "items": page.items.iter().map(node).collect::<Vec<_>>(),
+            "items": page.items.iter().map(|n| node_with_hint(&document, n)).collect::<Vec<_>>(),
             "partial": page.partial,
+            "damaged": page.damage.is_some(),
         }))
     }
 

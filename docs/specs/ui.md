@@ -15,35 +15,33 @@ These wireframes are validated with a clickable prototype and reviewer sessions 
 
 ```
 +--------------------------------------------------------------------------------------+
-| [=] Foliolight  | Library: [Agency packages  v] | [Find in file...        ] | (o) [?] [*] |
+| [=] Foliolight  [Agency packages  v] [+]  [<] [>]                            [?] [*]   |
 +----------------------+---------------------------------------------+-----------------+
-| LIBRARY         [R]  | Aster Example Cloud > SSP > ssp-2026-10.json | DETAILS|COMMENTS|
-| [Filter CSPs...   ]  | Current | 12.4 MB      [ssp-2026-10 ..41ab] |                 |
-|                      | [Document] [Outline] [Source]   View as: [v]| (panel content) |
-| v Aster Example Cl.  |---------------------------------------------|                 |
-|   v SSP          (2) |                                             |                 |
-|     * ssp-2026-10    |              (viewer content)               |                 |
-|       ssp-2026-07    |                                             |                 |
-|   > SAP          (1) |                                             |                 |
-|   > SAR          (3) |                                             |                 |
-|   > POAM         (6) |                                             |                 |
-|   > Other        (4) |                                             |                 |
+| Library         [R]  | Agency packages / Aster Example Cloud / SSP | Details     [x] |
+| [Filter         ]    | ssp-2026-10.json  [# SHA-256 ending 41ab 9c03] [|] |          |
+| v Aster Example Cl.  | [Outline] [Source]        [Find in this file ] [^] [v] |      |
+|   v SSP              |---------------------------------------------| (panel content) |
+|     ssp-2026-10 Current                                            |                 |
+|     ssp-2026-07      |              (viewer content)               |                 |
+|   > SAP              |                                             |                 |
+|   > SAR              |                                             |                 |
 | > Brightwater Exam.  |                                             |                 |
-| > Cobalt Example S.  |                                             |                 |
 +----------------------+---------------------------------------------+-----------------+
-| JSON | OSCAL SSP 1.1.2 | View: builtin:oscal/ssp | Indexed | 2 comments (1 changed)  |
+| JSON | 12.4 MB | Read to the end                                                     |
 +--------------------------------------------------------------------------------------+
- Legend: [R] refresh  (o) update status icon  [?] help  [*] settings  * current version
-         [ssp-2026-10 ..41ab] file identity badge (file name and end of SHA-256), see Section 4A
+ [=] show or hide the library  [+] add a library  [<] [>] back and forward
+ [R] refresh  [?] help  [*] settings  [|] show or hide details
 ```
+
+One file is open at a time. Back and Forward return to files opened earlier, so there are no tabs for files. Find sits beside the view tabs because it searches the open file. The Document tab appears first when the file has a view, and the update indicator appears in the toolbar when update checks exist.
 
 Regions (each is an ARIA landmark):
 
 | Region | Landmark | Content |
 | --- | --- | --- |
-| Toolbar | `banner` | Library switcher, find, update status, help, settings |
+| Toolbar | `banner` | Library switcher, back and forward, update status, help, settings |
 | Library | `navigation` named "Library" | CSP and document tree |
-| Viewer | `main` | Breadcrumb, file header, view tabs, content |
+| Viewer | `main` | Breadcrumb, file header, view tabs, find, content |
 | Side panel | `complementary` named "Details and comments" | Details or Comments tab |
 | Status bar | `contentinfo` | Format, model, schema, indexing state, comment summary |
 
@@ -73,9 +71,9 @@ v Cobalt Example Systems
     ~ poam-2026-08.yaml   YAML    2 MB   cloud-only
 ```
 
-- Rows show only listing metadata. Nothing is parsed until the user opens a file.
+- Rows show only listing metadata. Listing never reads file contents. New systems are the exception: their files are checked in the background and shown in the [Review files screen](opening-files.md#3a-reviewing-a-new-systems-files).
 - Version ordering marked "estimated" when the strategy fell back (see [library-convention](library-convention.md#5-version-and-current-file-rules)).
-- Context menu (also Shift+F10): Open, Open in new tab, Pin as current, Show in Explorer, Copy path, Copy SHA-256, Map folder to type, Choose view for this folder.
+- Context menu (also Shift+F10): Open, Pin as the current version, Show in File Explorer, Copy path, Set what this folder holds, Choose view for this folder.
 - When the files in a folder are ordered by the date inside each file and that disagrees with the dates on disk, the folder shows a small note explaining which order is used.
 - Status markers (`*`, `!`, `@`, `~`) always come with text, so meaning never depends on a symbol or color alone.
 
@@ -182,9 +180,9 @@ Progress is announced through a polite live region at 25 percent steps, not ever
 
 ### 4A. File identity badge and hash check
 
-The top-right corner of the viewer header always shows which exact file is open: the file name (shortened in the middle if needed) and the **last 8 characters of its SHA-256 hash**. This answers "which version am I looking at?" at a glance and makes it quick to compare with a hash list from the CSP ([issue #4](https://github.com/foliolight/foliolight/issues/4)).
+The top-right corner of the viewer header always shows which exact file is open: the file name as the heading, and beside it the **last 8 characters of its SHA-256 hash**, in two groups of four. This answers "which version am I looking at?" at a glance and makes it quick to compare with a hash list from the CSP ([issue #4](https://github.com/foliolight/foliolight/issues/4)).
 
-- The hash is computed on the background worker during the same read that indexes the file, so it adds almost no cost. Until it is ready, the badge reads `ssp-2026-10 ..computing`.
+- The hash is computed in the background right after the file is indexed, so it never delays reading. Until it is ready, the badge reads "being worked out".
 - The accessible name is the full sentence: "Open file ssp-2026-10.json, SHA-256 ending 41ab 9c03. Select to check the hash."
 
 Selecting the badge (or pressing Ctrl+Shift+H) opens a small popover, not a blocking dialog:

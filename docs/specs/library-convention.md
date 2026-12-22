@@ -135,7 +135,7 @@ Version numbers or dates in file names, when providers use them consistently, ar
 
 ### Header reads stay cheap
 
-- Only the first 64 KB of each primary file is read, and only when the user expands that document-type folder. The initial library scan never opens files.
+- Only the first 64 KB of each primary file is read, and only when the user expands that document-type folder. The library scan itself never opens files. New systems are the exception, described in Section 6.
 - Results are cached in memory for the session, keyed by path, size, and modified time, so a folder is read once.
 - Cloud-only placeholders are skipped (Section 8) and fall back to file name or modified time.
 
@@ -148,13 +148,13 @@ Version numbers or dates in file names, when providers use them consistently, ar
 
 ## 6. Lazy scanning
 
-Listing never parses file contents.
+Listing never reads file contents. One thing does read them without the user opening a file: the check of a **new system**. The first time a system folder is seen, its files are read in the background to say which known format each one matches ([opening-files Section 3A](opening-files.md#3a-reviewing-a-new-systems-files)). It can be cancelled, runs once per system or new document-type folder, and skips cloud-only files.
 
 | Behavior | Detail |
 | --- | --- |
 | Initial scan | Enumerates CSP folders and their direct children only. Document-type folders are enumerated when expanded, or in a background pass for local disks. |
 | Metadata | Name, extension, size, last-modified time, and attributes from the directory enumeration itself. No per-file open. |
-| Format hint | From extension only during listing. Content sniffing (first 64 KB) happens only when the user selects a file. |
+| Format hint | From extension only during listing. Contents are looked at when the user opens a file, or in the check of a new system. |
 | Streaming | Results stream to the UI in batches of 200 entries so large folders render progressively. |
 | Limits | Default maximum depth below the library root: 8. Default maximum entries per folder before paging: 5,000. Both configurable. |
 | Excluded entries | Hidden and system files, `desktop.ini`, `Thumbs.db`, Office lock files (`~$*`), temporary files (`*.tmp`, `*.partial`, `*.crdownload`), and Foliolight sidecars. |
@@ -171,7 +171,7 @@ Listing never parses file contents.
 Files that are cloud-only placeholders (Files On-Demand) have attributes such as `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`. Reading them causes the sync client, not Foliolight, to download them.
 
 - They are listed with a "cloud-only" indicator.
-- Content sniffing is skipped for them.
+- Their contents are never read without asking, including in the check of a new system.
 - Opening one shows a notice: "This file is stored in the cloud. Opening it will cause your sync client to download it." The user confirms once per session.
 
 ## 9. Network shares (SMB)

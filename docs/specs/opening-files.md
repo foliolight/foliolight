@@ -39,7 +39,7 @@ At every point, **Outline** and **Source** remain one click away, so the reviewe
 
 When a file is opened in a document-type folder that has no view yet:
 
-1. **Match.** Compare the file against every installed view (built-in, packs, the user's own) using each view's `match` rules: format, OSCAL model and version, `$schema` value, root key, and the paths the view requires. Matching reads only what detection already read (the first 64 KB) plus the top of the structural index, so it takes milliseconds.
+1. **Match.** Compare the file against every installed view (built-in, packs, the user's own) using each view's `match` rules: format, OSCAL model and version, `$schema` value, root key, and the paths the view requires. Matching reads the top-level fields in one capped pass over the file, because a deciding field can come late in it.
 2. **Suggest.** If one or more views match, show the best one first:
 
    ```
@@ -50,6 +50,22 @@ When a file is opened in a document-type folder that has no view yet:
 
    "Use this view for this folder" saves a binding for the folder (Section 6) so every file in it opens the same way.
 3. **Build.** If nothing matches, or the reviewer chooses "Build my own view" or closes the suggestion without choosing, the [view builder](ui.md#5-schema-builder) opens with a draft inferred from the file, already showing a preview. The reviewer can save it for this folder, or skip and just look at the Outline.
+
+## 3A. Reviewing a new system's files
+
+When a system folder is seen for the first time, Foliolight checks its files against the formats it knows and offers one screen, **Review files**. The first library added does this for each system in it.
+
+- Each file or group of files shows the format it matched and a status, with an icon and words:
+  - **Matches** (green): exactly one known format, every required top-level field present with the right type, and no differences in the sampled structure check.
+  - **Looks like** (amber), with the differences listed: the best match has something missing or different, or two formats tie.
+  - **Not recognized** (grey): offers the outline or the view builder.
+- One **Confirm** button accepts every green row. Amber and grey rows are decided one at a time, or skipped. Skipping is always allowed, and nothing here stops anyone reading files.
+- Confirming saves the choice of view for that folder in the app config (Section 6). Nothing is written in the library.
+- The check runs in the background, shows progress, can be cancelled, and skips cloud-only files.
+- A system folder that appears later, seen on refresh, gets a quiet notice, "New system found. Review its files", which opens the same screen. A new document-type folder in a known system is treated the same way.
+- Files added later to a folder already set up are checked when they are opened (Section 5).
+
+"Matches" is a statement about structure. It never means compliant, valid for submission, or accepted.
 
 ## 4. Informational structure check
 
@@ -127,9 +143,11 @@ Is this file in the wrong folder?  [Show in File Explorer]  [Treat files like th
 Foliolight couldn't read this file.
 It looks damaged or incomplete: the data ends unexpectedly about 92% of the way through.
 
-[Show the readable part as text]  [Copy technical details]
+[Copy technical details]
 Technical details (for your IT team or the provider): JSON parse error at line 48,201, column 17: unexpected end of input.
 ```
+
+What could be read before the damage is shown in the Outline and Source tabs under this panel.
 
 Each refusal reason has its own plain-language sentence, for example:
 

@@ -349,13 +349,13 @@ Under `@media (forced-colors: active)`:
 Every component derives its dimensions from `--text-scale`, uses semantic color tokens only, and exposes explicit keyboard and ARIA semantics.
 
 ### 10.1 Toolbar (`role="banner"`)
-- **Structure:** Left: library toggle (`[=]`), plain-text `Foliolight` wordmark with simple neutral mark, Library switcher select. Center: `Find in file...` input (`Ctrl+F`). Right: side-panel toggle (shown when side panel is collapsed), update status button, Help (`BookOpen`), Settings (`Gear`).
+- **Structure:** Left: library toggle (`[=]`), plain-text `Foliolight` wordmark with simple neutral mark, Library switcher select. Then add a library, Back and Forward. Right: update status button, Help (`BookOpen`), Settings (`Gear`).
 - **Height:** `min-height: var(--toolbar-height)`, background `--bg-canvas`, bottom border `1px solid var(--border-subtle)`.
-- **States:** Default; Compact (`one-pane` hides non-essential text labels, keeps tooltips/accessible names); Stacked (wraps into two clean rows with `Find` full-width on row 2, never overflowing horizontally).
+- **States:** Default; Compact (`one-pane` hides non-essential text labels, keeps tooltips/accessible names); Stacked (hides the wordmark, never overflows sideways). Find and the side-panel toggle sit in the viewer header, next to what they act on.
 
 ### 10.2 Library Tree (`role="navigation"`, `aria-label="Library"`, `role="tree"`)
 - **Structure:** Header (`LIBRARY` + Refresh button), filter input (`Ctrl+Shift+F`), sort and show toggles, virtualized ARIA treeview (`aria-level`, `aria-setsize`, `aria-posinset`, `aria-expanded`, roving `tabindex`).
-- **Row height:** `--row-height-tree`. Indentation: `--space-4` per level.
+- **Row height:** `--row-height-tree`. Indentation: `--space-3` per level, so deep names keep their width.
 - **Markers:** Every marker pairs icon + visible text badge/label (`Current`, `Attachment`, `Over size limit`, `Skipped: points outside library`, `Cloud-only`, `Estimated order`).
 - **States:** Default, Hover (`--bg-surface-hover`), Keyboard focused (`inset` focus ring), Selected (`--accent-selection-bg` + 3px left `--accent-border`), Expanded/Collapsed, Disabled/Skipped (muted text + explicit reason), Empty library, Refreshing (polite live region).
 

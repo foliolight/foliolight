@@ -1,0 +1,247 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { failureText } from './words'
+import {
+  CheckCircleIcon,
+  CopyIcon,
+  InfoIcon,
+  WarningIcon,
+  XCircleIcon,
+  XIcon,
+} from './icons'
+
+export type Tone = 'info' | 'warning' | 'danger' | 'matches'
+
+const TONES = {
+  info: InfoIcon,
+  warning: WarningIcon,
+  danger: XCircleIcon,
+  matches: CheckCircleIcon,
+}
+
+/** A status: always an icon and words, never color alone. */
+export function Status(props: { tone: Tone; children: ReactNode }) {
+  const Icon = TONES[props.tone]
+  return (
+    <p className={`status status-${props.tone}`}>
+      <Icon weight="fill" aria-hidden />
+      <span>{props.children}</span>
+    </p>
+  )
+}
+
+export function Notice(props: {
+  tone: Tone
+  title: string
+  children?: ReactNode
+  actions?: ReactNode
+  onDismiss?: () => void
+}) {
+  const Icon = TONES[props.tone]
+  const id = useId()
+  return (
+    <section className={`notice notice-${props.tone}`} aria-labelledby={id}>
+      <Icon className="notice-icon" weight="fill" aria-hidden />
+      <div className="notice-body">
+        <h2 id={id}>{props.title}</h2>
+        {props.children}
+        {props.actions && <div className="actions">{props.actions}</div>}
+      </div>
+      {props.onDismiss && (
+        <IconButton label="Dismiss" onClick={props.onDismiss}>
+          <XIcon aria-hidden />
+        </IconButton>
+      )}
+    </section>
+  )
+}
+
+/** A failure in plain words, with the details for whoever can help. */
+export function FailurePanel(props: {
+  title: string
+  code: string
+  detail?: string | undefined
+  actions?: ReactNode
+}) {
+  const { what, next } = failureText(props.code)
+  const technical = [props.code, props.detail].filter(Boolean).join(': ')
+  return (
+    <Notice
+      tone="danger"
+      title={props.title}
+      actions={
+        <>
+          {props.actions}
+          <CopyButton text={technical} label="Copy technical details" />
+        </>
+      }
+    >
+      <p>{what}</p>
+      <p>{next}</p>
+    </Notice>
+  )
+}
+
+export function IconButton(props: {
+  label: string
+  onClick: () => void
+  children: ReactNode
+  pressed?: boolean
+  expanded?: boolean
+  disabled?: boolean
+  small?: boolean
+}) {
+  return (
+    <button
+      type="button"
+      className={`icon-button${props.small ? ' small' : ''}`}
+      aria-label={props.label}
+      title={props.label}
+      aria-pressed={props.pressed}
+      aria-expanded={props.expanded}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      {props.children}
+    </button>
+  )
+}
+
+export function CopyButton(props: { text: string; label: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  useEffect(() => {
+    if (state === 'idle') return
+    const timer = setTimeout(() => setState('idle'), 2000)
+    return () => clearTimeout(timer)
+  }, [state])
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(props.text)
+      setState('copied')
+    } catch {
+      setState('failed')
+    }
+  }
+  const words = { idle: props.label, copied: 'Copied', failed: 'Could not copy' }
+  return (
+    <button type="button" className="button" onClick={copy}>
+      <CopyIcon aria-hidden />
+      <span aria-live="polite">{words[state]}</span>
+    </button>
+  )
+}
+
+/** A modal dialog. The browser keeps the focus inside and gives it back. */
+export function Dialog(props: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  footer: ReactNode
+  wide?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const id = useId()
+  useEffect(() => {
+    const dialog = ref.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className={props.wide ? 'dialog wide' : 'dialog'}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault()
+        props.onClose()
+      }}
+    >
+      <header>
+        <h2 id={id}>{props.title}</h2>
+        <IconButton label="Close" onClick={props.onClose}>
+          <XIcon aria-hidden />
+        </IconButton>
+      </header>
+      <div className="dialog-body">{props.children}</div>
+      <footer className="actions">{props.footer}</footer>
+    </dialog>
+  )
+}
+
+export interface MenuItem {
+  label: string
+  run: () => void
+  disabled?: boolean
+}
+
+/** A context menu at a point. Esc and clicking elsewhere close it. */
+export function Menu(props: {
+  label: string
+  at: { x: number; y: number }
+  items: MenuItem[]
+  onClose: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { onClose, at } = props
+  useEffect(() => {
+    const menu = ref.current
+    if (!menu) return
+    const before = document.activeElement
+    const box = menu.getBoundingClientRect()
+    menu.style.left = `${Math.max(8, Math.min(at.x, window.innerWidth - box.width - 8))}px`
+    menu.style.top = `${Math.max(8, Math.min(at.y, window.innerHeight - box.height - 8))}px`
+    menu.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus()
+    const outside = (event: PointerEvent) => {
+      if (!menu.contains(event.target as globalThis.Node)) onClose()
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      if (before instanceof HTMLElement) before.focus()
+    }
+  }, [at.x, at.y, onClose])
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    const all = [...(ref.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])]
+    const items = all.filter((item) => !item.matches(':disabled'))
+    const now = items.indexOf(document.activeElement as HTMLElement)
+    const go: Record<string, number> = {
+      ArrowDown: (now + 1) % items.length,
+      ArrowUp: (now - 1 + items.length) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    }
+    if (event.key === 'Escape' || event.key === 'Tab') onClose()
+    else if (event.key in go) items[go[event.key] ?? 0]?.focus()
+    else return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  return (
+    <div
+      ref={ref}
+      className="menu"
+      role="menu"
+      tabIndex={-1}
+      aria-label={props.label}
+      onKeyDown={onKeyDown}
+    >
+      {props.items.map((item) => (
+        <button
+          key={item.label}
+          type="button"
+          role="menuitem"
+          tabIndex={-1}
+          disabled={item.disabled}
+          onClick={() => {
+            onClose()
+            item.run()
+          }}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  )
+}

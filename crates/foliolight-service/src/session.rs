@@ -17,6 +17,7 @@ use std::time::Duration;
 
 /// Most files are ready well within this, so one request is enough.
 const FIRST_WAIT: Duration = Duration::from_millis(400);
+const HINT_TIME: Duration = Duration::from_millis(5);
 
 #[derive(Default)]
 struct State {
@@ -263,7 +264,38 @@ pub fn node(node: &Node) -> Value {
         "shortened": node.shortened,
         "children": node.children,
         "attributes": node.attributes,
+        "hint": null,
     })
+}
+
+fn is_uuid(text: &str) -> bool {
+    text.len() == 36
+        && text.bytes().enumerate().all(|(i, b)| match i {
+            8 | 13 | 18 | 23 => b == b'-',
+            _ => b.is_ascii_hexdigit(),
+        })
+}
+
+/// A node with the first short value inside it, which tells the items of a
+/// list apart without opening them.
+pub fn node_with_hint(document: &Document, of: &Node) -> Value {
+    let mut value = node(of);
+    if of.preview.is_none()
+        && matches!(of.kind, Kind::Object | Kind::Element)
+        && let Ok(page) = document.children(of.at, 0, 4, HINT_TIME)
+    {
+        let short = |n: &&Node| {
+            n.name.is_some() && !n.shortened && n.preview.as_ref().is_some_and(|p| p.len() <= 120)
+        };
+        // An identifier is a poor description if there is anything better.
+        let telling = |n: &&Node| short(n) && !n.preview.as_deref().is_some_and(is_uuid);
+        let mut items = page.items.iter();
+        let found = items.clone().find(telling).or_else(|| items.find(short));
+        if let Some(found) = found {
+            value["hint"] = json!({"name": found.name, "text": found.preview});
+        }
+    }
+    value
 }
 
 pub fn at(id: u64, line: u64) -> NodeRef {

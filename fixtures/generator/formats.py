@@ -734,7 +734,9 @@ def generate_format_fixtures(formats_dir: Path, structure_dir: Path) -> None:
             {
                 "file": filename,
                 "tiedFormats": formats,
-                "expectedStatus": "ambiguous_or_unrecognized" if not formats else "tie",
+                "expectedStatus": {0: "ambiguous_or_unrecognized", 1: "likely"}.get(
+                    len(formats), "tie"
+                ),
                 "reason": reason,
             }
         )

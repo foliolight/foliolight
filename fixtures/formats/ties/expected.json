@@ -38,7 +38,7 @@
       "tiedFormats": [
         "accepted-vulnerability-info"
       ],
-      "expectedStatus": "tie",
+      "expectedStatus": "likely",
       "reason": "acceptedVulnerabilities is a list in both AVI and HVA, but AVI is closer (2 of 3 required fields, not 2 of 4). Must be shown as a likely match with a missing field."
     }
   ]

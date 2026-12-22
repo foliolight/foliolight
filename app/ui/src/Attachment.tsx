@@ -1,0 +1,116 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+import { useEffect, useState } from 'react'
+import { asProblem, call, type Problem } from './api'
+import { ArrowSquareOutIcon } from './icons'
+import { isPicture } from './LibraryPanel'
+import { Dialog, FailurePanel, Notice } from './parts'
+import type { Picture, Place } from './types'
+import { fileSize } from './words'
+
+/** A file that Foliolight does not read: a picture, or a way to open it. */
+export function Attachment({ place }: { place: Place }) {
+  const { library, path } = place
+  const name = path.split('/').at(-1) ?? path
+  const showable = isPicture(name)
+  const [picture, setPicture] = useState<Picture | null>(null)
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const [ask, setAsk] = useState<{ ask: string; extension: string } | null>(null)
+  const [opened, setOpened] = useState(false)
+
+  useEffect(() => {
+    setPicture(null)
+    setProblem(null)
+    setOpened(false)
+    if (!showable) return
+    let stop = false
+    call<Picture>('image', { library, path })
+      .then((found) => !stop && setPicture(found))
+      .catch((error) => !stop && setProblem(asProblem(error)))
+    return () => {
+      stop = true
+    }
+  }, [library, path, showable])
+
+  const open = async (confirmed: boolean) => {
+    setAsk(null)
+    try {
+      const answer = await call<{ opened?: boolean; ask?: string; extension?: string }>(
+        'openOutside',
+        { library, path, confirmed },
+      )
+      if (answer.opened) setOpened(true)
+      else setAsk({ ask: answer.ask ?? '', extension: answer.extension ?? '' })
+    } catch (error) {
+      setProblem(asProblem(error))
+    }
+  }
+
+  const button = (
+    <button type="button" className="button" onClick={() => void open(false)}>
+      <ArrowSquareOutIcon aria-hidden />
+      Open in another application
+    </button>
+  )
+  return (
+    <>
+      <div className="file-head">
+        <div className="file-title">
+          <p className="crumbs">{path.split('/').slice(0, -1).join(' / ')}</p>
+          <h1 title={name}>{name}</h1>
+        </div>
+      </div>
+      <div className="notices">
+        {problem && (
+          <FailurePanel title="Cannot show this file" code={problem.code} detail={problem.detail} />
+        )}
+        {!showable && (
+          <Notice tone="info" title="Foliolight does not show this kind of file" actions={button}>
+            <p>You can open it in the application your computer uses for it.</p>
+          </Notice>
+        )}
+        <p role="status" className="quiet">
+          {opened ? 'Opened in another application.' : ''}
+        </p>
+      </div>
+      {picture && (
+        <figure className="picture">
+          <img src={`data:${picture.type};base64,${picture.data}`} alt={name} />
+          <figcaption>
+            {picture.width !== null && picture.height !== null
+              ? `${picture.width} by ${picture.height} pixels, ${fileSize(picture.bytes)}`
+              : fileSize(picture.bytes)}
+          </figcaption>
+          {button}
+        </figure>
+      )}
+      {ask && (
+        <Dialog
+          title={`Open ${name}?`}
+          onClose={() => setAsk(null)}
+          footer={
+            <>
+              <button type="button" className="button" onClick={() => setAsk(null)}>
+                Cancel
+              </button>
+              <button type="button" className="button primary" onClick={() => void open(true)}>
+                Open it
+              </button>
+            </>
+          }
+        >
+          <p>
+            {ask.ask === 'unknown-type'
+              ? 'Foliolight does not know this kind of file. Only open it if you trust where it came from.'
+              : 'This opens the file in another application, outside Foliolight. Only open it if you trust where it came from.'}
+          </p>
+          <p className="path">{path}</p>
+          {ask.ask === 'first-time' && (
+            <p className="quiet">{`You will not be asked again for .${ask.extension} files until you close Foliolight.`}</p>
+          )}
+        </Dialog>
+      )}
+    </>
+  )
+}

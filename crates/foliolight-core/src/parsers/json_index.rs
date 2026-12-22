@@ -9,7 +9,7 @@
 use super::json_scan::{Sink, Start, decode_key, scan, scan_from};
 use super::node::{
     Child, Flow, IndexBuilder, Kind, OffsetIndex, Outcome, Page, Position, Request, STRIDE,
-    io_error, seek,
+    io_error, seek, stopped_by_damage,
 };
 use crate::{Limits, ReadError};
 use std::io::{Read, Seek};
@@ -214,6 +214,7 @@ pub fn children<R: Read + Seek>(
             return Ok(Page {
                 items: Vec::new(),
                 partial: false,
+                damage: None,
             });
         }
         let nearest = (request.first / STRIDE) as usize;
@@ -240,8 +241,10 @@ pub fn children<R: Read + Seek>(
         deadline: Instant::now() + request.budget,
         timed_out: false,
     };
+    let mut damage = None;
     if request.count > 0 {
-        scan_from(reader, start, limits, &mut pager)?;
+        let scan = scan_from(reader, start, limits, &mut pager);
+        damage = stopped_by_damage(scan, &pager.items)?;
     }
     for child in &mut pager.items {
         if child.children.is_none() {
@@ -251,6 +254,7 @@ pub fn children<R: Read + Seek>(
     Ok(Page {
         items: pager.items,
         partial: pager.timed_out,
+        damage,
     })
 }
 
@@ -365,6 +369,36 @@ mod tests {
         assert!(got.partial);
         assert_eq!(got.items.len(), 2);
         assert_eq!((got.items[1].end, got.items[1].children), (None, None));
+    }
+
+    #[test]
+    fn a_page_keeps_what_came_before_the_damage() {
+        let read = |text: &str, container, first| {
+            let request = Request {
+                container,
+                line: 1,
+                first,
+                count: 50,
+                budget: Duration::from_secs(30),
+            };
+            children(
+                &mut Cursor::new(text.as_bytes()),
+                None,
+                request,
+                &Limits::default(),
+            )
+        };
+        let text = r#"{"a": {"b": "kept"}, "c": [1, 2"#;
+        let top = read(text, 0, 0).unwrap();
+        assert!(top.damage.is_some());
+        let names: Vec<_> = top.items.iter().map(|c| c.name.as_deref()).collect();
+        assert_eq!(names, [Some("a"), Some("c")]);
+        assert_eq!((top.items[1].end, top.items[1].children), (None, None));
+        assert!(read(text, top.items[0].start, 0).unwrap().damage.is_none());
+        assert!(read(text, top.items[1].start, 0).unwrap().damage.is_some());
+        // Nothing before the damage, so there is only the error.
+        assert!(read("{\"a\" 1}", 0, 0).is_err());
+        assert!(read(text, 0, 2).is_err());
     }
 
     #[test]
