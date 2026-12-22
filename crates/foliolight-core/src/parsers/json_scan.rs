@@ -31,6 +31,9 @@ pub struct Position {
     pub depth: usize,
     pub start: u64,
     pub line: u64,
+    /// Start of the field name for object members, otherwise same as `start`.
+    pub entry: u64,
+    pub entry_line: u64,
 }
 
 /// Receives values as the scanner meets them. `key` is the raw key text
@@ -93,6 +96,8 @@ struct Scanner<'a, S> {
     has_key: bool,
     bare: Vec<u8>,
     start: Position,
+    key_start: u64,
+    key_line: u64,
     line: u64,
 }
 
@@ -109,30 +114,71 @@ pub fn decode_key(raw: &[u8]) -> String {
     String::from_utf8_lossy(raw).into_owned()
 }
 
+/// Where a scan begins. The reader must already be positioned at `offset`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    Document,
+    /// At the first byte of a value, which is reported at depth 0.
+    Value {
+        offset: u64,
+        line: u64,
+    },
+    /// At a child of an open container. Children are reported at depth 1.
+    Child {
+        offset: u64,
+        line: u64,
+        in_object: bool,
+    },
+}
+
 /// Scan one JSON document from `reader`.
 pub fn scan<R: Read, S: Sink>(
-    mut reader: R,
+    reader: R,
     limits: &Limits,
     sink: &mut S,
 ) -> Result<Outcome, ReadError> {
+    scan_from(reader, Start::Document, limits, sink)
+}
+
+/// Scan from a known position. A sink that starts inside a document should
+/// stop when its value ends, because what follows belongs to the parent.
+pub fn scan_from<R: Read, S: Sink>(
+    mut reader: R,
+    start: Start,
+    limits: &Limits,
+    sink: &mut S,
+) -> Result<Outcome, ReadError> {
+    let (mut offset, line, state, stack) = match start {
+        Start::Document => (0, 1, State::Value, Vec::new()),
+        Start::Value { offset, line } => (offset, line, State::Value, Vec::new()),
+        Start::Child {
+            offset,
+            line,
+            in_object: true,
+        } => (offset, line, State::Key, vec![true]),
+        Start::Child { offset, line, .. } => (offset, line, State::Value, vec![false]),
+    };
     let mut scanner = Scanner {
         limits,
         sink,
-        state: State::Value,
+        state,
         escape: Escape::None,
-        stack: Vec::new(),
+        stack,
         key: Vec::new(),
         has_key: false,
         bare: Vec::new(),
         start: Position {
             depth: 0,
-            start: 0,
-            line: 1,
+            start: offset,
+            line,
+            entry: offset,
+            entry_line: line,
         },
-        line: 1,
+        key_start: offset,
+        key_line: line,
+        line,
     };
     let mut chunk = vec![0u8; CHUNK];
-    let mut offset = 0u64;
     loop {
         let filled = fill(&mut reader, &mut chunk).map_err(|e| {
             scanner.error(Reason::Io, offset, &format!("read failed ({})", e.kind()))
@@ -143,7 +189,9 @@ pub fn scan<R: Read, S: Sink>(
         if offset + filled as u64 > limits.max_file_bytes {
             return Err(scanner.error(Reason::TooLarge, offset, "file is over the size limit"));
         }
-        let bom = offset == 0 && chunk[..filled].starts_with(&[0xEF, 0xBB, 0xBF]);
+        let bom = start == Start::Document
+            && offset == 0
+            && chunk[..filled].starts_with(&[0xEF, 0xBB, 0xBF]);
         let skip = if bom { 3 } else { 0 };
         if scanner.feed(&chunk[skip..filled], offset + skip as u64)? == Flow::Stop {
             return Ok(Outcome::Stopped);
@@ -284,6 +332,8 @@ impl<S: Sink> Scanner<'_, S> {
             (State::Value | State::ValueOrEnd, _) => self.begin_value(b, at),
             (State::Key | State::KeyOrEnd, b'"') => {
                 self.key.clear();
+                self.key_start = at;
+                self.key_line = self.line;
                 self.escape = Escape::None;
                 self.state = State::InKey;
                 Ok(Flow::Continue)
@@ -318,6 +368,12 @@ impl<S: Sink> Scanner<'_, S> {
             depth: self.stack.len(),
             start: at,
             line: self.line,
+            entry: if self.has_key { self.key_start } else { at },
+            entry_line: if self.has_key {
+                self.key_line
+            } else {
+                self.line
+            },
         };
         match b {
             b'{' | b'[' => {
