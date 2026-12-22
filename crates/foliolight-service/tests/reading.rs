@@ -7,9 +7,11 @@
 
 use foliolight_service::{Folders, Host, Service};
 use serde_json::{Value, json};
+use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Once};
+use std::time::{Duration, UNIX_EPOCH};
 
 #[derive(Default)]
 struct Fake {
@@ -47,8 +49,23 @@ struct App {
     data: tempfile::TempDir,
 }
 
+/// The synthetic library, with the file dates its manifest gives. Git does not
+/// keep file dates, and some version ordering depends on them.
 fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/library")
+    static DATES: Once = Once::new();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    DATES.call_once(|| {
+        let text = std::fs::read(root.join("library-mtimes.json")).unwrap();
+        let manifest: Value = serde_json::from_slice(&text).unwrap();
+        for (path, file) in manifest["files"].as_object().unwrap() {
+            let date = UNIX_EPOCH + Duration::from_secs(file["unix"].as_u64().unwrap());
+            let file = File::options()
+                .write(true)
+                .open(root.join("library").join(path));
+            file.unwrap().set_modified(date).unwrap();
+        }
+    });
+    root.join("library")
 }
 
 fn service(host: &Arc<Fake>, data: &Path) -> Service {

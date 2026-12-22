@@ -5,6 +5,7 @@
 
 use foliolight_service::{Failure, Host, Service, folders};
 use serde_json::Value;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -81,17 +82,24 @@ fn is_own_page(url: &tauri::Url) -> bool {
     }
 }
 
+/// The path in `--config PATH` or `--config=PATH`.
+fn config_argument(mut args: impl Iterator<Item = OsString>) -> Option<PathBuf> {
+    while let Some(arg) = args.next() {
+        if arg == "--config" {
+            return args.next().map(PathBuf::from);
+        }
+        if let Some(path) = arg.to_str().and_then(|a| a.strip_prefix("--config=")) {
+            return Some(PathBuf::from(path));
+        }
+    }
+    None
+}
+
 fn main() {
     if !has_web_view() {
         std::process::exit(1);
     }
-    let mut args = std::env::args_os().skip(1);
-    let mut config = None;
-    while let Some(arg) = args.next() {
-        if arg == "--config" {
-            config = args.next().map(PathBuf::from);
-        }
-    }
+    let config = config_argument(std::env::args_os().skip(1));
     let program = std::env::current_exe().unwrap_or_default();
     let env = |name: &str| std::env::var_os(name).map(PathBuf::from);
     let folders = folders::find(config.as_deref(), &program, &env);
@@ -124,5 +132,19 @@ fn main() {
             .set_description(format!("Foliolight could not start.\n\n{error}"))
             .show();
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_ways_to_give_a_settings_path() {
+        let read = |args: &[&str]| config_argument(args.iter().map(OsString::from));
+        assert_eq!(read(&["--config", "a b"]), Some("a b".into()));
+        assert_eq!(read(&["x", "--config=a b"]), Some("a b".into()));
+        assert_eq!(read(&["--config"]), None);
+        assert_eq!(read(&["a.json"]), None);
     }
 }
