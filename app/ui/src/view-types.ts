@@ -15,9 +15,20 @@ export interface Shape {
   badges: [string, Tone][]
 }
 
+/** The values stand for items in another file of the same system. */
+export interface CrossLink {
+  label: string
+  documentType: string
+  samePeriod: boolean
+  idKind: string
+  /** The view whose keys name the records there. */
+  view: string | null
+}
+
 export interface Shown extends Shape {
   label: string
   path?: string
+  link?: CrossLink
 }
 
 export interface Filled extends Shown {

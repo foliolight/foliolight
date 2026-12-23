@@ -11,6 +11,8 @@ import {
   fieldsOf,
   find,
   fromTests,
+  linkable,
+  linksOf,
   moveSection,
   moveToPage,
   neededWords,
@@ -29,6 +31,7 @@ import {
   setChart,
   setFormat,
   setLayout,
+  setLink,
   setPlace,
   simpleTests,
   usesOf,
@@ -264,4 +267,15 @@ test('notes stay only beside the part they are about', () => {
   expect(notesFor(draft, view)).toEqual(notes)
   expect(notesFor(draft, removeSection(view, 'items'))).toEqual({})
   expect(notesFor(draft, removeSection(view, 'end'))).toEqual({ '/sections/1': 'A table.' })
+})
+
+test('links to other files come and go', () => {
+  const view: Obj = { ...start(), links: { remoteUrls: 'copy-only' } }
+  expect(linkable(view).map(([path]) => path)).toEqual(['title', 'id', 'state'])
+  const link: Obj = { id: 'link', field: 'id', target: { documentType: 'SSP', idKind: 'oscal-control-id' } }
+  const one = setLink(view, 0, link)
+  expect(linksOf(one)).toEqual([link])
+  expect(linksOf(setLink(one, 0, { ...link, field: 'state' }))[0]?.field).toBe('state')
+  expect(setLink(one, 0, null)).toEqual(view)
+  expect(setLink(setLink(start(), 0, link), 0, null)).toEqual(start())
 })

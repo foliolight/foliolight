@@ -232,6 +232,39 @@ sections:
     assert_eq!(extend(&base, &lost).unwrap_err().at, "/sections/0");
 }
 
+#[test]
+fn links_to_other_files() {
+    let mut view = value(REPORT);
+    view["sections"] = json!([{
+        "id": "one", "layout": "cards", "source": "/rows/*",
+        "fields": [{"path": "control"}, {"path": "note"}],
+    }]);
+    view.as_object_mut().unwrap().remove("pages");
+    view["links"] = json!({"remoteUrls": "copy-only", "crossDocument": [
+        {"id": "a", "field": "control", "target": {"documentType": "SSP", "idKind": "oscal-control-id"}},
+        {"id": "b", "field": "nowhere", "target": {"documentType": "SSP", "idKind": "oscal-uuid"}},
+    ]});
+    let (made, report) = parse(&view);
+    assert_eq!(report.errors, []);
+    let warned: Vec<_> = report.warnings.iter().map(|w| w.at.as_str()).collect();
+    assert_eq!(warned, ["/links/crossDocument/1/field"]);
+    let shown = json!(made.unwrap().pages[0].sections[0]);
+    assert_eq!(shown["fields"][0]["link"]["label"], "Open in SSP");
+    assert_eq!(shown["fields"][0]["link"]["idKind"], "oscal-control-id");
+    assert!(shown["fields"][1].get("link").is_none());
+
+    view["links"]["crossDocument"][0]["target"]["version"] = json!("newest");
+    view["links"]["crossDocument"][1] = json!({"id": "b", "field": "note"});
+    let at: Vec<_> = parse(&view).1.errors.into_iter().map(|e| e.at).collect();
+    assert_eq!(
+        at,
+        [
+            "/links/crossDocument/0/target/version",
+            "/links/crossDocument/1/target"
+        ]
+    );
+}
+
 fn fits(rules: Value, text: &str, format: Format) -> bool {
     let mut view = value(REPORT);
     view["match"] = rules;

@@ -2191,6 +2191,12 @@ button.bar-fill {
   text-align: left;
   vertical-align: top;
 }
+.other-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
 .text-button {
   border: 0;
   background: none;

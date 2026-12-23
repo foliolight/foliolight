@@ -27,6 +27,40 @@ test('an OSCAL plan shows its picture and follows its links', async ({ app, page
   await app.checkAccessible()
 })
 
+test('a control of an open item opens in the plan of the same system', async ({ app, page }) => {
+  await app.start()
+  await app.row('Aster Example Cloud').click()
+  await app.row(/^POAM/).click()
+  await app.row(/poam-2026-10\.json/).click()
+  await page.getByRole('button', { name: 'Use this view for the folder' }).click()
+  await page.getByRole('tab', { name: 'Items' }).click()
+  await page.getByRole('row', { name: /POAM-004/ }).click()
+  const link = page.getByRole('button', { name: 'IA-2: Open in the system security plan' })
+  await expect(link).toBeVisible()
+  await app.checkAccessible()
+  if (process.env.LOOK) await page.screenshot({ path: 'test-results/look/other-file-link.png' })
+  await link.click()
+  // The current plan, not an older one, at the control.
+  await expect(page.getByRole('heading', { name: 'ssp-2026-10.json' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Outline' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('main').getByText('/system-security-plan/control-implementation/implemented-requirements/7')).toBeVisible()
+  if (process.env.LOOK) await page.screenshot({ path: 'test-results/look/other-file-found.png' })
+
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'poam-2026-10.json' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Document' }).click()
+  await page.getByRole('tab', { name: 'Items' }).click()
+  // A control the plan does not have is named, and the way back is offered.
+  await page.getByRole('row', { name: /ZZ-99/ }).click()
+  await page.getByRole('button', { name: 'ZZ-99: Open in the system security plan' }).click()
+  await expect(page.getByRole('heading', { name: 'ZZ-99 is not in this file' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'ssp-2026-10.json' })).toBeVisible()
+  await app.checkAccessible()
+  if (process.env.LOOK) await page.screenshot({ path: 'test-results/look/other-file-missing.png' })
+  await page.getByRole('button', { name: 'Go back' }).click()
+  await expect(page.getByRole('heading', { name: 'poam-2026-10.json' })).toBeVisible()
+})
+
 for (const [theme, width, height, scale] of [
   ['light', 1440, 900, 100],
   ['dark', 1440, 900, 100],

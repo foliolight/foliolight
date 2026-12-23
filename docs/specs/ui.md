@@ -265,7 +265,8 @@ As built:
 - With little room, or large text, the preview and the editing side take turns.
 - What the editor cannot show, such as a rule with "any" or "not", is kept as it is and can be changed in the file.
 - Comments use the key of a table to know its records, so there is nothing to choose for them here.
-- Not built: links to other documents (8A), and typing a new match or fit rule. Rules the draft found can be taken away.
+- **Links to other files** says which field leads to which kind of document, what its values name there, and which version to open.
+- Not built: typing a new match or fit rule. Rules the draft found can be taken away.
 - Views made on this computer are listed in Settings, where they can be deleted.
 
 ## 5A. View packs

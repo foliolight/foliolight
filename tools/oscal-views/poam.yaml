@@ -4,6 +4,7 @@ model: plan-of-action-and-milestones
 name: Plan of Action and Milestones
 description: Open items, and the risks, observations and findings behind them.
 base: /ROOT
+control: props[name=control-id]/value
 summary:
     - { path: /ROOT/import-ssp/href, label: System security plan, format: file-link }
 fit: /ROOT/poam-items

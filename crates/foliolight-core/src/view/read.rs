@@ -6,8 +6,8 @@
 
 use super::matching::{Match, Rule};
 use super::{
-    API_VERSION, Base, Body, Chart, Column, Dataset, Fit, Formatter, Needed, Page, Report, Section,
-    Shape, Shown, TableBody, Tone, View, Widget, Width,
+    API_VERSION, Base, Body, Chart, Column, CrossLink, Dataset, Fit, Formatter, IdKind, Needed,
+    Page, Report, Section, Shape, Shown, TableBody, Tone, View, Widget, Width,
 };
 use crate::condition::{Condition, Mistake};
 use crate::dataset::{Bucket, Definition, Derived, Field, FieldType, Measure, Origin};
@@ -477,6 +477,7 @@ fn shown(item: Item<'_>) -> Option<Shown> {
         label: label.unwrap_or_else(|| name_in(path.as_str())),
         path,
         shape,
+        link: None,
     })
 }
 
@@ -1074,6 +1075,65 @@ impl Reading {
     }
 }
 
+/// Mark the fields a link to another file is about.
+fn cross_link(item: Item<'_>, pages: &mut [Page]) {
+    fn mark(sections: &mut [Section], field: &FPath, link: &CrossLink) -> bool {
+        let mut found = false;
+        for section in sections {
+            let shown = match &mut section.body {
+                Body::Fields { fields } | Body::Cards { fields } => fields.as_mut_slice(),
+                Body::Table(table) => &mut table.detail,
+                _ => &mut [],
+            };
+            for shown in shown.iter_mut().filter(|s| s.path == *field) {
+                shown.link = Some(link.clone());
+                found = true;
+            }
+            found |= mark(&mut section.sections, field, link);
+        }
+        found
+    }
+    item.needed("id");
+    let label = item.text("label").map(str::to_owned);
+    item.needed("field");
+    let field = item.path("field");
+    if let Some(target) = item.item("target") {
+        let document_type = target.needed("documentType").to_owned();
+        let same = |text: &str| match text {
+            "current" => Some(false),
+            "same-period" => Some(true),
+            _ => None,
+        };
+        let same_period = target.choice("version", same, &["current", "same-period"]);
+        target.needed("idKind");
+        let id_kind = target.choice("idKind", IdKind::parse, IdKind::NAMES);
+        let link = CrossLink {
+            label: label.unwrap_or_else(|| format!("Open in {document_type}")),
+            document_type,
+            same_period: same_period.unwrap_or_default(),
+            id_kind: id_kind.unwrap_or_default(),
+            view: target.text("schema").map(str::to_owned),
+        };
+        target.done();
+        let is_shown = field.is_none_or(|field| {
+            let marks = pages
+                .iter_mut()
+                .map(|p| mark(&mut p.sections, &field, &link));
+            marks.fold(false, |found, one| found | one)
+        });
+        if !is_shown {
+            item.notes.borrow_mut().warnings.push(Mistake {
+                at: item.at("field"),
+                message: "No part of this view shows this field, so the link is never offered."
+                    .into(),
+            });
+        }
+    } else if !item.has("target") {
+        item.fail("target", "\"target\" is needed here.");
+    }
+    item.done();
+}
+
 /// A dashboard whose records have no table gets a plain one, so that every
 /// number still opens what it counts.
 fn add_missing_tables(pages: &mut [Page], datasets: &[Dataset]) {
@@ -1315,7 +1375,7 @@ fn read(value: &Value, notes: &Notes) -> Option<View> {
         datasets,
         ids: HashSet::new(),
     };
-    let pages = reading.pages(&item);
+    let mut pages = reading.pages(&item);
     let datasets = reading.datasets;
 
     let (mut title, mut summary) = (None, Vec::new());
@@ -1344,8 +1404,15 @@ fn read(value: &Value, notes: &Notes) -> Option<View> {
         }
         p.as_i64()
     });
-    // Safety rules for links always come from the app, whatever a view says.
-    item.get("links");
+    if let Some(links) = item.item("links") {
+        // Safety rules for links always come from the app.
+        links.get("remoteUrls");
+        links.get("localFiles");
+        for link in links.items("crossDocument", 50) {
+            cross_link(link, &mut pages);
+        }
+        links.done();
+    }
     item.get("attachments");
     let view = View {
         id,

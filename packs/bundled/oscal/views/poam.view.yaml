@@ -293,3 +293,9 @@ fit:
     - { path: /plan-of-action-and-milestones/metadata }
     - { path: /plan-of-action-and-milestones/poam-items }
   expected: []
+links:
+  crossDocument:
+    - id: control-in-ssp
+      label: Open in the system security plan
+      field: "props[name=control-id]/value"
+      target: { documentType: SSP, version: current, idKind: oscal-control-id }

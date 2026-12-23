@@ -743,3 +743,30 @@ export function notesFor(draft: Draft, view: Obj): Draft['notes'] {
   }
   return Object.fromEntries(Object.entries(draft.notes).filter(([path]) => same(path)))
 }
+
+export const linksOf = (view: Obj) => objects(object(view.links).crossDocument)
+
+/** Fields of the details and of single values, which can lead to another file. */
+export function linkable(view: Obj): [string, string][] {
+  const found = new Map<string, string>()
+  for (const section of allSections(view)) {
+    const shown = section.layout === 'table' ? object(section.detail).fields : section.fields
+    if (!['table', 'fields', 'cards'].includes(text(section.layout))) continue
+    for (const field of objects(shown)) {
+      const path = text(field.path)
+      if (path && !found.has(path)) found.set(path, text(field.label) || path)
+    }
+  }
+  return [...found]
+}
+
+/** Change, add (one past the end) or remove (null) a link to another file. */
+export function setLink(view: Obj, at: number, link: Obj | null): Obj {
+  return edit(view, (v) => {
+    const all = linksOf(v)
+    all.splice(at, 1, ...(link ? [link] : []))
+    const links = { ...object(v.links) }
+    setIn(links, 'crossDocument', all.length > 0 ? all : undefined)
+    setIn(v, 'links', Object.keys(links).length > 0 ? links : undefined)
+  })
+}

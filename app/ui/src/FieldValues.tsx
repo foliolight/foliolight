@@ -9,7 +9,7 @@ import {
   XCircleIcon,
 } from './icons'
 import { useState } from 'react'
-import { EmbeddedFile, FileLink, ItemLink, isEmbedded } from './LinkedValues'
+import { EmbeddedFile, FileLink, ItemLink, OtherItems, isEmbedded } from './LinkedValues'
 import { Markdown } from './Markdown'
 import { CopyButton } from './parts'
 import { NOT_STATED, cellText, valueText } from './values'
@@ -127,6 +127,11 @@ export function Values({ field }: { field: Filled }) {
   const { values } = field
   if (values.length === 0) return <NotStated />
   const [only] = values
+  const plain = values.filter((v) => typeof v === 'string' || typeof v === 'number')
+  if (field.link && plain.length === values.length) {
+    const ids = [...new Set(plain.map(String))]
+    return <OtherItems link={field.link} ids={ids.map((id) => ({ id, shown: valueText(id, field) }))} />
+  }
   return <Any value={values.length === 1 && only !== undefined ? only : values} shape={field} />
 }
 

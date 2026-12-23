@@ -8,7 +8,7 @@ import { useContext, useState } from 'react'
 import { LinksContext } from './links'
 import { CopyButton } from './parts'
 import { useAnswer } from './useAnswer'
-import type { Json } from './view-types'
+import type { CrossLink, Json } from './view-types'
 import { failureText, fileSize } from './words'
 
 interface Embedded {
@@ -125,4 +125,29 @@ export function FileLink({ href }: { href: string }) {
     )
   }
   return <Address text={href} />
+}
+
+/** Identifiers of items in another file, each of which opens that file. */
+export function OtherItems(props: { link: CrossLink; ids: { id: string; shown: string }[] }) {
+  const links = useContext(LinksContext)
+  const { link, ids } = props
+  if (!links) return <>{ids.map((i) => i.shown).join(', ')}</>
+  return (
+    <span className="other-items">
+      {ids.map(({ id, shown }) => (
+        <button
+          key={id}
+          type="button"
+          className="text-button"
+          aria-label={`${shown}: ${link.label}`}
+          onClick={() => links.showOther(link, id, shown)}
+        >
+          {shown}
+        </button>
+      ))}
+      <span className="quiet" aria-hidden>
+        {link.label}
+      </span>
+    </span>
+  )
 }

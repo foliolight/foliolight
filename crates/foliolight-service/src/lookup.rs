@@ -13,7 +13,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 /// Names under which an item states its own identifier.
-const OWN: [&str; 2] = ["uuid", "id"];
+const OWN: &[&str] = &["uuid", "id"];
 const TITLES: [&str; 4] = ["title", "name", "short-name", "label"];
 /// Places to look at before giving up on an identifier used very often.
 const MAX_PLACES: usize = 50;
@@ -34,12 +34,12 @@ pub struct Lookups {
 
 /// Whether the text before a hit reads like an item naming itself, as in
 /// `"uuid": "`, `id="` or `uuid: `. A reference reads `"party-uuid": "`.
-fn defines(hit: &Hit) -> bool {
+fn defines(hit: &Hit, own: &[&str]) -> bool {
     let before: String = hit.context.chars().take(hit.from).collect();
     let before = before.trim_end_matches(['"', '\'', '>', ' ']);
     let before = before.strip_suffix([':', '=']).unwrap_or(before);
     let before = before.trim_end_matches(['"', '\'', ' ']);
-    OWN.iter().any(|name| {
+    own.iter().any(|name| {
         before.strip_suffix(name).is_some_and(|rest| {
             !rest.ends_with(|c: char| c.is_alphanumeric() || c == '-' || c == '_')
         })
@@ -47,7 +47,13 @@ fn defines(hit: &Hit) -> bool {
 }
 
 /// The way to the item at a hit, if that item really has this identifier.
-fn owner(document: &Document, hit: &Hit, id: &str) -> Answer<Option<Vec<Node>>> {
+fn owner(
+    document: &Document,
+    hit: &Hit,
+    own: &[&str],
+    same: &dyn Fn(&str) -> bool,
+) -> Answer<Option<Vec<Node>>> {
+    let names = own;
     let way = document.locate(hit.offset, hit.line)?;
     let mut way: Vec<Node> = way.into_iter().map(|(_, node)| node).collect();
     let Some(last) = way.last() else {
@@ -55,12 +61,12 @@ fn owner(document: &Document, hit: &Hit, id: &str) -> Answer<Option<Vec<Node>>> 
     };
     let own = |name: &str| {
         let local = name.rsplit(':').next().unwrap_or(name);
-        OWN.contains(&local)
+        names.contains(&local)
     };
-    if last.kind == Kind::Element && last.attributes.iter().any(|(n, v)| own(n) && v == id) {
+    if last.kind == Kind::Element && last.attributes.iter().any(|(n, v)| own(n) && same(v)) {
         return Ok(Some(way));
     }
-    if last.name.as_deref().is_some_and(own) && last.preview.as_deref() == Some(id) {
+    if last.name.as_deref().is_some_and(own) && last.preview.as_deref().is_some_and(same) {
         way.pop();
         return Ok(Some(way));
     }
@@ -119,10 +125,36 @@ pub fn lookup(document: &Document, id: &str, asked: bool) -> Answer<Value> {
     if !asked && document.len() > SEARCH_UNASKED {
         return Ok(json!({"found": null, "title": null, "address": null}));
     }
+    let Some(way) = item(document, id, OWN, &|text| text == id)? else {
+        return Ok(json!({"found": false, "title": null, "address": null}));
+    };
+    let title = match way.last() {
+        Some(item) => title(document, item)?,
+        None => None,
+    };
+    Ok(json!({"found": true, "title": title, "address": address(&way)}))
+}
+
+pub fn address(way: &[Node]) -> String {
+    let steps = way.iter().filter(|n| !n.step.is_empty());
+    steps.map(|n| format!("/{}", n.step)).collect()
+}
+
+/// The way to the first item that says it is this one, under one of the names
+/// in `own`.
+pub fn item(
+    document: &Document,
+    id: &str,
+    own: &[&str],
+    same: &dyn Fn(&str) -> bool,
+) -> Answer<Option<Vec<Node>>> {
     let mut hits = Vec::new();
     let mut each = |hit: Hit| {
+        // In `AC-20` there is no `AC-2`.
+        let after = hit.context.chars().nth(hit.from + hit.length);
+        let ends = !after.is_some_and(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'));
         // The search ignores case, and identifiers may not.
-        if defines(&hit) {
+        if ends && defines(&hit, own) {
             hits.push(hit);
         }
         if hits.len() < MAX_PLACES {
@@ -133,19 +165,12 @@ pub fn lookup(document: &Document, id: &str, asked: bool) -> Answer<Value> {
     };
     document.search(id, &mut each, &mut |_| Flow::Continue)?;
     for hit in hits {
-        if let Some(way) = owner(document, &hit, id)?
-            && let Some(item) = way.last()
-        {
-            let steps = way.iter().filter(|n| !n.step.is_empty());
-            let address: String = steps.map(|n| format!("/{}", n.step)).collect();
-            return Ok(json!({
-                "found": true,
-                "title": title(document, item)?,
-                "address": address,
-            }));
+        let way = owner(document, &hit, own, same)?;
+        if way.as_ref().is_some_and(|w| !w.is_empty()) {
+            return Ok(way);
         }
     }
-    Ok(json!({"found": false, "title": null, "address": null}))
+    Ok(None)
 }
 
 #[cfg(test)]

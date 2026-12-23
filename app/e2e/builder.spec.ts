@@ -146,6 +146,25 @@ test('another layout and back keeps the columns, and the keyboard keeps its plac
   expect(await page.evaluate(() => document.activeElement?.closest('.builder-edit') !== null)).toBe(true)
 })
 
+test('a value can lead to another file, and the link shows in the preview', async ({ app, page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await begin(app, page)
+  await page.getByRole('button', { name: '4 Details' }).click()
+  await page.getByRole('button', { name: 'Add a link to another file' }).click()
+  await page.getByLabel('From: link 1').selectOption('Severity')
+  await page.getByLabel('Words for it: link 1').fill('Open the plan')
+  await expect(page.getByLabel('To the: link 1')).toHaveValue('SSP')
+  await app.checkAccessible()
+  await page.getByRole('button', { name: '5 Save' }).click()
+  await expect(page.getByRole('button', { name: 'Save view' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Save view' }).click()
+  await expect(page.getByLabel('View', { exact: true })).toHaveValue('local/scan')
+  await page.getByRole('button', { name: 'F-001' }).click()
+  // This system has no such file, which is said plainly.
+  await page.getByRole('button', { name: 'high: Open the plan' }).click()
+  await expect(page.getByText('This system has no file of that kind in the library.')).toBeVisible()
+})
+
 test('a mistake is explained, and leaving asks first', async ({ app, page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await begin(app, page)
@@ -210,6 +229,9 @@ for (const [width, height, scale] of [
       await app.checkFit()
       await look('3')
       await next(page)
+      await page.getByRole('button', { name: 'Add a link to another file' }).click()
+      await app.checkFit()
+      await look('link')
       await page.getByRole('button', { name: 'Columns of Findings' }).click()
       await app.checkFit()
       await look('4')

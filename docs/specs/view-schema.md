@@ -2,7 +2,7 @@
 
 Status: Draft v0.1. Spec ID: `foliolight/view-schema/v1`.
 
-Read but not acted on yet: a section's `anchor` (comments, Phase 5) and `charts` (view builder, Phase 3), a column's `sort`, the `links` and `attachments` blocks (the app's own safety rules always apply), and cross-document links (8A).
+Read but not acted on yet: a section's `anchor` (comments, Phase 5) and `charts` (view builder, Phase 3), a column's `sort`, the `links` and `attachments` blocks (the app's own safety rules always apply).
 
 ## 1. Purpose
 
@@ -324,22 +324,24 @@ Review work crosses files: a POA&M item points at a control in the SSP, and an a
 ```yaml
 links:
   crossDocument:
-    - id: poam-to-ssp-control
-      label: Open control in SSP
-      field: "related-controls/*/control-id"     # FPath relative to the row or section
+    - id: control-in-ssp
+      label: Open in the system security plan
+      field: "props[name=control-id]/value"       # a field shown in details, cards or fields
       target:
         documentType: SSP                        # same CSP, resolved through the library mapping
         version: current                         # current | same-period (closest version by date)
-        idKind: oscal-control-id                 # oscal-control-id | oscal-uuid | schema-key | json-pointer
-        schema: builtin:oscal/ssp                # optional: view to open the target with
+        idKind: oscal-control-id                 # oscal-control-id | oscal-uuid | record-key | json-pointer
+        schema: builtin:oscal/ssp                # optional, for record-key: the view whose keys name the records
 ```
 
-Resolution:
+`field` is the path of a field that the view shows in the details of a row, on cards, or in a list of fields. Its values become links there. A link whose field is shown nowhere gets a warning.
 
-1. Find the target document type in the same CSP folder. Use its current version unless `same-period` is set, in which case use the version whose date is closest to (and not after) the source file's date.
-2. If that file already has a session, look up the identifier in its ID index.
-3. Otherwise, read the target file once to build its ID index. This happens only when the user selects the link, never while listing or rendering. It shows progress if it takes longer than half a second.
-4. Open the target in a new tab, scrolled to and highlighting the match. If it is not found, say so plainly ("AC-2(4) is not in the current SSP, ssp-2026-10.json") and offer to open the file anyway.
+Resolution, which starts only when someone selects a value, never while listing or rendering:
+
+1. Find the documents of the target type in the same CSP folder, through the library's rules. The current version is used, or the one a reviewer chose as current. With `same-period` it is the version whose date is closest to the source file's date and not after it. If there is none, the app says so and stays where it is.
+2. Open that file in place of this one, like any other file. **Back** returns.
+3. Search it for the item that gives itself this identifier. The search shows that it is running. Control IDs are compared in one form, so `AC-02(4)` finds `ac-2.4`.
+4. Show the item in the outline and select it. If it is not there, say so plainly ("ZZ-99 is not in this file") and offer to go back or to stay.
 
 Known limits, stated deliberately:
 

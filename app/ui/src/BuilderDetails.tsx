@@ -9,6 +9,10 @@ import {
   edit,
   editSection,
   fieldsOf,
+  linkable,
+  linksOf,
+  newId,
+  setLink,
   FORMATS,
   neededWords,
   object,
@@ -21,7 +25,8 @@ import {
   type Obj,
 } from './builder-model'
 import { More, Pick } from './BuilderLayout'
-import { FailurePanel } from './parts'
+import { TrashIcon } from './icons'
+import { FailurePanel, IconButton } from './parts'
 import { useAnswer } from './useAnswer'
 import type { Group, Json } from './view-types'
 
@@ -215,6 +220,111 @@ function Rules(props: {
   )
 }
 
+const ID_KINDS: [string, string][] = [
+  ['oscal-control-id', 'A control, such as AC-2'],
+  ['oscal-uuid', 'An item with this UUID'],
+  ['record-key', 'A record with this key'],
+  ['json-pointer', 'A place in the file'],
+]
+
+/** What the view says is offered too, even if this library has no such type. */
+const withOwn = (options: [string, string][], own: string): [string, string][] =>
+  !own || options.some(([id]) => id === own) ? options : [...options, [own, own]]
+
+/** Fields that lead to an item in another file of the same system. */
+function OtherFiles({ view, change, session }: StepProps) {
+  const { value } = useAnswer<{ id: string; label: string }[]>('otherTypes', { session })
+  const links = linksOf(view)
+  const fields = linkable(view)
+  const known = (value ?? []).filter((t) => t.id !== 'Other').map((t): [string, string] => [t.id, t.label])
+  const first = fields[0]
+  if (links.length === 0 && (!first || known.length === 0)) return null
+  return (
+    <section className="builder-page">
+      <h3>Links to other files</h3>
+      <p className="quiet">
+        A value can open another file of the same system, at the item it names. The other file is read only when
+        someone selects the value.
+      </p>
+      <ul className="cards-list">
+        {links.map((link, i) => {
+          const target = object(link.target)
+          const field = text(link.field)
+          const name = `link ${i + 1}`
+          const set = (next: Obj, key?: string) => change(setLink(view, i, { ...link, ...next }), key)
+          return (
+            <li key={text(link.id) || i}>
+              <div className="fields-row">
+                <Pick
+                  label="From"
+                  of={name}
+                  value={field}
+                  options={withOwn(fields, field)}
+                  onChange={(to) => set({ field: to })}
+                />
+                <Pick
+                  label="To the"
+                  of={name}
+                  value={text(target.documentType)}
+                  options={withOwn(known, text(target.documentType))}
+                  onChange={(to) => set({ target: { ...target, documentType: to } })}
+                />
+                <Pick
+                  label="The value names"
+                  of={name}
+                  value={text(target.idKind)}
+                  options={ID_KINDS}
+                  onChange={(to) => set({ target: { ...target, idKind: to } })}
+                />
+                <Pick
+                  label="Version"
+                  of={name}
+                  value={text(target.version) || 'current'}
+                  options={[
+                    ['current', 'The current one'],
+                    ['same-period', 'From the same time as this file'],
+                  ]}
+                  onChange={(to) => set({ target: { ...target, version: to } })}
+                />
+                <div className="field">
+                  <label htmlFor={`link-${i}-label`}>Words for it</label>
+                  <input
+                    id={`link-${i}-label`}
+                    aria-label={`Words for it: ${name}`}
+                    placeholder={`Open in ${text(target.documentType)}`}
+                    value={text(link.label)}
+                    onChange={(e) => {
+                      const next: Obj = { ...link }
+                      setIn(next, 'label', e.target.value)
+                      change(setLink(view, i, next), `link ${i}`)
+                    }}
+                  />
+                </div>
+                <IconButton small label={`Remove ${name}`} onClick={() => change(setLink(view, i, null))}>
+                  <TrashIcon aria-hidden />
+                </IconButton>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {first && known[0] && (
+        <button
+          type="button"
+          className="button small"
+          onClick={() => {
+            const id = newId('link', links.map((l) => text(l.id)))
+            const target = { documentType: known[0]?.[0] ?? '', version: 'current', idKind: 'oscal-control-id' }
+            change(setLink(view, links.length, { id, field: first[0], target }))
+          }}
+        >
+          Add a link to another file
+        </button>
+      )}
+    </section>
+  )
+}
+
 const listOf = (value: Json | undefined): Json[] => (Array.isArray(value) ? value : value === undefined ? [] : [value])
 
 /** How values are written, and which files the view is for. */
@@ -282,6 +392,8 @@ export function DetailsStep(props: StepProps) {
           />
         )}
       </section>
+
+      <OtherFiles {...props} />
 
       <section className="builder-page">
         <h3>Which files it is for</h3>

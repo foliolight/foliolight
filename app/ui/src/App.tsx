@@ -23,8 +23,10 @@ import {
 import { LibraryPanel, isDocument } from './LibraryPanel'
 import { LinksContext, type Links } from './links'
 import type { Pending } from './review-types'
+import { ask } from './useAnswer'
+import type { CrossLink } from './view-types'
 import { PendingNotice, ReviewFiles } from './ReviewFiles'
-import { FailurePanel, IconButton } from './parts'
+import { FailurePanel, IconButton, Notice } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import type { About, Entry, Node, Place, Settings, Status } from './types'
 import { canWrite, useComments } from './useComments'
@@ -36,6 +38,13 @@ type Layout = 'three-pane' | 'two-pane' | 'one-pane' | 'stacked'
 
 interface Shown extends Place {
   attachment: boolean
+}
+
+interface Sought extends Place {
+  id: string
+  name: string
+  link: CrossLink
+  missing: boolean
 }
 
 /** Which panels fit. The widths follow the text size. */
@@ -207,6 +216,8 @@ export function App() {
   // Where the record beside the table is. The table itself knows only its row.
   const [recordPlace, setRecordPlace] = useState<{ address: string; title: string } | null>(null)
   const [firstNotice, setFirstNotice] = useState(false)
+  // An item to go to in a file that is being opened.
+  const [sought, setSought] = useState<Sought | null>(null)
   // The file opened next is a sample for a new view.
   const buildNext = useRef(false)
   const findRef = useRef<HTMLInputElement>(null)
@@ -277,6 +288,7 @@ export function App() {
     setSourceLine(null)
     setStatus(null)
     setHashOpen(false)
+    setSought((s) => (s && s.library === shown?.library && s.path === shown.path ? s : null))
     setBuilding(buildNext.current ? { from: null, add: false } : null)
     buildNext.current = false
   }, [shown])
@@ -333,9 +345,44 @@ export function App() {
               setDrawer(null)
             },
             showFile: (library, path) => show({ library, path, attachment: !isDocument(path) }),
+            showOther: async (link, id, name) => {
+              try {
+                setProblem(null)
+                const { documentType, samePeriod } = link
+                const place = await call<Place>('otherFile', { session, documentType, samePeriod })
+                setSought({ ...place, id, name, link, missing: false })
+                show({ ...place, attachment: false })
+              } catch (error) {
+                setProblem(asProblem(error))
+              }
+            },
           },
     [building, session, show],
   )
+
+  const isSoughtHere = !!sought && shown?.library === sought.library && shown.path === sought.path
+  const canSeek = isSoughtHere && !sought.missing && status?.path === sought.path && status.phase === 'ready'
+  useEffect(() => {
+    if (!canSeek || session === null) return
+    let stop = false
+    const { id, link } = sought
+    ask<{ address: string | null }>('otherItem', { session, id, idKind: link.idKind, view: link.view })
+      .then(({ address }) => {
+        if (stop) return
+        setSought(address === null ? { ...sought, missing: true } : null)
+        if (address === null) return
+        setTab('outline')
+        setOutlinePlace((p) => ({ address, ask: (p?.ask ?? 0) + 1 }))
+      })
+      .catch((error) => {
+        if (stop) return
+        setSought(null)
+        setProblem(asProblem(error))
+      })
+    return () => {
+      stop = true
+    }
+  }, [canSeek, session, sought])
 
   // Another file would throw away the view being made, so there is no way to
   // one until the builder is closed. It also needs the room.
@@ -588,6 +635,30 @@ export function App() {
 
           <main className="pane viewer" data-part>
             {problem && <div className="notices">{failed}</div>}
+            {isSoughtHere && !inReview && (
+              <div className="notices" aria-live="polite">
+                {sought.missing ? (
+                  <Notice
+                    tone="warning"
+                    title={`${sought.name} is not in this file`}
+                    actions={
+                      <>
+                        <button type="button" className="button" onClick={() => go(-1)}>
+                          Go back
+                        </button>
+                        <button type="button" className="button" onClick={() => setSought(null)}>
+                          Stay here
+                        </button>
+                      </>
+                    }
+                  >
+                    <p>{`You came from "${sought.link.label}". The file is open so that you can look for yourself.`}</p>
+                  </Notice>
+                ) : (
+                  status?.phase === 'ready' && <p>{`Looking for ${sought.name}...`}</p>
+                )}
+              </div>
+            )}
             {inReview && (
               <ReviewFiles
                 key={current.id}

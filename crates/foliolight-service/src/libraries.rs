@@ -108,7 +108,7 @@ type FileKey = (PathBuf, u64, Option<Millis>);
 pub struct Dates(Mutex<HashMap<FileKey, Option<Millis>>>);
 
 impl Dates {
-    fn of(&self, path: PathBuf, entry: &Entry, limits: &Limits) -> Option<Millis> {
+    pub fn of(&self, path: PathBuf, entry: &Entry, limits: &Limits) -> Option<Millis> {
         let key = (path, entry.size, entry.modified);
         let known = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let found = known().get(&key).copied();

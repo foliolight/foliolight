@@ -17,6 +17,7 @@ mod images;
 pub mod inspect;
 mod libraries;
 mod lookup;
+mod others;
 mod pack_calls;
 pub mod packs;
 mod review;
@@ -236,6 +237,7 @@ impl Service {
                 let args: Lookup = read(args)?;
                 lookup::remembered(&session.lookups, &document, &args.id, args.asked)
             }
+            "otherTypes" | "otherFile" | "otherItem" => self.other_call(command, args),
             "openOutside" => self.open_outside(&read(args)?),
             "reveal" => {
                 let args: InLibrary = read(args)?;

@@ -330,6 +330,17 @@ impl Rules {
         rule.and_then(|r| r.label.as_deref()).unwrap_or(id)
     }
 
+    /// Every document type the rules know, with its label.
+    pub fn document_types(&self) -> Vec<(&str, &str)> {
+        let mut found: Vec<(&str, &str)> = Vec::new();
+        for rule in &self.types {
+            if !found.iter().any(|(id, _)| *id == rule.id) {
+                found.push((&rule.id, self.type_label(&rule.id)));
+            }
+        }
+        found
+    }
+
     fn matching(&self, inside: &[&str]) -> impl Iterator<Item = &TypeRule> {
         let path = inside.join("/");
         let name = normalize(inside.last().copied().unwrap_or(""));

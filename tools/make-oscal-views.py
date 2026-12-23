@@ -246,6 +246,14 @@ def view(name: str, xml: bool) -> str:
     fit += "  expected: []\n"
     if xml:
         made = for_xml(made, about["model"])
+    if "control" in about:
+        field = "prop[@name=control-id]/@value" if xml else about["control"]
+        fit += (
+            "links:\n  crossDocument:\n    - id: control-in-ssp\n"
+            + "      label: Open in the system security plan\n"
+            + f'      field: "{field}"\n'
+            + "      target: { documentType: SSP, version: current, idKind: oscal-control-id }\n"
+        )
     made = (made + fit).replace("ROOT", about["model"])
     return (
         HEADER

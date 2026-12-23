@@ -133,6 +133,22 @@ const FAILURES: Record<string, [string, string]> = {
     'The file could not be written.',
     'If it is open in another application, close it there and try again.',
   ],
+  'other-loose': [
+    'This file is not in the folder of a system, so there is no other file to look in.',
+    'Add the folder that holds the packages as a library.',
+  ],
+  'other-none': [
+    'This system has no file of that kind in the library.',
+    'If it has one, say what its folder holds in the library panel.',
+  ],
+  'other-none-then': [
+    'This system has no file of that kind from the same time or before.',
+    'Look at its files in the library panel.',
+  ],
+  'other-no-view': [
+    'No view says how records are named in that file, so the record cannot be found.',
+    'Use Find to look for it.',
+  ],
   'no-view': ['This view is not installed any more.', 'Choose another view for this file.'],
   'settings-not-saved': [
     'Foliolight has no folder to keep your views in.',

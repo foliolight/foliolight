@@ -157,6 +157,15 @@ fn name_key(name: &str, rules: &Versioning) -> Option<NameKey> {
     }
 }
 
+/// The best date there is for a file by itself, for comparing files of
+/// different kinds.
+pub fn date_of(file: &Candidate) -> Option<Millis> {
+    let stem = file.name.rsplit_once('.').map_or(&*file.name, |(s, _)| s);
+    file.document_date
+        .or_else(|| name_date(stem))
+        .or(file.modified)
+}
+
 /// Put files in order, newest first.
 pub fn order(files: &[Candidate], rules: &Versioning) -> Order {
     let use_document = matches!(rules.strategy, Strategy::Auto | Strategy::DocumentDate);

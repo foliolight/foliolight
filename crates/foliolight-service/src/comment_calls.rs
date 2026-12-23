@@ -22,6 +22,7 @@ use foliolight_core::dates::to_iso;
 use foliolight_core::export::file_name;
 use foliolight_core::fpath::Path as FPath;
 use foliolight_core::library::COMMENTS_FILE;
+use foliolight_core::view::View;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -245,6 +246,23 @@ fn same<'s>(
     }
 }
 
+/// The records of a view that have a key, and the path of that key in each.
+pub(crate) fn key_paths(view: &View) -> Vec<(FPath, FPath)> {
+    let keys = view.datasets.iter().filter_map(|dataset| {
+        let key = dataset.key.as_ref()?;
+        let field = dataset.definition.fields.iter().find(|f| f.id == *key)?;
+        let path = match &field.origin {
+            Origin::Path(path) => path.clone(),
+            Origin::Column(name) => {
+                let name = name.replace('\\', "\\\\").replace('"', "\\\"");
+                FPath::parse(&format!("\"{name}\"")).ok()?
+            }
+        };
+        Some((dataset.definition.source.clone(), path))
+    });
+    keys.collect()
+}
+
 impl Service {
     pub(crate) fn comment_call(&self, command: &str, args: Value) -> Answer<Value> {
         let session = self.session(&args)?;
@@ -371,24 +389,7 @@ impl Service {
             let (_, matching) = suit(&shelf, &document, name, at.home.document_type.as_deref())?;
             views = matching;
         }
-        let mut keys: Vec<(FPath, FPath)> = Vec::new();
-        for dataset in views.iter().flat_map(|v| &v.view.datasets) {
-            let fields = &dataset.definition.fields;
-            let key = dataset.key.as_ref();
-            let key = key.and_then(|k| fields.iter().find(|f| f.id == *k));
-            let path = match key.map(|k| &k.origin) {
-                Some(Origin::Path(path)) => path.clone(),
-                Some(Origin::Column(name)) => {
-                    let name = name.replace('\\', "\\\\").replace('"', "\\\"");
-                    let Ok(path) = FPath::parse(&format!("\"{name}\"")) else {
-                        continue;
-                    };
-                    path
-                }
-                None => continue,
-            };
-            keys.push((dataset.definition.source.clone(), path));
-        }
+        let keys: Vec<_> = views.iter().flat_map(|v| key_paths(&v.view)).collect();
         let keyed: Vec<_> = keys
             .iter()
             .map(|(source, key)| Keyed { source, key })

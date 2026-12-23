@@ -63,7 +63,36 @@
       "type": "object",
       "properties": { "kind": { "type": "string" }, "file": { "type": "string" } }
     },
-    "links": { "type": "object" },
+    "links": {
+      "type": "object",
+      "properties": {
+        "remoteUrls": { "type": "string" },
+        "localFiles": { "type": "string" },
+        "crossDocument": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["id", "field", "target"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "field": { "type": "string" },
+              "target": {
+                "type": "object",
+                "required": ["documentType", "idKind"],
+                "properties": {
+                  "documentType": { "type": "string" },
+                  "version": { "enum": ["current", "same-period"] },
+                  "idKind": { "enum": ["oscal-control-id", "oscal-uuid", "record-key", "json-pointer"] },
+                  "schema": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "attachments": { "type": "object" },
     "fit": {
       "type": "object",

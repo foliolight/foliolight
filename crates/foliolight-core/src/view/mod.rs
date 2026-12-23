@@ -156,6 +156,24 @@ pub struct Shown {
     pub path: FPath,
     #[serde(flatten)]
     pub shape: Shape,
+    /// The values are identifiers of items in another file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<CrossLink>,
+}
+
+/// How to find what an identifier stands for in another file of the same
+/// system. Nothing is looked for until someone selects it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrossLink {
+    pub label: String,
+    /// The kind of document to look in, such as SSP.
+    pub document_type: String,
+    /// The version closest in time and not newer, not the current one.
+    pub same_period: bool,
+    pub id_kind: IdKind,
+    /// The view whose key fields say which record is meant.
+    pub view: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -226,6 +244,12 @@ names!(Tone {
     Warning = "warning",
     Danger = "danger",
     Info = "info",
+});
+names!(IdKind {
+    #[default] ControlId = "oscal-control-id",
+    Uuid = "oscal-uuid",
+    Key = "record-key",
+    Pointer = "json-pointer",
 });
 names!(Width {
     Narrow = "narrow",
