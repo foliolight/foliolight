@@ -12,7 +12,9 @@ use crate::tables::{conditions, now, unknown};
 use crate::{Service, read, shelf};
 use foliolight_core::condition::Condition;
 use foliolight_core::config::{Binding, BindingMatch};
-use foliolight_core::dataset::{Cell, Field, Group, GroupKind, Grouping, Measure, Table};
+use foliolight_core::dataset::{
+    Bucket, Cell, Field, FieldType, Group, GroupKind, Grouping, Measure, Table,
+};
 use foliolight_core::detect::{Difference, Findings, Recognition};
 use foliolight_core::document::{Document, Format};
 use foliolight_core::fpath::Path as FPath;
@@ -29,6 +31,10 @@ use std::sync::Arc;
 const MAX_ROWS: usize = 500;
 /// Groups shown for one field. The rest are counted together.
 const MAX_GROUPS: usize = 200;
+/// Bars for one column of a table. The rest are counted together.
+const MAX_BARS: usize = 20;
+/// Months or quarters side by side before a longer period is used.
+const MAX_PERIODS: usize = 24;
 /// Values shown for one label, and items in one list or set of cards.
 const MAX_VALUES: usize = 200;
 /// Embedded files read out of one record.
@@ -45,6 +51,18 @@ struct OfSection {
     section: String,
     #[serde(default)]
     filters: Vec<Value>,
+}
+
+/// The records of a table, counted by one of its columns.
+#[derive(Deserialize)]
+struct ChartAsked {
+    view: String,
+    dataset: String,
+    field: String,
+    #[serde(default)]
+    filters: Vec<Value>,
+    #[serde(default)]
+    search: String,
 }
 
 #[derive(Deserialize)]
@@ -126,7 +144,6 @@ fn group(found: &Group) -> Value {
 }
 
 fn field_type(field: &Field) -> &'static str {
-    use foliolight_core::dataset::FieldType;
     match field.kind {
         FieldType::Text | FieldType::Family | FieldType::Distinct => "text",
         FieldType::Number | FieldType::Count => "number",
@@ -332,12 +349,10 @@ pub fn waiting(read: u64) -> Value {
     json!({ "waiting": true, "read": read })
 }
 
-/// Rows a question selects, in order.
-pub fn select(table: &Table, dataset: &Dataset, asked: &RowsAsked) -> Answer<Vec<u32>> {
-    let mut mask = table
-        .select(&conditions(&asked.filters)?)
-        .map_err(unknown)?;
-    let text = asked.search.trim();
+/// Which rows pass the filters and hold the text searched for.
+fn passing(table: &Table, dataset: &Dataset, filters: &[Value], search: &str) -> Answer<Vec<bool>> {
+    let mut mask = table.select(&conditions(filters)?).map_err(unknown)?;
+    let text = search.trim();
     if !text.is_empty() {
         let fields = dataset.definition.fields.iter().map(|f| f.id.as_str());
         let derived = dataset.definition.derived.iter().map(|d| d.id.as_str());
@@ -347,6 +362,12 @@ pub fn select(table: &Table, dataset: &Dataset, asked: &RowsAsked) -> Answer<Vec
             *slot &= fits;
         }
     }
+    Ok(mask)
+}
+
+/// Rows a question selects, in order.
+pub fn select(table: &Table, dataset: &Dataset, asked: &RowsAsked) -> Answer<Vec<u32>> {
+    let mask = passing(table, dataset, &asked.filters, &asked.search)?;
     let group = asked.group.as_ref().map(|f| (f.as_str(), false));
     let sort = asked.sort.as_ref().map(|(f, down)| (f.as_str(), *down));
     let sort: Vec<_> = group.into_iter().chain(sort).collect();
@@ -440,6 +461,7 @@ impl Service {
             "view" => self.view(&session, &read::<OfView>(args)?.view),
             "rows" => self.rows(&session, &read(args)?),
             "values" => self.values(&session, &read(args)?),
+            "chart" => self.chart(&session, &read(args)?),
             "dashboard" => self.dashboard(&session, &read(args)?),
             "record" => self.record(&session, &read(args)?),
             "section" => self.section(&session, &read(args)?),
@@ -625,6 +647,50 @@ impl Service {
         Ok(json!({
             "groups": groups.iter().take(MAX_GROUPS).map(group).collect::<Vec<_>>(),
             "more": groups.len().saturating_sub(MAX_GROUPS),
+        }))
+    }
+
+    /// Answers like one chart of a dashboard, for the records a table shows.
+    fn chart(&self, session: &Session, asked: &ChartAsked) -> Answer<Value> {
+        let shelf = self.shelf_for(session, &asked.view);
+        let view = find_view(&shelf, &asked.view)?;
+        let dataset = find_dataset(view, &asked.dataset)?;
+        let table = match self.table(session, view, dataset)? {
+            Ok(table) => table,
+            Err(read) => return Ok(waiting(read)),
+        };
+        let mask = passing(&table, dataset, &asked.filters, &asked.search)?;
+        let count = |bucket| {
+            let by = Grouping {
+                field: asked.field.clone(),
+                bucket,
+                order: Vec::new(),
+            };
+            let groups = table.groups(&mask, &by, None, &Measure::Count);
+            groups.map_err(unknown)
+        };
+        let mut fields = dataset.definition.fields.iter();
+        let is_date = fields.any(|f| f.id == asked.field && f.kind == FieldType::Date);
+        let groups = if is_date {
+            // The finest period that still fits, so no stretch of time is cut.
+            let mut found = count(Some(Bucket::Month))?;
+            for bucket in [Bucket::Quarter, Bucket::Year] {
+                if found.len() > MAX_PERIODS {
+                    found = count(Some(bucket))?;
+                }
+            }
+            found
+        } else {
+            count(None)?
+        };
+        let most = if is_date { MAX_GROUPS } else { MAX_BARS };
+        let left: usize = groups.iter().skip(most).map(|g| g.rows).sum();
+        Ok(json!({
+            "rows": mask.iter().filter(|m| **m).count(),
+            "total": table.len(),
+            "groups": groups.iter().take(most).map(group).collect::<Vec<_>>(),
+            "left": {"groups": groups.len().saturating_sub(most), "rows": left},
+            "counts": true,
         }))
     }
 

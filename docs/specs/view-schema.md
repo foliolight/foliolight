@@ -268,7 +268,7 @@ Behavior:
 - A view with a dashboard but no table of the same records is given a plain table, "Records", with a column for every field, so every number still opens what it counts.
 - Every chart has a "Show as table" toggle with the same numbers. Colors come from a fixed palette that is safe for color-vision deficiencies, and categories are also labeled directly.
 - A document that lacks some fields still renders. A chart whose field the file does not have says "Not stated in any of N records" rather than failing the page.
-- **Ad hoc charts**: any table column has "Chart this column," which builds a bar chart for the current filter without editing a schema. "Save to view" adds it to the user's copy of the schema.
+- **Ad hoc charts**: any table has "Chart this column," which counts the records the table shows by one of its columns, without editing a schema. To keep such a chart, add it to a view in the view builder.
 - Charts count and group what is in the file. They do not compute scores, risk ratings, or compliance results.
 - Export: copy the chart's numbers as CSV or Markdown. Exporting chart images is not planned for v1.
 

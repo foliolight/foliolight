@@ -61,7 +61,9 @@ export class App {
       for (const e of document.querySelectorAll<HTMLElement>('button, h1, h2, h3, label, .notice, input, select')) {
         const box = e.getBoundingClientRect()
         if (box.width === 0 || e.closest('.sr-only, .lines')) continue
-        if (box.right > page.clientWidth + 1 || box.left < -1) found.push(e.outerHTML.slice(0, 120))
+        // A wide table scrolls inside its own frame, so its headings may be further along.
+        const frame = e.closest('.table-scroll')
+        if (!frame && (box.right > page.clientWidth + 1 || box.left < -1)) found.push(e.outerHTML.slice(0, 120))
         const cut = e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis'
         if (cut && e.tagName === 'BUTTON') found.push(`cut: ${e.outerHTML.slice(0, 120)}`)
       }

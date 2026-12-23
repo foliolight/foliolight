@@ -3,9 +3,10 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { asProblem, type Problem } from './api'
+import { ColumnChart } from './Dashboard'
 import type { Exported } from './ExportDialog'
 import { CellValue } from './FieldValues'
-import { CaretDownIcon, CaretUpIcon, DownloadSimpleIcon, FunnelIcon, XIcon } from './icons'
+import { CaretDownIcon, CaretUpIcon, ChartBarIcon, DownloadSimpleIcon, FunnelIcon, XIcon } from './icons'
 import { FailurePanel, IconButton } from './parts'
 import { ask, useAnswer } from './useAnswer'
 import type { Terms } from './values'
@@ -24,10 +25,12 @@ export interface TableAsk {
   picked: Record<string, Filter>
   search: string
   sort: [string, boolean] | null
+  /** The column shown as a chart above the table. */
+  chart: string | null
 }
 
 export function freshAsk(section: Section, given: Filter[] | null = null): TableAsk {
-  return { given, picked: {}, search: '', sort: section.sort ?? null }
+  return { given, picked: {}, search: '', sort: section.sort ?? null, chart: null }
 }
 
 interface Loaded {
@@ -132,6 +135,12 @@ function Heading(props: { column: Column; sort: TableAsk['sort']; onSort: (sort:
   )
 }
 
+/** The column most likely to say something as a chart: not one that names each record. */
+function chartable(columns: Column[], terms: Terms): string {
+  const other = columns.find((c) => c.field !== terms.dataset.key && c.width !== 'wide')
+  return (other ?? columns[0])?.field ?? ''
+}
+
 export function DataTable(props: {
   session: number
   view: string
@@ -139,6 +148,9 @@ export function DataTable(props: {
   terms: Terms
   /** The table has the page to itself and scrolls inside it. */
   alone: boolean
+  asTables: boolean
+  /** Whether a heading of the section stands above the table. */
+  under: boolean
   onExport: ((what: Exported) => void) | undefined
   asked: TableAsk
   onAsk: (asked: TableAsk) => void
@@ -149,6 +161,7 @@ export function DataTable(props: {
   const columns = Array.isArray(section.columns) ? section.columns : []
   const dataset = terms.dataset.id
   const [open, setOpen] = useState(false)
+  const chartId = useId()
   const [text, setText] = useState(asked.search)
   const group = section.groupBy ?? null
   const filters = [
@@ -177,7 +190,7 @@ export function DataTable(props: {
 
   const reset = () => {
     setText('')
-    onAsk({ ...freshAsk(section), sort: asked.sort })
+    onAsk({ ...freshAsk(section), sort: asked.sort, chart: asked.chart })
   }
   const move = (event: React.KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
@@ -211,6 +224,14 @@ export function DataTable(props: {
   const shown = loaded?.rows.length ?? 0
   const narrowed = !!loaded && total < loaded.all
   const { onExport } = props
+  // What narrows the table apart from a choice in this field, so that the
+  // other values of the field stay on offer.
+  const others = (field: string) => [
+    ...(asked.given ?? (section.filter ? [section.filter] : [])),
+    ...Object.entries(asked.picked).flatMap(([other, filter]) => (other === field ? [] : [filter])),
+  ]
+  const { chart } = asked
+  const chartLabel = columns.find((c) => c.field === chart)?.label ?? ''
   const save = () => {
     const own = asked.given || !section.filter ? [] : [terms.filter(section.filter)]
     const added = [...chips.map((c) => c.text), ...(search.trim() ? [`contains "${search.trim()}"`] : [])]
@@ -246,6 +267,17 @@ export function DataTable(props: {
             Filters
           </button>
         )}
+        {columns.length > 0 && (
+          <button
+            type="button"
+            className="button small"
+            aria-expanded={chart !== null}
+            onClick={() => onAsk({ ...asked, chart: chart === null ? chartable(columns, terms) : null })}
+          >
+            <ChartBarIcon aria-hidden />
+            Chart
+          </button>
+        )}
         <span className="table-count" role="status">
           {loaded &&
             (narrowed
@@ -269,10 +301,7 @@ export function DataTable(props: {
               terms={terms}
               field={field}
               value={asked.picked[field]}
-              filters={[
-                ...(asked.given ?? (section.filter ? [section.filter] : [])),
-                ...Object.entries(asked.picked).flatMap(([other, filter]) => (other === field ? [] : [filter])),
-              ]}
+              filters={others(field)}
               onPick={(filter) => {
                 const picked = { ...asked.picked }
                 if (filter) picked[field] = filter
@@ -281,6 +310,46 @@ export function DataTable(props: {
               }}
             />
           ))}
+        </div>
+      )}
+      {chart !== null && (
+        <div className="column-chart">
+          <div className="picker">
+            <label htmlFor={chartId}>Chart this column</label>
+            <select id={chartId} value={chart} onChange={(event) => onAsk({ ...asked, chart: event.target.value })}>
+              {columns.map((c) => (
+                <option key={c.field} value={c.field}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <ColumnChart
+            session={session}
+            view={view}
+            terms={terms}
+            field={chart}
+            label={chartLabel}
+            filters={others(chart)}
+            search={search}
+            asTables={props.asTables}
+            under={props.under}
+            onPick={(filter) => onAsk({ ...asked, picked: { ...asked.picked, [chart]: filter } })}
+            onExport={
+              onExport &&
+              ((numbers) =>
+                onExport({
+                  name: `${section.label || terms.dataset.label} by ${chartLabel}`,
+                  filters: [
+                    ...others(chart).map((f) => terms.filter(f)),
+                    ...(search.trim() ? [`contains "${search.trim()}"`] : []),
+                  ],
+                  short: '',
+                  rows: numbers.rows.length,
+                  chart: numbers,
+                }))
+            }
+          />
         </div>
       )}
       {(chips.length > 0 || (asked.given !== null && !!section.filter)) && (

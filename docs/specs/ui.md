@@ -146,7 +146,8 @@ Fixed           ####################### 500   Not stated    #              7
 - Every tile, bar, slice, and number in a chart table can be selected. It opens the page that lists those records, filtered to match. Each filter shows as a chip with its own remove button, and **Show all records** clears them. On a tab that lists only some records, the button is **Clear filters** and returns to those.
 - **Show all as tables** turns every chart into a table, and the choice is remembered. Each chart also has its own button to switch, and an **Export** button that writes the numbers shown (see [export](export.md)). Ctrl+Shift+E exports the table or chart that has the focus.
 - A chart whose field the file does not have says "Not stated in any of N records".
-- Charts are edited in the [view builder](#5-schema-builder). **Chart this column** is not built yet.
+- Charts are edited in the [view builder](#5-schema-builder).
+- **Chart** above a table counts its records by one column, chosen under **Chart this column**, without changing the view. It follows the filters and the search of the table. Dates are counted by month, or by quarter or year when there are many. More than 20 values are put together as "N other values". Selecting a bar narrows the table to its records, and the other bars stay.
 
 Chart accessibility:
 

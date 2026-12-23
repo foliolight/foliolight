@@ -176,6 +176,8 @@ export function DocumentView(props: {
           section={section}
           terms={own}
           alone={alone}
+          under={!!named || depth > 0}
+          asTables={props.asTables}
           onExport={onExport}
           asked={ask?.asked ?? freshAsk(section)}
           onAsk={(asked) =>

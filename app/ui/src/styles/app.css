@@ -1584,6 +1584,41 @@ kbd {
   overflow: auto;
 }
 
+/* The chart scrolls by itself, so the table below always keeps some room. */
+.column-chart {
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  max-height: max(45vh, calc(16rem * var(--text-scale)));
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+}
+
+.column-chart > .picker {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.column-chart > .card {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.alone .column-chart {
+  flex: none;
+}
+
+/* Room for both. The page scrolls when the window is too low for that. */
+.view-section.fill:has(.column-chart) {
+  min-height: calc(max(45vh, 16rem * var(--text-scale)) + 18rem * var(--text-scale));
+}
+
 .alone .table-scroll {
   flex: 0 1 auto;
   max-height: none;

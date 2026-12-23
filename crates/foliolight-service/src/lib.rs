@@ -240,8 +240,8 @@ impl Service {
             | "removeView" => self.builder_call(command, args),
             "packs" | "packLook" | "packInstall" | "packRemove" | "packFolderAdd"
             | "packFolderRemove" => self.pack_call(command, args),
-            "views" | "bindView" | "view" | "rows" | "values" | "dashboard" | "record"
-            | "section" | "structure" => self.view_call(command, args),
+            "views" | "bindView" | "view" | "rows" | "values" | "chart" | "dashboard"
+            | "record" | "section" | "structure" => self.view_call(command, args),
             "reviewPending" | "reviewStart" | "reviewStatus" | "reviewCancel" | "reviewDecide"
             | "reviewConfirm" | "reviewSkip" => self.review_call(command, args),
             "export" | "exportAnyway" | "exportStatus" | "exportCancel" | "exportReveal" => {

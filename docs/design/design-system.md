@@ -324,7 +324,7 @@ Under `@media (forced-colors: active)`:
 | Filter menu | `Funnel` | `regular` | Table / dashboard filters |
 | Sort ascending / descending | `SortAscending` / `SortDescending` | `regular` | Table column headers |
 | Show as table | `Table` | `regular` | Chart toolbar toggle |
-| Show as chart / Chart this column | `ChartBar` | `regular` | Table column menu, chart toggle |
+| Show as chart / Chart this column | `ChartBar` | `regular` | Table toolbar, chart toggle |
 | Edit charts / View builder | `SlidersHorizontal` | `regular` | Dashboard and view builder actions |
 | Comments | `ChatText` | `regular` | Side panel tab, comment indicator |
 | Add item / comment | `Plus` | `regular` | Add comment, add widget |
@@ -372,7 +372,7 @@ Non-blocking inline banner between view tabs and viewer content (or at top of li
 - **States:** Expanded, Dismissed (never shown again if user chose "Don't show this again for these fields"), Stacked (action buttons wrap cleanly).
 
 ### 10.5 Data Table (`role="grid"` or native `<table>` for static small tables)
-- **Structure:** Optional filter/group toolbar, horizontal scroll container (`overflow-x: auto` inside the viewer, never the page), sticky header (`--bg-surface-subtle`, `--row-height-table-header`, sortable headers with `aria-sort` and column menu including "Chart this column"), rows (`--row-height-table`, `1px solid var(--border-subtle)`), footer (`Rows 1 to 50 of 325`, `Accessible full list` toggle for `< 5,000` rows, `Export...`, `Load more`).
+- **Structure:** Optional filter/group toolbar, horizontal scroll container (`overflow-x: auto` inside the viewer, never the page), sticky header (`--bg-surface-subtle`, `--row-height-table-header`, sortable headers with `aria-sort`), rows (`--row-height-table`, `1px solid var(--border-subtle)`), footer (`Rows 1 to 50 of 325`, `Accessible full list` toggle for `< 5,000` rows, `Export...`, `Load more`).
 - **Numbers:** All numeric, date, and ID columns use `tabular-nums`. Missing values display `Not stated` in `--text-muted` (never blank zero or invented value).
 - **States:** Default, Hover (`--bg-surface-hover`), Selected row (`--accent-selection-bg` + 3px left `--accent-border`), Focused cell (inset 2px `--focus-ring`), Sorted (`SortAscending` / `SortDescending`), Filtered (active filter chips above table), Empty filter result (plain message + `Reset filters`), Loading page.
 

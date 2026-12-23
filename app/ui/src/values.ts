@@ -73,7 +73,7 @@ export class Terms {
       if (section.dataset === dataset.id) {
         for (const w of section.widgets ?? []) {
           learn(w.group, w.labels)
-          learn(w.then, w.thenLabels)
+          learn(w.then ?? null, w.thenLabels)
         }
         if (Array.isArray(section.columns)) {
           for (const c of section.columns) learn(c.field, c.labels)

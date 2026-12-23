@@ -534,6 +534,68 @@ function Card(props: {
   )
 }
 
+/** The records of a table counted by one of its columns, without changing the view. */
+export function ColumnChart(props: {
+  session: number
+  view: string
+  terms: Terms
+  field: string
+  label: string
+  filters: Filter[]
+  search: string
+  asTables: boolean
+  onExport: ((chart: NonNullable<Exported['chart']>) => void) | undefined
+  under: boolean
+  /** Show only the records behind one bar. */
+  onPick: (filter: Filter) => void
+}) {
+  const { terms, field, label } = props
+  const [turned, setTurned] = useState(false)
+  const args = { session: props.session, view: props.view, dataset: terms.dataset.id, field }
+  const answer = useAnswer<WidgetAnswer>('chart', { ...args, filters: props.filters, search: props.search }, field)
+  if (answer.problem) {
+    return <FailurePanel title="Cannot count these records" code={answer.problem.code} detail={answer.problem.detail} />
+  }
+  const found = answer.value
+  if (!found) {
+    return (
+      <p className="quiet" role="status">
+        Counting records...
+      </p>
+    )
+  }
+  if (found.rows > 0 && found.groups?.every((g) => g.kind === 'not-stated')) {
+    return <p className="quiet">{`${label} is not stated in any of ${records(found.rows)}.`}</p>
+  }
+  const widget: Widget = {
+    type: terms.field(field)?.type === 'date' ? 'timeline' : 'bar',
+    label: `Records by ${label}`,
+    note: '',
+    tone: 'neutral',
+    filter: null,
+    ofTotal: false,
+    group: field,
+    labels: [],
+    thenLabels: [],
+    columns: [],
+    span: 1,
+  }
+  return (
+    <Card
+      widget={widget}
+      answer={found}
+      terms={terms}
+      span={1}
+      asTable={props.asTables !== turned}
+      onAsTable={() => setTurned(!turned)}
+      onExport={props.onExport}
+      open={(filter) => filter && props.onPick(filter)}
+      onRow={() => undefined}
+      under={props.under}
+    />
+  )
+}
+
 const TILE_ICONS = { danger: XCircleIcon, warning: WarningIcon }
 
 /** A tile with no `open` has no records to show, so it is not a button. */

@@ -559,3 +559,65 @@ fn elements_with_only_attributes_are_not_blank() {
         "{record:#}"
     );
 }
+
+#[test]
+fn a_column_is_counted_for_the_records_a_table_shows() {
+    let row = |i: u32| {
+        json!({
+            "kind": format!("Kind {}", i % 30), "even": i.is_multiple_of(2),
+            "day": format!("{}-{:02}-15", 2020 + i % 4, 1 + i % 12),
+        })
+    };
+    let mut rows: Vec<Value> = (0..240).map(row).collect();
+    rows.push(json!({}));
+    let view = json!({
+        "apiVersion": "foliolight/view-schema/v1", "kind": "ViewSchema",
+        "metadata": {"id": "user/rows", "name": "Rows", "version": "1.0.0"},
+        "match": {"formats": ["json"], "all": [{"rootKey": "rows"}]},
+        "datasets": [{"id": "rows", "label": "Rows", "source": "/rows/*", "fields": {
+            "kind": {"path": "kind"}, "even": {"path": "even", "type": "boolean"},
+            "day": {"path": "day", "type": "date"},
+        }}],
+        "sections": [{"id": "t", "label": "Rows", "layout": "table", "dataset": "rows",
+            "columns": [{"field": "kind", "label": "Kind"}]}],
+    });
+    let file = json!({ "rows": rows }).to_string();
+    let app = start(&[("Example/Rows/rows.json", file.as_bytes())]);
+    let views = app.folder.path().join("data/views");
+    std::fs::create_dir_all(&views).unwrap();
+    std::fs::write(views.join("rows.view.json"), view.to_string()).unwrap();
+    let session = app.open("Example/Rows/rows.json");
+    let count = |field: &str, filters: Value, search: &str| {
+        let args = json!({
+            "session": session, "view": "user/rows", "dataset": "rows", "field": field,
+            "filters": filters, "search": search,
+        });
+        app.ask("chart", args)
+    };
+    let sum = |found: &Value| {
+        let groups = found["groups"].as_array().unwrap().iter();
+        let shown: u64 = groups.map(|g| g["rows"].as_u64().unwrap()).sum();
+        shown + found["left"]["rows"].as_u64().unwrap()
+    };
+
+    // Twenty bars, and what is left is counted, never dropped.
+    let kinds = count("kind", json!([]), "");
+    assert_eq!(kinds["groups"].as_array().unwrap().len(), 20);
+    assert_eq!((&kinds["rows"], sum(&kinds)), (&json!(241), 241));
+    // The same filters and search as the table.
+    let even = json!([{"field": "even", "equals": "true"}]);
+    let found = count("kind", even.clone(), "kind 4");
+    let args = json!({
+        "session": session, "view": "user/rows", "dataset": "rows",
+        "filters": even, "search": "kind 4", "count": 1,
+    });
+    assert_eq!(found["rows"], app.ask("rows", args)["total"]);
+    assert_eq!((&found["rows"], sum(&found)), (&json!(8), 8));
+    // Four years do not fit as months, so they are quarters, and none is cut.
+    let days = count("day", json!([]), "");
+    assert!(
+        days["groups"][0]["value"].as_str().unwrap().contains('Q'),
+        "{days:#}"
+    );
+    assert_eq!((sum(&days), &days["left"]["rows"]), (241, &json!(0)));
+}

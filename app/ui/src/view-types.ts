@@ -49,7 +49,7 @@ export interface Widget {
   filter: Filter | null
   ofTotal: boolean
   group: string | null
-  then: string | null
+  then?: string | null
   labels: [string, string][]
   thenLabels: [string, string][]
   columns: Column[]
