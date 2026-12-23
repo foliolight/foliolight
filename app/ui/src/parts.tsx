@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { failureText } from './words'
 import {
   CheckCircleIcon,
@@ -117,7 +117,7 @@ export function IconButton(props: {
   )
 }
 
-export function CopyButton(props: { text: string; label: string; small?: boolean }) {
+export function CopyButton(props: { text: string; label: string; small?: boolean; disabled?: boolean }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
   useEffect(() => {
     if (state === 'idle') return
@@ -134,9 +134,100 @@ export function CopyButton(props: { text: string; label: string; small?: boolean
   }
   const words = { idle: props.label, copied: 'Copied', failed: 'Could not copy' }
   return (
-    <button type="button" className={props.small ? 'button small' : 'button'} onClick={copy}>
+    <button type="button" className={props.small ? 'button small' : 'button'} disabled={props.disabled} onClick={copy}>
       <CopyIcon aria-hidden />
       <span aria-live="polite">{words[state]}</span>
+    </button>
+  )
+}
+
+const CONTROLS = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]'
+
+/**
+ * When the control in use goes away, go on from the one that took its place.
+ * Without this the keyboard starts again at the top of the window.
+ */
+export function useKeptFocus(area: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const element = area.current
+    if (!element) return
+    const controls = () => [...element.querySelectorAll<HTMLElement>(CONTROLS)]
+    let last: { control: HTMLElement; at: number } | null = null
+    const note = (event: FocusEvent) => {
+      const control = event.target as HTMLElement
+      const at = controls().indexOf(control)
+      last = at < 0 ? null : { control, at }
+    }
+    const watch = new MutationObserver(() => {
+      if (!last) return
+      if (last.control.isConnected) {
+        last.at = Math.max(0, controls().indexOf(last.control))
+      } else if (document.activeElement === document.body) {
+        const all = controls()
+        all[Math.min(last.at, all.length - 1)]?.focus()
+      }
+    })
+    element.addEventListener('focusin', note)
+    watch.observe(element, { childList: true, subtree: true })
+    return () => {
+      element.removeEventListener('focusin', note)
+      watch.disconnect()
+    }
+  }, [area])
+}
+
+/** Something that is asked about once more before it is done. */
+export function AskFirst(props: {
+  /** The button that starts it. */
+  children: ReactNode
+  /** What it is about, for the names of the buttons. */
+  name: string
+  /** When the first button says more than the verb. */
+  start?: string
+  verb: string
+  question: string
+  onYes: () => void
+}) {
+  const [asking, setAsking] = useState(false)
+  const asked = useRef(false)
+  const keep = useRef<HTMLButtonElement>(null)
+  const start = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // The button that was used is gone, so go on from the one in its place.
+    if (asking) keep.current?.focus()
+    else if (asked.current) start.current?.focus()
+    asked.current = asking
+  }, [asking])
+  return asking ? (
+    <div className="actions">
+      <p>{props.question}</p>
+      <button
+        type="button"
+        className="button danger"
+        aria-label={`${props.verb} ${props.name} now`}
+        onClick={props.onYes}
+      >
+        {props.verb}
+      </button>
+      <button
+        ref={keep}
+        type="button"
+        className="button"
+        aria-label={`Keep ${props.name}`}
+        onClick={() => setAsking(false)}
+      >
+        Keep
+      </button>
+    </div>
+  ) : (
+    <button
+      ref={start}
+      type="button"
+      className="button small"
+      aria-label={`${props.start ?? props.verb} ${props.name}`}
+      onClick={() => setAsking(true)}
+    >
+      {props.children}
     </button>
   )
 }
@@ -150,7 +241,9 @@ export function Dialog(props: {
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const body = useRef<HTMLDivElement>(null)
   const id = useId()
+  useKeptFocus(body)
   useEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
@@ -172,7 +265,7 @@ export function Dialog(props: {
           <XIcon aria-hidden />
         </IconButton>
       </header>
-      <div className="dialog-body">{props.children}</div>
+      <div className="dialog-body" ref={body}>{props.children}</div>
       <footer className="actions">{props.footer}</footer>
     </dialog>
   )

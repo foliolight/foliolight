@@ -255,3 +255,51 @@ fn new_fields_are_added_to_a_view() {
     assert_eq!(view::add_new(&document, &mut same, &[]).unwrap(), 0);
     assert_eq!(same, before);
 }
+
+#[test]
+fn adding_twice_adds_once() {
+    let old = r#"{"findings": [{"id": "1"}, {"id": "2"}]}"#;
+    let new = r#"{"findings": [{"id": "1", "due": "x"}, {"id": "2", "due": "y"}]}"#;
+    let (draft, ..) = from(old, Format::Json);
+    let document = from_text(new, Format::Json, &Limits::default()).unwrap();
+    let mut value = draft.view;
+    let names = ["due".to_owned()];
+    assert_eq!(view::add_new(&document, &mut value, &names).unwrap(), 1);
+    let once = value.clone();
+    assert_eq!(view::add_new(&document, &mut value, &names).unwrap(), 0);
+    assert_eq!(value, once);
+}
+
+#[test]
+fn names_with_an_at_sign_are_no_attributes_in_json() {
+    let text = r#"{"items": [{"@tags": ["a", "b"], "id": 1}, {"@tags": ["c"], "id": 2}]}"#;
+    let (draft, view, document) = from(text, Format::Json);
+    let fields = &draft.view["datasets"][0]["fields"];
+    assert_eq!(fields["tags"]["path"], r#""@tags"/*"#, "{fields:#}");
+    assert_eq!(table(&view, &document, "items").len(), 2);
+}
+
+#[test]
+fn marked_up_text_with_attributes_is_kept() {
+    let text = r#"<report><note lang="en"><b>Read</b></note>
+        <host id="a"><about lang="en"><b>Web</b></about></host>
+        <host id="b"><about lang="en"><b>Mail</b></about></host></report>"#;
+    let (draft, ..) = from(text, Format::Xml);
+    let fields = &draft.view["sections"][0]["fields"];
+    assert_eq!(names(fields, "path"), ["note", "note/@lang"]);
+    let fields = draft.view["datasets"][0]["fields"].as_object().unwrap();
+    let paths: Vec<&str> = fields.values().filter_map(|f| f["path"].as_str()).collect();
+    assert_eq!(paths, ["@id", "about", "about/@lang"]);
+}
+
+/// The time grows with the size and not with its square.
+#[test]
+fn records_with_very_many_names_are_quick() {
+    let many: String = (0..20_000).map(|i| format!("<f{i}>1</f{i}>")).collect();
+    let text = format!("<r><h>{many}</h><h>{many}</h></r>");
+    let started = std::time::Instant::now();
+    let (draft, ..) = from(&text, Format::Xml);
+    assert!(draft.partial);
+    let took = started.elapsed();
+    assert!(took.as_secs() < 5, "{took:?}");
+}

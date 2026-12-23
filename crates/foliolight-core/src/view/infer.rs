@@ -11,7 +11,7 @@ use crate::parsers::root_scan::Budget;
 use crate::tree::Tree;
 use crate::{ReadError, Reason, dates};
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
 /// Records of one list looked at.
@@ -24,6 +24,9 @@ const SECTIONS: usize = 40;
 const DEPTH: usize = 8;
 const COLUMNS: usize = 8;
 const FIELDS: usize = 100;
+/// Fields kept while looking. More than are shown, because those inside lists
+/// drop out at the end.
+const DIFFERENT_FIELDS: usize = 1000;
 /// Text longer than this does not fit a column.
 const LONG: usize = 160;
 /// A field in fewer records than this does not get a column.
@@ -279,7 +282,12 @@ fn is_leaf(tree: &Tree) -> bool {
 }
 
 impl Profile {
-    fn field(&mut self, path: &str, name: &str, holds: Holds) -> &mut Found {
+    /// The field at a path. A record with more names than anyone could choose
+    /// from has none after the first many.
+    fn field(&mut self, path: &str, name: &str, holds: Holds) -> Option<&mut Found> {
+        if self.fields.len() >= DIFFERENT_FIELDS && !self.places.contains_key(path) {
+            return None;
+        }
         let at = *self.places.entry(path.to_owned()).or_insert_with(|| {
             self.fields.push(Found {
                 path: path.to_owned(),
@@ -295,12 +303,24 @@ impl Profile {
         if holds == Holds::Groups || found.holds == Holds::Value {
             found.holds = holds;
         }
-        found
+        Some(found)
+    }
+
+    fn value(&mut self, path: &str, name: &str, text: &str, kind: Kind) {
+        if let Some(found) = self.field(path, name, Holds::Value) {
+            found.records += 1;
+            found.values.add(text, kind);
+        }
     }
 
     /// Look at one record, or at a group of fields inside it.
     fn look(&mut self, tree: &Tree, before: &str, depth: usize) {
         let mut seen: HashSet<&str> = HashSet::new();
+        let mut elements: HashMap<&str, Vec<&Tree>> = HashMap::new();
+        for child in tree.children.iter().filter(|c| c.kind == Kind::Element) {
+            let name = child.name.as_deref().unwrap_or_default();
+            elements.entry(name).or_default().push(child);
+        }
         for child in &tree.children {
             let Some(name) = child.name.as_deref() else {
                 continue;
@@ -308,10 +328,7 @@ impl Profile {
             let is_attribute = child.kind == Kind::Attribute;
             if is_attribute {
                 if !name.starts_with("xmlns") {
-                    let path = format!("{before}@{name}");
-                    let found = self.field(&path, name, Holds::Value);
-                    found.records += 1;
-                    found.values.add(&child.text, child.kind);
+                    self.value(&format!("{before}@{name}"), name, &child.text, child.kind);
                 }
                 continue;
             }
@@ -319,18 +336,17 @@ impl Profile {
                 continue;
             }
             let path = format!("{before}{}", step(name));
-            let same = tree.children.iter();
-            let same = same.filter(|c| c.kind == Kind::Element && c.name == child.name);
-            let same: Vec<&Tree> = same.collect();
             let items: Option<Vec<&Tree>> = match child.kind {
                 Kind::Array => Some(child.children.iter().collect()),
-                Kind::Element if same.len() > 1 => Some(same),
+                Kind::Element => elements.remove(name).filter(|same| same.len() > 1),
                 _ => None,
             };
             if let Some(items) = items {
                 let simple = items.iter().all(|i| is_leaf(i));
                 let holds = if simple { Holds::List } else { Holds::Groups };
-                let found = self.field(&path, name, holds);
+                let Some(found) = self.field(&path, name, holds) else {
+                    continue;
+                };
                 found.records += 1;
                 for item in items.iter().take(20).filter(|_| simple) {
                     found
@@ -340,11 +356,10 @@ impl Profile {
             } else if is_leaf(child) {
                 let text = child.scalar().unwrap_or_default();
                 let has_attributes = child.children.iter().any(|c| c.kind == Kind::Attribute);
+                let has_markup = child.children.iter().any(|c| c.kind == Kind::Element);
                 // An element may carry everything in its attributes.
-                if !(has_attributes && text.trim().is_empty()) {
-                    let found = self.field(&path, name, Holds::Value);
-                    found.records += 1;
-                    found.values.add(&text, child.kind);
+                if !has_attributes || has_markup || !text.trim().is_empty() {
+                    self.value(&path, name, &text, child.kind);
                 }
                 if has_attributes {
                     self.attributes(child, &path);
@@ -359,23 +374,19 @@ impl Profile {
         for child in &element.children {
             let name = child.name.as_deref().unwrap_or_default();
             if child.kind == Kind::Attribute && !name.starts_with("xmlns") {
-                let found = self.field(&format!("{path}/@{name}"), name, Holds::Value);
-                found.records += 1;
-                found.values.add(&child.text, child.kind);
+                self.value(&format!("{path}/@{name}"), name, &child.text, child.kind);
             }
         }
     }
 
     /// A group seen once in one record and several times in another is a list.
     fn tidy(&mut self) {
-        let lists: Vec<String> = self
-            .fields
-            .iter()
-            .filter(|f| f.holds != Holds::Value)
-            .map(|f| format!("{}/", f.path))
-            .collect();
-        self.fields
-            .retain(|f| !lists.iter().any(|l| f.path.starts_with(l.as_str())));
+        let lists = self.fields.iter().filter(|f| f.holds != Holds::Value);
+        let lists: HashSet<String> = lists.map(|f| f.path.clone()).collect();
+        self.fields.retain(|f| {
+            let mut above = f.path.match_indices('/').map(|(at, _)| &f.path[..at]);
+            !above.any(|path| lists.contains(path))
+        });
     }
 }
 
@@ -511,6 +522,10 @@ impl Drafting<'_> {
         // Lists and groups, which come after the simple fields.
         let mut parts: Vec<(&Node, String, bool)> = Vec::new();
         let mut seen = HashSet::new();
+        let mut times: HashMap<&str, usize> = HashMap::new();
+        for name in children.iter().filter_map(|c| c.name.as_deref()) {
+            *times.entry(name).or_default() += 1;
+        }
         for child in &children {
             let Some(name) = child.name.as_deref() else {
                 continue;
@@ -536,13 +551,16 @@ impl Drafting<'_> {
                     }
                 }
                 Kind::Element => {
-                    let same = children.iter().filter(|c| c.name == child.name).count();
+                    let same = times.get(name).copied().unwrap_or_default();
                     let text = self.holds_text(child)?;
                     if text && same > 1 {
                         fields.push(shown(step(name), name, Some("list")));
                     } else if text {
                         let has_text = child.preview.as_ref().is_some_and(|p| !p.trim().is_empty());
-                        if has_text || child.attributes.is_empty() {
+                        if has_text
+                            || child.children.is_some_and(|n| n > 0)
+                            || child.attributes.is_empty()
+                        {
                             fields.push(self.simple(step(name), name, child));
                         }
                         for (attribute, _) in &child.attributes {
@@ -780,6 +798,13 @@ fn format_of(found: &Found) -> Option<&'static str> {
     }
 }
 
+/// Whether a path leads to an attribute. A name such as `@id` in JSON is in
+/// quotes.
+fn is_attribute(path: &str) -> bool {
+    let last = path.rsplit('/').next().unwrap_or_default();
+    last.starts_with('@') && !last.ends_with('"')
+}
+
 /// How a dataset reads the field.
 fn field(found: &Found, csv: bool) -> Value {
     let values = &found.values;
@@ -788,7 +813,7 @@ fn field(found: &Found, csv: bool) -> Value {
         field.insert("column".into(), json!(found.name));
     } else {
         // In XML the elements repeat. Elsewhere the items are inside a list.
-        let inside = found.holds != Holds::Value && !found.path.contains('@');
+        let inside = found.holds != Holds::Value && !is_attribute(&found.path);
         field.insert("path".into(), json!(found.path));
         if inside {
             field.insert("inside".into(), json!(true));
@@ -1144,7 +1169,15 @@ pub fn add_new(
                         .iter()
                         .any(|own| found.path == *own || found.path.starts_with(&format!("{own}/")))
             });
-            if !is_new {
+            let mut read = dataset["fields"].as_object().into_iter().flatten();
+            let is_known = read.any(|(_, field)| {
+                let same = |name: &str| {
+                    let own = field.get(name).and_then(Value::as_str);
+                    own.is_some() && own == found.field[name].as_str()
+                };
+                same("path") || same("column")
+            });
+            if !is_new || is_known {
                 continue;
             }
             let id = unique(&found.label, &mut used);

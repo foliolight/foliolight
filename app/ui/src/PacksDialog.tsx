@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { asProblem, call } from './api'
 import { FolderOpenIcon, LockIcon, PlusIcon, TrashIcon } from './icons'
 import { Markdown } from './Markdown'
-import { Dialog, Status, type Tone } from './parts'
+import { AskFirst, Dialog, Status, type Tone } from './parts'
 import { useAnswer } from './useAnswer'
 import { failureText } from './words'
 
@@ -127,16 +127,6 @@ function Offer(props: {
 
 function Row(props: { pack: Listed; onInstall: () => void; onRemove: () => void }) {
   const { pack } = props
-  const [asking, setAsking] = useState(false)
-  const asked = useRef(false)
-  const keep = useRef<HTMLButtonElement>(null)
-  const remove = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    // The button that was used is gone, so go on from the one in its place.
-    if (asking) keep.current?.focus()
-    else if (asked.current) remove.current?.focus()
-    asked.current = asking
-  }, [asking])
   if (pack.id === undefined) {
     const first = pack.mistakes[0]
     return (
@@ -157,38 +147,16 @@ function Row(props: { pack: Listed; onInstall: () => void; onRemove: () => void 
       <About pack={pack} />
       <p className="quiet">{pack.installed ? 'On this computer' : 'In a shared folder'}</p>
       {pack.note && <Status tone="info">{`Not in use. ${pack.note}`}</Status>}
-      {asking ? (
-        <div className="actions">
-          <p>Remove this pack? Files it was used for go back to other views or the outline.</p>
-          <button
-            type="button"
-            className="button danger"
-            aria-label={`Remove ${pack.name} ${pack.version} now`}
-            onClick={props.onRemove}
-          >
-            Remove
-          </button>
-          <button
-            ref={keep}
-            type="button"
-            className="button"
-            aria-label={`Keep ${pack.name} ${pack.version}`}
-            onClick={() => setAsking(false)}
-          >
-            Keep
-          </button>
-        </div>
-      ) : pack.installed ? (
-        <button
-          ref={remove}
-          type="button"
-          className="button small"
-          aria-label={`Remove ${pack.name} ${pack.version}`}
-          onClick={() => setAsking(true)}
+      {pack.installed ? (
+        <AskFirst
+          verb="Remove"
+          name={`${pack.name} ${pack.version}`}
+          question="Remove this pack? Files it was used for go back to other views or the outline."
+          onYes={props.onRemove}
         >
           <TrashIcon aria-hidden />
           Remove
-        </button>
+        </AskFirst>
       ) : (
         <button
           type="button"

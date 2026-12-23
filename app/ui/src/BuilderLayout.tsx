@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { asProblem, type Problem } from './api'
 import type { StepProps } from './Builder'
 import {
@@ -43,6 +43,8 @@ import type { Group } from './view-types'
 /** A labelled choice. An empty value stands for none. */
 export function Pick(props: {
   label: string
+  /** What it is about, for those who hear the label without what is near. */
+  of?: string
   value: string
   options: [string, string][]
   none?: string
@@ -54,7 +56,12 @@ export function Pick(props: {
   return (
     <div className="field">
       <label htmlFor={id}>{props.label}</label>
-      <select id={id} value={props.value} onChange={(e) => props.onChange(e.target.value)}>
+      <select
+        id={id}
+        aria-label={props.of && `${props.label}: ${props.of}`}
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+      >
         {props.none !== undefined && <option value="">{props.none}</option>}
         {!known && <option value={props.value}>{props.value}</option>}
         {props.options.map(([value, label]) => (
@@ -318,6 +325,7 @@ function Charts({ view, change, section }: StepProps & { section: Obj }) {
                 <div className="fields-row">
                   <Pick
                     label="Shown as"
+                    of={name}
                     value={kind.type}
                     options={CHARTS.filter((c) => c.fields.every(([slot]) => chartFields(fields, slot).length > 0)).map(
                       (c) => [c.type, c.label],
@@ -328,6 +336,7 @@ function Charts({ view, change, section }: StepProps & { section: Obj }) {
                     <Pick
                       key={slot}
                       label={label}
+                      of={name}
                       value={text(widget[slot])}
                       options={pairs(chartFields(fields, slot))}
                       onChange={(field) => part(slot, field)}
@@ -387,7 +396,7 @@ function Categories({ view, change, dataset }: StepProps & { dataset: Obj }) {
         used.
       </p>
       <ul className="cards-list">
-        {derived.map(([field, raw]) => {
+        {derived.map(([field, raw], n) => {
           const category = object(raw)
           const name = text(category.label) || field
           const rules = objects(category.rules)
@@ -402,7 +411,7 @@ function Categories({ view, change, dataset }: StepProps & { dataset: Obj }) {
             <li key={field}>
               <div className="row-head">
                 <input
-                  aria-label="Name of the category"
+                  aria-label={`Name of category ${n + 1}`}
                   value={text(category.label)}
                   onChange={(e) => set(field, { ...category, label: e.target.value }, `category ${id} ${field}`)}
                 />
@@ -515,6 +524,15 @@ export function LayoutStep(props: StepProps) {
   const lists = objects(view.datasets).filter((d) => sections.some((s) => s.dataset === d.id))
   const charted = new Set(sections.filter((s) => s.layout === 'dashboard').map((s) => s.dataset))
 
+  // Leaving the step ends it.
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+    }
+  }, [])
+
   // Fields with a few values that repeat make the useful charts.
   const chart = async (dataset: Obj) => {
     setBusy(true)
@@ -523,8 +541,9 @@ export function LayoutStep(props: StepProps) {
       const id = text(dataset.id)
       const columns = sections.filter((s) => s.dataset === id).flatMap((s) => objects(s.columns).map((c) => text(c.field)))
       const repeating: string[] = []
-      for (const field of new Set(columns)) {
-        if (repeating.length === 4) break
+      // A column that reads a place of its own has no field to count by.
+      for (const field of new Set(columns.filter(Boolean))) {
+        if (repeating.length === 4 || !here.current) break
         // One at a time, since the first good ones are enough.
         // eslint-disable-next-line no-await-in-loop
         const { groups } = await ask<{ groups: Group[] }>('values', { session, view: shown, dataset: id, field })
@@ -532,7 +551,8 @@ export function LayoutStep(props: StepProps) {
         const rows = stated.reduce((sum, g) => sum + g.rows, 0)
         if (stated.length > 1 && stated.length <= 12 && rows > stated.length) repeating.push(field)
       }
-      change(addCharts(view, id, repeating))
+      if (!here.current) return
+      change((now) => addCharts(now, id, repeating))
     } catch (error) {
       setProblem(asProblem(error))
     }
@@ -563,6 +583,7 @@ export function LayoutStep(props: StepProps) {
         {top && real.length > 1 && (
           <Pick
             label="Page"
+            of={name}
             value={text(page.id)}
             options={real.map((p) => [text(p.id), text(p.label) || text(p.id)])}
             onChange={(to) => change(moveToPage(view, id, to))}

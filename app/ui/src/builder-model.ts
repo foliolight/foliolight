@@ -86,15 +86,30 @@ export function allSections(view: Obj): Obj[] {
   return found
 }
 
-/** A section with the list it is in. */
-export function find(view: Obj, id: string): { section: Obj; among: Obj[]; at: number; page: Obj } | null {
+interface Position {
+  section: Obj
+  /** The list it is in. */
+  among: Obj[]
+  at: number
+  page: Obj
+  /** The part it is inside, if it is not on the page itself. */
+  parent: Obj | null
+}
+
+export function find(view: Obj, id: string): Position | null {
+  const among = (holder: Obj, page: Obj, parent: Obj | null): Position | null => {
+    const sections = sectionsOf(holder)
+    const at = sections.findIndex((s) => s.id === id)
+    const section = sections[at]
+    if (section) return { section, among: sections, at, page, parent }
+    for (const inside of sections) {
+      const found = among(inside, page, inside)
+      if (found) return found
+    }
+    return null
+  }
   for (const page of pagesOf(view)) {
-    let found: { section: Obj; among: Obj[]; at: number; page: Obj } | null = null
-    each(sectionsOf(page), (section, among, at) => {
-      if (section.id !== id) return false
-      found = { section, among, at, page }
-      return true
-    })
+    const found = among(page, page, null)
     if (found) return found
   }
   return null
@@ -114,9 +129,12 @@ export function restoreSection(view: Obj, from: Obj, id: string): Obj {
   return edit(view, (v) => {
     const section = structuredClone(before.section)
     // What was inside may have moved elsewhere since.
-    if (section.sections) {
-      section.sections = sectionsOf(section).filter((s) => !find(v, text(s.id)))
+    const withoutThose = (holder: Obj) => {
+      if (!holder.sections) return
+      holder.sections = sectionsOf(holder).filter((s) => !find(v, text(s.id)))
+      sectionsOf(holder).forEach(withoutThose)
     }
+    withoutThose(section)
     const earlier = before.among.slice(0, before.at).toReversed()
     for (const near of earlier) {
       const found = find(v, text(near.id))
@@ -125,8 +143,9 @@ export function restoreSection(view: Obj, from: Obj, id: string): Obj {
         return
       }
     }
-    const page = pagesOf(v).find((p) => p.id === before.page.id) ?? pagesOf(v)[0]
-    if (page) page.sections = [section, ...sectionsOf(page)]
+    const parent = before.parent && find(v, text(before.parent.id))?.section
+    const holder = parent ?? pagesOf(v).find((p) => p.id === before.page.id) ?? pagesOf(v)[0]
+    if (holder) holder.sections = [section, ...sectionsOf(holder)]
   })
 }
 
@@ -226,6 +245,35 @@ export function placeOf(view: Obj, section: Obj, found: FieldFound): Place {
   return objects(object(section.detail).fields).some((f) => isSame(f, found)) ? 'details' : 'hidden'
 }
 
+/** A CSV column as a path. */
+const columnPath = (name: string) => `"${name.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`
+
+/** The path that shows what a field of a dataset reads. */
+const shownPath = (read: Obj) =>
+  read.column === undefined ? text(read.path).replace(/\/\*$/, '') : columnPath(text(read.column))
+
+/** Whether the details show the same place in a record as this field. */
+const isShown = (read: Obj, shown: Obj) => {
+  const path = text(shown.path)
+  return path !== '' && (path === read.path || path === shownPath(read))
+}
+
+/** A column as a line of the details, with the names and colors it has. */
+function detailOf(column: Obj, dataset: Obj, all: FieldFound[]): Obj | null {
+  const read = object(object(dataset.fields)[text(column.field)] ?? column)
+  const found = all.find((f) => isSame(read, f))
+  const path = text(found?.shown.path) || shownPath(read)
+  // A category is worked out, so there is no place in the record to show.
+  if (!path || object(dataset.derived)[text(column.field)] !== undefined) return null
+  const line: Obj = { ...found?.shown, path }
+  setIn(line, 'label', text(column.label) || text(read.label) || text(line.label))
+  for (const name of ['format', 'enumLabels', 'badges']) {
+    const own = column[name]
+    if (own !== undefined) line[name] = own
+  }
+  return line
+}
+
 const isOneStep = (path: string) => !path.replaceAll(/"[^"]*"/g, '').includes('/')
 
 /** Show a field as a column, in the details of a record only, or not at all. */
@@ -239,8 +287,7 @@ export function setPlace(view: Obj, section: string, all: FieldFound[], found: F
     const known = fieldsOf(dataset).map((f) => f.id)
     // Without a list of details the columns are what is shown there.
     if (!isObject(table.detail) && place !== 'column') {
-      const shown = all.filter((f) => columns.some((c) => isColumn(c, fieldId(dataset, f), f)))
-      table.detail = { fields: shown.map((f) => f.shown) }
+      table.detail = { fields: columns.flatMap((c) => detailOf(c, dataset, all) ?? []) }
     }
     const others = columns.filter((c) => !isColumn(c, id, found))
     if (place === 'column') {
@@ -267,7 +314,10 @@ export function setPlace(view: Obj, section: string, all: FieldFound[], found: F
     // A hidden field is not reported as new.
     const whole = `${text(dataset.source)}/${found.path}`
     const hidden = (Array.isArray(v.hidden) ? v.hidden : []).filter((h) => h !== whole)
-    if (place === 'hidden' && isOneStep(found.path) && found.field.column === undefined) hidden.push(whole)
+    const elsewhere = allSections(v).some(
+      (s) => s !== table && s.dataset === table.dataset && s.layout === 'table' && placeOf(v, s, found) !== 'hidden',
+    )
+    if (place === 'hidden' && !elsewhere && isOneStep(found.path) && found.field.column === undefined) hidden.push(whole)
     if (hidden.length > 0) v.hidden = hidden
     else delete v.hidden
   })
@@ -294,29 +344,42 @@ export function layoutsFor(section: Obj): [string, string][] {
   return options.map((o) => [o, all[o] ?? o])
 }
 
+/** What means something in one layout only. The rest stays as it is. */
+const OF_LAYOUT = [
+  'dataset',
+  'fields',
+  'format',
+  'columns',
+  'rowKey',
+  'detail',
+  'groupBy',
+  'filter',
+  'filters',
+  'defaultSort',
+  'widgets',
+  'charts',
+]
+
 /** Show a section another way. What the old way knew is kept by the caller. */
 export function setLayout(view: Obj, id: string, layout: string): Obj {
   return edit(view, (v) => {
     const found = find(v, id)
     if (!found || found.section.layout === layout) return
     const old = found.section
+    const fresh: Obj = structuredClone(old)
+    for (const name of OF_LAYOUT) delete fresh[name]
     const dataset = datasetOf(v, old.dataset)
     const fields = Object.values(object(dataset?.fields)).map(object)
     const shown = objects(old.fields).length > 0 ? objects(old.fields) : objects(object(old.detail).fields)
-    const fresh: Obj = {
-      id: old.id ?? id,
-      label: old.label ?? '',
-      source: old.source ?? dataset?.source ?? '/',
-      layout,
-    }
+    fresh.source = old.source ?? dataset?.source ?? '/'
+    fresh.layout = layout
     if (layout === 'cards' || layout === 'fields') {
       fresh.fields = shown.length > 0
         ? shown
         : fields
-            .map((f): Obj => ({ path: f.path ?? `"${text(f.column)}"`, label: f.label ?? '' }))
+            .map((f): Obj => ({ path: f.path ?? columnPath(text(f.column)), label: f.label ?? '' }))
             .slice(0, 200)
     }
-    if (old.sections) fresh.sections = old.sections
     found.among[found.at] = fresh
   })
 }
@@ -468,10 +531,14 @@ export function setChart(widget: Obj, type: string, all: FieldInfo[]): Obj {
   const fresh: Obj = { ...widget, type }
   for (const slot of [...slots(widget.type), 'order', 'stackOrder', 'labels', 'stackLabels', 'bucket']) delete fresh[slot]
   if (type !== 'tile') delete fresh.ofTotal
+  const taken = new Set<string>()
   slots(type).forEach((slot, i) => {
     const fitting = chartFields(all, slot)
-    const kept = fitting.find((f) => f.id === before[i]) ?? fitting.find((f) => !before.includes(f.id)) ?? fitting[0]
-    if (kept) fresh[slot] = kept.id
+    const free = fitting.filter((f) => !taken.has(f.id))
+    const kept = free.find((f) => f.id === before[i]) ?? free.find((f) => !before.includes(f.id)) ?? free[0] ?? fitting[0]
+    if (!kept) return
+    fresh[slot] = kept.id
+    taken.add(kept.id)
   })
   return fresh
 }
@@ -513,7 +580,9 @@ const lastName = (path: string) => {
 }
 
 const wordsOf = (value: Json | undefined): string[] =>
-  Array.isArray(value) ? value.filter((v) => typeof v === 'string') : typeof value === 'string' ? [value] : []
+  (Array.isArray(value) ? value : [value])
+    .filter((v) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
+    .map(String)
 
 export function ruleWords(rule: Obj): string {
   const [name, given] = Object.entries(rule)[0] ?? ['', null]
@@ -521,7 +590,7 @@ export function ruleWords(rule: Obj): string {
     case 'rootKey':
       return `Has “${text(given)}” at the top`
     case 'rootElement':
-      return `Its outer element is “${text(object(given).name)}”`
+      return `Its outer element is “${typeof given === 'string' ? given : text(object(given).name)}”`
     case 'jsonSchemaId':
       return `Names its published structure as ${text(given)}`
     case 'csvHeaders':
@@ -529,7 +598,7 @@ export function ruleWords(rule: Obj): string {
     case 'exists':
       return `Has something at ${text(given)}`
     case 'equals':
-      return `${lastName(text(object(given).path))} is “${wordsOf([object(given).value ?? '']).join('')}”`
+      return `${lastName(text(object(given).path))} is “${wordsOf(object(given).value).join(' or ')}”`
     case 'fileGlob':
       return `Its name is like ${wordsOf(given).join(' or ')}`
     case 'documentTypes':
@@ -614,9 +683,17 @@ export function setFormat(view: Obj, section: string, field: string, format: str
     if (!isObject(read)) return
     // The type decides how the field sorts. A label or a color changes neither.
     const type = formatType(format)
+    // Charts over time and other tables read the same field.
+    const others = allSections(v).filter((s) => s !== table && s.dataset === table.dataset)
+    const needed = others.some(
+      (s) => objects(s.columns).some((c) => c.field === field) || objects(s.widgets).some((w) => w.dateField === field),
+    )
     if (type) read.type = type
-    else if (format !== 'badge' && formatType(text(read.type))) delete read.type
-    const detail = objects(object(table.detail).fields).find((f) => f.path !== undefined && f.path === read.path)
+    else if (format !== 'badge' && formatType(text(read.type))) {
+      if (needed) column.format = format
+      else delete read.type
+    }
+    const detail = objects(object(table.detail).fields).find((f) => isShown(read, f))
     if (detail) detail.format = format
   })
 }
@@ -630,7 +707,7 @@ export function renameField(view: Obj, section: string, field: string, label: st
     if (!table || !isObject(read)) return
     read.label = label
     for (const column of objects(table.columns)) if (column.field === field) delete column.label
-    for (const shown of objects(object(table.detail).fields)) if (shown.path === read.path) shown.label = label
+    for (const shown of objects(object(table.detail).fields)) if (isShown(read, shown)) shown.label = label
   })
 }
 
@@ -646,4 +723,23 @@ export function setIn(target: Obj, name: string, value: Json | undefined): void 
   const isEmpty = value === undefined || value === '' || (Array.isArray(value) && value.length === 0)
   if (isEmpty) delete target[name]
   else target[name] = value
+}
+
+/**
+ * The notes of a draft that still belong where they are. They are written
+ * beside parts by position, and parts can move or leave.
+ */
+export function notesFor(draft: Draft, view: Obj): Draft['notes'] {
+  const at = (from: Obj, path: string) =>
+    path
+      .split('/')
+      .slice(1)
+      .reduce<Json | undefined>((value, step) => (Array.isArray(value) ? value[Number(step)] : object(value)[step]), from)
+  const same = (path: string) => {
+    const [before, now] = [at(draft.view, path), at(view, path)]
+    if (before === undefined || now === undefined) return false
+    const id = object(before).id
+    return id === undefined ? JSON.stringify(before) === JSON.stringify(now) : id === object(now).id
+  }
+  return Object.fromEntries(Object.entries(draft.notes).filter(([path]) => same(path)))
 }

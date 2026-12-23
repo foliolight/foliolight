@@ -92,6 +92,12 @@ function Values(props: StepProps & { section: Obj; column: Obj; name: string }) 
   )
 }
 
+/** As written, so that it can be cleared and typed again. */
+function nameOf(dataset: Obj | null, field: string): string {
+  const read = object(object(dataset?.fields)[field] ?? object(dataset?.derived)[field])
+  return 'label' in read ? text(read.label) : field
+}
+
 function Columns(props: StepProps & { section: Obj }) {
   const { view, change, section } = props
   const id = text(section.id)
@@ -113,7 +119,9 @@ function Columns(props: StepProps & { section: Obj }) {
                 <label htmlFor={`${id}-${field}-name`}>Name</label>
                 <input
                   id={`${id}-${field}-name`}
-                  value={name}
+                  aria-label={`Name of ${known.id}`}
+                  placeholder={known.id}
+                  value={'label' in column ? text(column.label) : nameOf(dataset, field)}
                   onChange={(e) => change(renameField(view, id, field, e.target.value), `field ${id} ${field}`)}
                 />
               </div>
@@ -157,6 +165,7 @@ function Singles({ view, change, section }: StepProps & { section: Obj }) {
             <label htmlFor={`${id}-${i}-name`}>Name</label>
             <input
               id={`${id}-${i}-name`}
+              aria-label={`Name of ${text(field.path)}`}
               value={text(field.label)}
               onChange={(e) => set(i, 'label', e.target.value, `single ${id} ${i}`)}
             />

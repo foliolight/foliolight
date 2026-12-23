@@ -10,7 +10,7 @@ import { LayoutStep } from './BuilderLayout'
 import { SampleStep, SaveStep } from './BuilderSteps'
 import { DocumentView, type Chosen } from './DocumentView'
 import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, XIcon } from './icons'
-import { Dialog, FailurePanel, IconButton, Status } from './parts'
+import { Dialog, FailurePanel, IconButton, Status, useKeptFocus } from './parts'
 import type { Settings } from './types'
 import { useAnswer } from './useAnswer'
 import type { ViewAnswer, ViewsAnswer } from './view-types'
@@ -38,8 +38,13 @@ export interface StepProps {
   /** The view as it was at the start. */
   start: Obj
   view: Obj
-  /** Take a new version. Changes with the same key are undone together. */
-  change: (view: Obj, key?: string) => void
+  /**
+   * Take a new version. Changes with the same key are undone together. After
+   * waiting for something, give a function, which gets the view as it is then.
+   */
+  change: (view: Obj | ((now: Obj) => Obj), key?: string) => void
+  /** What a part was before it was shown another way, by its id and layout. */
+  before: Map<string, Obj>
   /** The draft that can be asked for values. */
   shown: string | null
 }
@@ -70,15 +75,21 @@ export function Builder(props: {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [past, setPast] = useState<Past>({ items: [], at: 0, key: undefined })
   const [step, setStep] = useState(props.start.add ? 1 : 0)
-  const [checked, setChecked] = useState<Checked | null>(null)
+  const [checked, setChecked] = useState<(Checked & { of: Obj }) | null>(null)
   const [shown, setShown] = useState<string | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [side, setSide] = useState<'edit' | 'preview'>('edit')
   const [asking, setAsking] = useState<(() => void) | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
+  const [before] = useState(() => new Map<string, Obj>())
+  const asked = useRef(0)
+  const answered = useRef(0)
+  const editor = useRef<HTMLDivElement>(null)
+  useKeptFocus(editor)
   useEffect(() => heading.current?.focus(), [])
   const view = past.items[past.at] ?? null
-  const changed = past.at > 0
+  // After many changes the first version is gone, and undo does not reach it.
+  const changed = view !== null && view !== draft?.view
 
   useEffect(() => {
     let stop = false
@@ -87,13 +98,14 @@ export function Builder(props: {
       .then((found) => {
         if (stop) return
         setDraft(found)
+        before.clear()
         setPast({ items: [found.view], at: 0, key: undefined })
       })
       .catch((error) => !stop && setProblem(asProblem(error)))
     return () => {
       stop = true
     }
-  }, [from, session])
+  }, [before, from, session])
 
   // Every change is checked and shown, once typing pauses.
   const base = draft?.base ?? null
@@ -102,11 +114,16 @@ export function Builder(props: {
     let stop = false
     const timer = setTimeout(
       () => {
+        const mine = ++asked.current
         call<Checked>('draftShow', { session, view, base })
           .then((found) => {
-            if (stop) return
-            setChecked(found)
-            if (found.id) setShown(found.id)
+            // The last one without mistakes is shown, also when the view was
+            // changed again before the answer came.
+            if (found.id && mine > answered.current) {
+              answered.current = mine
+              setShown(found.id)
+            }
+            if (!stop) setChecked({ ...found, of: view })
           })
           .catch((error) => !stop && setProblem(asProblem(error)))
       },
@@ -118,8 +135,11 @@ export function Builder(props: {
     }
   }, [base, changed, session, view])
 
-  const change = useCallback((next: Obj, key?: string) => {
+  const change = useCallback((to: Obj | ((now: Obj) => Obj), key?: string) => {
     setPast((p) => {
+      const now = p.items[p.at]
+      if (!now) return p
+      const next = typeof to === 'function' ? to(now) : to
       const same = key !== undefined && key === p.key && p.at > 0 && p.at === p.items.length - 1
       const kept = p.items.slice(Math.max(0, p.at - 100), same ? p.at : p.at + 1)
       return { items: [...kept, next], at: kept.length, key }
@@ -138,7 +158,7 @@ export function Builder(props: {
   const answer = useAnswer<ViewAnswer>('view', shown ? { session, view: shown } : null)
   const mistakes = checked?.errors ?? []
   const name = view ? text(object(view.metadata).name) : ''
-  const stepProps = draft && view && past.items[0] ? { session, draft, start: draft.view, view, change, shown } : null
+  const stepProps = draft && view && past.items[0] ? { session, draft, start: draft.view, view, change, shown, before } : null
 
   return (
     <div className="builder" data-side={side}>
@@ -175,7 +195,7 @@ export function Builder(props: {
       </header>
 
       <div className="builder-body">
-        <div className="builder-edit">
+        <div className="builder-edit" ref={editor}>
           <h2 tabIndex={-1} ref={heading}>{`Step ${step + 1} of 5: ${STEPS[step] ?? ''}`}</h2>
           {problem && <FailurePanel title="Cannot make a view" code={problem.code} detail={problem.detail} />}
           {!stepProps && !problem && <p role="status">Looking at the file...</p>}
@@ -194,6 +214,8 @@ export function Builder(props: {
             <SaveStep
               {...stepProps}
               checked={checked}
+              waiting={checked?.of !== view}
+              used={props.views.all.map((v) => v.id)}
               canBind={props.views.canBind}
               onSaved={props.onSaved}
             />

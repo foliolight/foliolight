@@ -12,6 +12,7 @@ use foliolight_core::config::write_whole;
 use foliolight_core::document::Document;
 use foliolight_core::fpath::Path as FPath;
 use foliolight_core::pack::{Installed, Shelf, Trust};
+use foliolight_core::paths;
 use foliolight_core::view::{self, View, add_new, fields_at, humanize, id_from, overlay};
 use foliolight_core::yaml_write::{Comments, to_yaml, to_yaml_with};
 use serde::Deserialize;
@@ -109,7 +110,7 @@ impl Service {
     /// The views a request can use: the installed ones, or the draft.
     pub(crate) fn shelf_for(&self, session: &Session, view: &str) -> Arc<Shelf> {
         if view.starts_with(DRAFT) {
-            session.draft().unwrap_or_default()
+            session.draft(view).unwrap_or_default()
         } else {
             self.shelf()
         }
@@ -188,7 +189,7 @@ impl Service {
         let text = self.text(&asked.view, asked.base.as_deref(), &asked.notes);
         let id = view.map(|view| {
             let id = format!("{DRAFT}{}", self.next.fetch_add(1, Relaxed));
-            session.set_draft(on_its_own(View {
+            session.add_draft(on_its_own(View {
                 id: id.clone(),
                 ..view
             }));
@@ -217,12 +218,7 @@ impl Service {
     }
 
     fn save_draft(&self, asked: &Save) -> Answer<Value> {
-        let (view, report) = view::parse(&asked.view);
-        let Some(view) = view else {
-            let first = report.errors.into_iter().next();
-            let message = first.map(|m| m.message).unwrap_or_default();
-            return Err(Failure::with("view-mistakes", message));
-        };
+        let view = without_mistakes(&asked.view)?;
         let (text, extends) = self.text(&asked.view, asked.base.as_deref(), &Comments::new());
         let settings = self.state().settings.clone();
         let data = self.folders.data.as_deref();
@@ -233,13 +229,14 @@ impl Service {
 
     /// Write the whole view to a file, for someone else or for a pack.
     fn export_draft(&self, asked: &Draft) -> Answer<Value> {
-        let name = id_of(&asked.view).rsplit('/').next().unwrap_or("view");
-        let name: String = name
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
-            .collect();
+        let view = without_mistakes(&asked.view)?;
+        let name = view.id.rsplit('/').next().unwrap_or_default();
         let start = self.host.downloads();
-        let suggested = format!("{name}.view.yaml");
+        let mut suggested = format!("{name}.view.yaml");
+        // Windows keeps some names, such as con, for devices.
+        if name.is_empty() || !is_file_name(&suggested) {
+            suggested = "view.view.yaml".to_owned();
+        }
         let Some(chosen) = self.host.choose_save(&suggested, start.as_deref()) else {
             return Ok(json!({"cancelled": true}));
         };
@@ -256,9 +253,12 @@ impl Service {
         let mut name = chosen.file_name().ok_or_else(bad)?.to_owned();
         let has_ending = chosen
             .extension()
-            .is_some_and(|e| e == "yaml" || e == "yml");
+            .is_some_and(|e| e.eq_ignore_ascii_case("yaml") || e.eq_ignore_ascii_case("yml"));
         if !has_ending {
             name.push(".view.yaml");
+        }
+        if !name.to_str().is_some_and(is_file_name) {
+            return Err(bad());
         }
         let folder = chosen.parent().ok_or_else(bad)?.canonicalize()?;
         let path = folder.join(name);
@@ -271,17 +271,17 @@ impl Service {
         if roots.any(|root| folder.starts_with(root)) {
             return Err(Failure::new("view-in-library"));
         }
-        if let Ok(real) = path.canonicalize() {
-            if open
-                .iter()
-                .any(|p| p.canonicalize().is_ok_and(|p| p == real))
-            {
-                return Err(Failure::new("export-source"));
-            }
-            // The dialog asked about replacing the name it was given only.
-            if !has_ending || path.is_dir() {
-                return Err(bad());
-            }
+        let is_open = |real: PathBuf| {
+            let mut open = open.iter().filter_map(|p| p.canonicalize().ok());
+            open.any(|p| p == real)
+        };
+        if path.canonicalize().is_ok_and(is_open) {
+            return Err(Failure::new("export-source"));
+        }
+        // The dialog asked about replacing the name it was given only. A link
+        // that leads nowhere is something that exists too.
+        if path.symlink_metadata().is_ok() && (!has_ending || path.is_dir()) {
+            return Err(bad());
         }
         Ok(path)
     }
@@ -329,6 +329,22 @@ impl Service {
         self.store(&mut state, config);
         Ok(Value::Null)
     }
+}
+
+fn without_mistakes(value: &Value) -> Answer<View> {
+    let (view, report) = view::parse(value);
+    view.ok_or_else(|| {
+        let first = report.errors.into_iter().next();
+        Failure::with(
+            "view-mistakes",
+            first.map(|m| m.message).unwrap_or_default(),
+        )
+    })
+}
+
+/// One name that every system takes as a plain file.
+fn is_file_name(name: &str) -> bool {
+    paths::segments(name).is_ok_and(|s| s.len() == 1)
 }
 
 fn on_its_own(view: View) -> Arc<Shelf> {

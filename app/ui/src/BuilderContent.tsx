@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import type { StepProps } from './Builder'
 import {
   datasetOf,
@@ -106,10 +106,8 @@ function PlainFields({ start, view, change, section }: StepProps & { section: Ob
 
 /** Choose the parts of the file to show, and how. */
 export function ContentStep(props: StepProps) {
-  const { start, view, change } = props
+  const { start, view, change, before } = props
   const [open, setOpen] = useState<string | null>(null)
-  // What a part was before it was shown another way.
-  const before = useRef(new Map<string, Obj>())
   // Parts of the start that are gone can come back, so they stay listed.
   const pages = pagesOf(start)
   const known = new Set<Json | undefined>()
@@ -120,8 +118,8 @@ export function ContentStep(props: StepProps) {
   const show = (id: string, layout: string) => {
     const now = find(view, id)?.section
     if (!now) return
-    before.current.set(`${id} ${text(now.layout)}`, now)
-    const old = before.current.get(`${id} ${layout}`)
+    before.set(`${id} ${text(now.layout)}`, now)
+    const old = before.get(`${id} ${layout}`)
     change(
       old
         ? editSection(view, id, (s) => {

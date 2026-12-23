@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { asProblem, call } from './api'
 import { ArrowCounterClockwiseIcon, LockIcon, MinusIcon, PlusIcon, TrashIcon } from './icons'
 import { PacksDialog } from './PacksDialog'
-import { Dialog, IconButton, Status } from './parts'
+import { AskFirst, Dialog, IconButton, Status } from './parts'
 import type { About, Library, Theme } from './types'
 import { useAnswer } from './useAnswer'
 import { failureText } from './words'
@@ -28,7 +28,6 @@ function Locked() {
 function LibraryRow(props: { library: Library; run: (command: string, args: object) => void }) {
   const { library, run } = props
   const [name, setName] = useState(library.name)
-  const [asking, setAsking] = useState(false)
   const id = `library-${library.id}`
   return (
     <li>
@@ -44,26 +43,16 @@ function LibraryRow(props: { library: Library; run: (command: string, args: obje
         }}
       />
       <p className="quiet path">{library.path}</p>
-      {asking ? (
-        <div className="actions">
-          <p>Remove it from Foliolight? The files stay where they are.</p>
-          <button
-            type="button"
-            className="button danger"
-            onClick={() => run('removeLibrary', { library: library.id })}
-          >
-            Remove
-          </button>
-          <button type="button" className="button" onClick={() => setAsking(false)}>
-            Keep
-          </button>
-        </div>
-      ) : (
-        <button type="button" className="button small" onClick={() => setAsking(true)}>
-          <TrashIcon aria-hidden />
-          Remove from Foliolight
-        </button>
-      )}
+      <AskFirst
+        verb="Remove"
+        start="Remove from Foliolight:"
+        name={library.name}
+        question="Remove it from Foliolight? The files stay where they are."
+        onYes={() => run('removeLibrary', { library: library.id })}
+      >
+        <TrashIcon aria-hidden />
+        Remove from Foliolight
+      </AskFirst>
     </li>
   )
 }
@@ -78,12 +67,10 @@ interface OwnView {
 /** The views made on this computer. */
 function OwnViews({ run }: { run: (command: string, args: object) => Promise<void> }) {
   const [again, setAgain] = useState(0)
-  const [asking, setAsking] = useState<string | null>(null)
   const { value } = useAnswer<OwnView[]>('ownViews', { again })
   if (!value || value.length === 0) return null
   const remove = async (view: string) => {
     await run('removeView', { view })
-    setAsking(null)
     setAgain((n) => n + 1)
   }
   return (
@@ -95,29 +82,15 @@ function OwnViews({ run }: { run: (command: string, args: object) => Promise<voi
             <p>{view.name || view.file}</p>
             <p className="quiet path">{view.id || view.file}</p>
             {view.problem && <Status tone="warning">{`This view cannot be used: ${view.problem}`}</Status>}
-            {asking === view.file ? (
-              <div className="actions">
-                <p>Delete this view? Folders that use it go back to having none.</p>
-                <button type="button" className="button danger" onClick={() => void remove(view.id)}>
-                  Delete
-                </button>
-                <button type="button" className="button" onClick={() => setAsking(null)}>
-                  Keep
-                </button>
-              </div>
-            ) : (
-              view.id && (
-                <button
-                  type="button"
-                  className="button small"
-                  aria-label={`Delete the view ${view.name}`}
-                  onClick={() => setAsking(view.file)}
-                >
-                  <TrashIcon aria-hidden />
-                  Delete
-                </button>
-              )
-            )}
+            <AskFirst
+              verb="Delete"
+              name={`the view ${view.name || view.file}`}
+              question="Delete this view? Folders that use it go back to having none."
+              onYes={() => void remove(view.file)}
+            >
+              <TrashIcon aria-hidden />
+              Delete
+            </AskFirst>
           </li>
         ))}
       </ul>

@@ -444,8 +444,8 @@ export function App() {
       const ctrl = event.ctrlKey || event.metaKey
       const key = event.key.toLowerCase()
       if (busy && key !== 'f6' && key !== 'escape') {
-        // F5 would load the window again, and with it an empty builder.
-        if (key === 'f5' || (event.altKey && key.startsWith('arrow'))) event.preventDefault()
+        // These would load the window again, and with it an empty builder.
+        if (key === 'f5' || (ctrl && key === 'r') || (event.altKey && key.startsWith('arrow'))) event.preventDefault()
         return
       }
       const is = (k: string, shift = false) => ctrl && !event.altKey && key === k && event.shiftKey === shift

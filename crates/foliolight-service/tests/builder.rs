@@ -236,6 +236,55 @@ fn a_view_is_exported_only_to_a_safe_place() {
     // The dialog did not ask about this one.
     assert_eq!(export(Some(base.join("mine"))), Err("export-place".into()));
     export(Some(base.join("mine.view.yaml"))).unwrap();
+    // An ending in capitals is an ending.
+    export(Some(base.join("OTHER.YAML"))).unwrap();
+    assert!(!base.join("OTHER.YAML.view.yaml").exists());
+    for name in ["con.yaml", "aux", "a:b.yaml"] {
+        let bad = export(Some(base.join(name)));
+        assert_eq!(bad, Err("export-place".into()), "{name}");
+    }
+    #[cfg(unix)]
+    {
+        // A link that leads nowhere would be replaced without a question.
+        let link = base.join("link.view.yaml");
+        std::os::unix::fs::symlink(base.join("nowhere"), &link).unwrap();
+        assert_eq!(export(Some(base.join("link"))), Err("export-place".into()));
+        assert!(link.is_symlink());
+    }
+    let wrong = json!({"view": {"kind": "ViewSchema"}});
+    assert_eq!(
+        app.try_ask("draftExport", wrong),
+        Err("view-mistakes".into())
+    );
+}
+
+#[test]
+fn an_earlier_draft_still_answers_while_the_next_is_made() {
+    let app = start(SCAN.as_bytes());
+    let draft = app.ask("draft", json!({}));
+    let ids: Vec<Value> = (0..5).map(|_| app.show(&draft)["id"].clone()).collect();
+    assert!(app.ask("view", json!({"view": ids[3]})).is_object());
+    assert!(app.ask("view", json!({"view": ids[4]})).is_object());
+    // Only the last few are kept.
+    assert!(app.try_ask("view", json!({"view": ids[0]})).is_err());
+}
+
+#[test]
+fn a_view_with_mistakes_is_deleted_by_its_file() {
+    let app = start(SCAN.as_bytes());
+    std::fs::create_dir_all(app.views()).unwrap();
+    for name in ["one.view.yaml", "two.view.yaml"] {
+        std::fs::write(app.views().join(name), "kind: ViewSchema\n").unwrap();
+    }
+    let own = app.ask("ownViews", json!({}));
+    assert!(own[1]["problem"].is_string(), "{own:#}");
+    assert_eq!(
+        app.try_ask("removeView", json!({"view": ""})),
+        Err("no-view".into())
+    );
+    app.ask("removeView", json!({"view": "two.view.yaml"}));
+    assert!(app.views().join("one.view.yaml").exists());
+    assert!(!app.views().join("two.view.yaml").exists());
 }
 
 #[test]

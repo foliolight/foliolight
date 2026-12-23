@@ -4,7 +4,7 @@
 import { useId, useState } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { mistakeWords, withAbout, type Building, type Checked, type StepProps } from './Builder'
-import { allSections, layoutsFor, newId, nextVersion, object, objects, text } from './builder-model'
+import { allSections, layoutsFor, newId, nextVersion, notesFor, object, objects, text } from './builder-model'
 import { CopyButton, FailurePanel, Status } from './parts'
 import type { ViewsAnswer } from './view-types'
 import { count } from './words'
@@ -81,9 +81,17 @@ function foundWords(section: ReturnType<typeof allSections>[number]): string {
 
 /** Name the view and save it. */
 export function SaveStep(
-  props: StepProps & { checked: Checked | null; canBind: boolean; onSaved: (view: string, forFolder: boolean) => void },
+  props: StepProps & {
+    checked: Checked | null
+    /** The last change has not been checked yet. */
+    waiting: boolean
+    /** Ids that views have already. */
+    used: string[]
+    canBind: boolean
+    onSaved: (view: string, forFolder: boolean) => void
+  },
 ) {
-  const { draft, view, change, checked } = props
+  const { draft, view, change, checked, waiting } = props
   const about = object(view.metadata)
   const wasId = text(object(draft.view.metadata).id)
   const id = useId()
@@ -99,7 +107,7 @@ export function SaveStep(
 
   const rename = (name: string) => {
     let next = withAbout(view, 'name', name)
-    if (free) next = withAbout(next, 'id', `local/${newId(name, [])}`)
+    if (free) next = withAbout(next, 'id', `local/${newId(name, props.used.map((u) => u.replace(/^local\//, '')))}`)
     change(next, 'name')
   }
   const save = async () => {
@@ -120,7 +128,7 @@ export function SaveStep(
     setProblem(null)
     setExported(null)
     try {
-      const done = await call<{ path?: string }>('draftExport', { session: props.session, view, notes: draft.notes })
+      const done = await call<{ path?: string }>('draftExport', { session: props.session, view, notes: notesFor(draft, view) })
       if (done.path) setExported(done.path)
     } catch (error) {
       setProblem(asProblem(error))
@@ -194,10 +202,10 @@ export function SaveStep(
       {problem && <FailurePanel title="Not saved" code={problem.code} detail={problem.detail} />}
       {exported && <Status tone="matches">{`Saved a copy as ${exported}`}</Status>}
       <div className="actions">
-        <button type="button" className="button primary" disabled={busy || !checked?.id} onClick={() => void save()}>
+        <button type="button" className="button primary" disabled={busy || waiting || !checked?.id} onClick={() => void save()}>
           {replaces ? 'Save changes' : 'Save view'}
         </button>
-        <button type="button" className="button" disabled={!checked?.id} onClick={() => void send()}>
+        <button type="button" className="button" disabled={waiting || !checked?.id} onClick={() => void send()}>
           Save a copy as a file...
         </button>
         <button type="button" className="button" aria-expanded={showText} onClick={() => setShowText(!showText)}>
@@ -206,7 +214,7 @@ export function SaveStep(
       </div>
       {showText && checked && (
         <div className="yaml">
-          <CopyButton small text={checked.text} label="Copy" />
+          <CopyButton small disabled={waiting} text={checked.text} label="Copy" />
           {/* Long, so the keyboard needs to be able to scroll it. */}
           {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
           <pre tabIndex={0} role="region" aria-label="The view as YAML">

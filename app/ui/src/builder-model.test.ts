@@ -14,11 +14,14 @@ import {
   moveSection,
   moveToPage,
   neededWords,
+  notesFor,
   newId,
   nextVersion,
   object,
   objects,
   placeOf,
+  removeCategory,
+  removePage,
   removeSection,
   renameField,
   restoreSection,
@@ -44,6 +47,12 @@ const field = (path: string, more: Obj = {}): FieldFound => ({
 })
 
 const FOUND = [field('id'), field('state'), field('due', { type: 'date' }), field('note')]
+
+const ofCsv = (name: string, path: string): FieldFound => ({
+  ...field(name),
+  field: { column: name, label: name },
+  shown: { path, label: name },
+})
 
 const start = (): Obj => ({
   sections: [
@@ -190,4 +199,69 @@ test('rules in plain words', () => {
   expect(whereWords(start(), '/sections/1/columns/0/field')).toBe('Items')
   expect(newId('Séance 1/2', ['s-ance-1-2'])).toBe('s-ance-1-2-2')
   expect(nextVersion('1.2.3')).toBe('1.3.0')
+})
+
+test('a part inside another comes back inside it', () => {
+  const view = start()
+  objects(view.sections)[2]!.sections = [
+    { id: 'inner', label: 'Inner', source: '/x', layout: 'tree', sections: [{ id: 'deep', label: 'Deep' }] },
+  ]
+  const without = removeSection(view, 'inner')
+  expect(ids(without)).toEqual(['about', 'items', 'end'])
+  expect(restoreSection(without, view, 'inner')).toEqual(view)
+  // What moved out of it at any depth is not there twice.
+  const moved = structuredClone(without)
+  const top = moved.sections as Obj[]
+  top.push({ id: 'deep', label: 'Deep' })
+  expect(ids(restoreSection(moved, view, 'inner')).filter((i) => i === 'deep')).toHaveLength(1)
+})
+
+test('another layout keeps what is not about the layout', () => {
+  const view = start()
+  Object.assign(table(view), { collapsed: true, emptyText: 'None.', 'x-note': 'mine' })
+  const cards = table(setLayout(view, 'items', 'cards'))
+  expect(cards).toMatchObject({ collapsed: true, emptyText: 'None.', 'x-note': 'mine' })
+  expect(cards.columns).toBeUndefined()
+})
+
+test('columns of a CSV file have a path with quotes', () => {
+  const view: Obj = {
+    sections: [
+      {
+        id: 'items',
+        layout: 'table',
+        dataset: 'items',
+        columns: [{ field: 'a' }, { field: 'b', label: 'Bee', format: 'badge', enumLabels: { x: 'X' } }],
+      },
+    ],
+    datasets: [{ id: 'items', source: '/rows/*', fields: { a: { column: 'A "q"' }, b: { column: 'B' } } }],
+  }
+  const all = [ofCsv('A "q"', '"A \\"q\\""'), ofCsv('B', '"B"')]
+  expect(objects(table(setLayout(view, 'items', 'cards')).fields)[0]?.path).toBe('"A \\"q\\""')
+  let changed = setPlace(view, 'items', all, all[0] as FieldFound, 'details')
+  const details = () => objects(object(table(changed).detail).fields)
+  // The names and colors of a column are kept in the details.
+  expect(details()[1]).toEqual({ path: '"B"', label: 'Bee', format: 'badge', enumLabels: { x: 'X' } })
+  changed = renameField(changed, 'items', 'b', 'Other')
+  changed = setFormat(changed, 'items', 'b', 'number')
+  expect(details()[1]).toMatchObject({ label: 'Other', format: 'number' })
+})
+
+test('a page and a category leave', () => {
+  const paged = addPage(start(), 'More')
+  const gone = removePage(paged, 'more')
+  expect(ids(gone)).toEqual(ids(start()))
+  const view = addCategory(start(), 'items', 'Urgent')
+  const [name] = Object.keys(object(datasetOf(view, 'items')?.derived))
+  expect(name).toBeDefined()
+  expect(object(datasetOf(removeCategory(view, 'items', name as string), 'items')?.derived)).toEqual({})
+})
+
+test('notes stay only beside the part they are about', () => {
+  const view = start()
+  const notes = { '/sections/1': 'A table.', '/sections/2': 'Deep.' }
+  const draft = { view, notes } as unknown as Parameters<typeof notesFor>[0]
+  expect(notesFor(draft, view)).toEqual(notes)
+  expect(notesFor(draft, removeSection(view, 'items'))).toEqual({})
+  expect(notesFor(draft, removeSection(view, 'end'))).toEqual({ '/sections/1': 'A table.' })
 })

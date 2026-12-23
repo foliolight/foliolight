@@ -18,7 +18,7 @@ use foliolight_core::parsers::node::{Flow, Kind};
 use foliolight_core::source::{Stamp, hash_file, stamp};
 use foliolight_core::view::Dataset;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -56,7 +56,7 @@ pub struct Session {
     /// Records read for views, by view and dataset.
     records: Mutex<HashMap<String, Arc<Records>>>,
     /// The view being made for this file.
-    draft: Mutex<Option<Arc<Shelf>>>,
+    drafts: Mutex<VecDeque<Arc<Shelf>>>,
     /// Identifiers already searched for.
     pub lookups: Mutex<Lookups>,
     /// Where the comments are in this file.
@@ -87,7 +87,7 @@ impl Session {
             cancelled: AtomicBool::new(false),
             search: AtomicU64::new(0),
             records: Mutex::default(),
-            draft: Mutex::default(),
+            drafts: Mutex::default(),
             lookups: Mutex::default(),
             resolutions: Mutex::default(),
         });
@@ -172,12 +172,19 @@ impl Session {
         Ok(started)
     }
 
-    pub fn draft(&self) -> Option<Arc<Shelf>> {
-        lock(&self.draft).clone()
+    pub fn draft(&self, id: &str) -> Option<Arc<Shelf>> {
+        let drafts = lock(&self.drafts);
+        drafts.iter().find(|d| d.get(id).is_some()).cloned()
     }
 
-    pub fn set_draft(&self, shelf: Arc<Shelf>) {
-        *lock(&self.draft) = Some(shelf);
+    /// The last few are kept, because the window still shows an earlier one
+    /// while it asks for the next.
+    pub fn add_draft(&self, shelf: Arc<Shelf>) {
+        let mut drafts = lock(&self.drafts);
+        drafts.push_back(shelf);
+        if drafts.len() > 4 {
+            drafts.pop_front();
+        }
     }
 
     /// The records for a draft. They are read again only when the draft reads
