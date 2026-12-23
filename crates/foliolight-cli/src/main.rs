@@ -6,6 +6,7 @@
 
 mod commands;
 mod comments;
+mod export;
 mod output;
 mod packs;
 mod setup;
@@ -72,6 +73,8 @@ enum Command {
     /// Read the comments of a library
     #[command(subcommand)]
     Comments(comments::Comments),
+    /// Save the records of a file as CSV or XLSX
+    Export(export::Export),
     /// Set up the folders of systems
     #[command(subcommand)]
     Csp(setup::Csp),
@@ -162,6 +165,7 @@ fn main() -> ExitCode {
         Command::Library(Library::Add(args)) => setup::add(&setup, args),
         Command::Library(Library::Remove { id }) => setup::remove(&setup, id),
         Command::Library(Library::Init { id, force }) => setup::init(&setup, id, *force),
+        Command::Export(args) => export::export(&setup, args),
         Command::Csp(command) => setup::csp(&setup, command),
         Command::Config(command) => setup::config(&setup, command),
         Command::Update(update::Update::Verify(args)) => update::verify(args),

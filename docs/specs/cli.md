@@ -2,7 +2,7 @@
 
 Status: Draft v0.1.
 
-Everything here is built except `export` and `update check`. A command that is not built yet is a usage error, never a silent success.
+Everything here is built except `update check`. A command that is not built yet is a usage error, never a silent success.
 
 ## 1. Overview
 
@@ -143,10 +143,16 @@ Match: SHA-256 of ssp-2026-10.json matches the hash you supplied.
 ### export
 
 ```
-foliolight-cli export <file> --dataset <id> [--view <schema-id>] [--filter <field>=<value>]... [--sort <field>[:desc]] [--columns visible|all] [--raw] --format csv|xlsx --out <path> [--no-about]
+foliolight-cli export <file> --dataset <id> [--view <schema-id>] [--filter <field>=<value>]... [--sort <field>[:desc]] [--columns visible|all] [--raw] --format csv|xlsx --out <path> [--no-about] [--force] [--yes]
 ```
 
-Exports a dataset from a file using the same engine, column labels, and safety rules as the app (see [export](export.md)). Without `--view`, the view that the app would choose is used. Refuses to overwrite an existing file unless `--force` is given. Exit code 7 if the output location is not writable.
+Exports a dataset from a file using the same engine, column labels, and safety rules as the app (see [export](export.md)). Without `--view`, the view that the app would choose is used.
+
+- All records of the dataset are exported, with the columns and the order of its table in the view. When several tables show the dataset, the first one without a filter of its own is used.
+- `--filter` with nothing after `=` means not stated. The same field again adds a value, and another field narrows further. A field or dataset that does not exist is an error that lists those that do.
+- An existing file is not replaced unless `--force` is given, and never inside a library. Saving inside a library needs `--yes`, because the folder may be synced to others.
+- A CSV gets its `.about.txt` unless `--no-about` is given.
+- Exit code 7 if the output location is not writable, and 6 when `export.enabled` is off.
 
 ### schema
 

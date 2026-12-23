@@ -925,3 +925,127 @@ fn a_release_counts_only_with_its_signature() {
         Some("HASH_MISMATCH")
     );
 }
+
+#[test]
+fn records_are_exported_as_the_app_does() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().join("library");
+    let source = root.join("Example/VDR/report.json");
+    std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/formats/vulnerability-detail-report/valid.json");
+    std::fs::copy(&sample, &source).unwrap();
+    let set = settings(&root);
+    let at = |name: &str| folder.path().join(name).to_str().unwrap().to_owned();
+    let export = |file: &Path, out: &str, more: &[&str]| {
+        let first = ["export", file.to_str().unwrap(), "--out", out];
+        let format = if out.ends_with("xlsx") { "xlsx" } else { "csv" };
+        let args = [&first[..], &["--format", format], more].concat();
+        run_json(set.path(), &args)
+    };
+
+    // What can be exported is said when it is asked for wrongly.
+    let (exit, value) = export(&source, &at("a.csv"), &["--dataset", "nope"]);
+    assert_eq!(exit, 5, "{value}");
+    let message = value["errors"][0]["message"].as_str().unwrap();
+    let dataset = message.rsplit("It has ").next().unwrap();
+    let dataset = dataset.split(", ").next().unwrap().to_owned();
+    let of = ["--dataset", dataset.as_str()];
+
+    let (exit, value) = export(&source, &at("a.csv"), &of);
+    assert_eq!(exit, 0, "{value}");
+    let rows = value["data"]["rows"].as_u64().unwrap();
+    assert!(rows > 1);
+    let about = std::fs::read_to_string(at("a.about.txt")).unwrap();
+    assert!(
+        about.contains("System: Example") && about.contains("Filters: None"),
+        "{about}"
+    );
+    let first = std::fs::read(at("a.csv")).unwrap();
+
+    // The file on its own gives the same rows, and no system.
+    let (exit, _) = export(&sample, &at("b.csv"), &of);
+    assert_eq!(exit, 0);
+    assert_eq!(std::fs::read(at("b.csv")).unwrap(), first);
+    let about = std::fs::read_to_string(at("b.about.txt")).unwrap();
+    assert!(!about.contains("System:"), "{about}");
+    let (exit, _) = export(
+        &source,
+        &at("c.xlsx"),
+        &[&of[..], &["--columns", "all"]].concat(),
+    );
+    assert_eq!(exit, 0);
+    assert!(!folder.path().join("c.about.txt").exists());
+
+    // Nothing is replaced unless asked, and never in a library.
+    assert_eq!(export(&source, &at("a.csv"), &of).0, 7);
+    assert_eq!(
+        export(&source, &at("a.csv"), &[&of[..], &["--force"]].concat()).0,
+        0
+    );
+    let inside = at("library/Example/VDR/new.csv");
+    let (exit, value) = export(&source, &inside, &of);
+    assert_eq!(
+        (exit, &value["errors"][0]["code"]),
+        (7, &json!("INSIDE_LIBRARY"))
+    );
+    let agreed = [&of[..], &["--yes", "--no-about"]].concat();
+    assert_eq!(export(&source, &inside, &agreed).0, 0);
+    assert_eq!(
+        export(&source, &inside, &[&agreed[..], &["--force"]].concat()).0,
+        7
+    );
+    let own = source.to_str().unwrap();
+    assert_eq!(export(&source, own, &[&of[..], &["--force"]].concat()).0, 7);
+    assert_eq!(export(&source, &at("no/a.csv"), &of).0, 7);
+    assert_eq!(
+        std::fs::read(&source).unwrap(),
+        std::fs::read(&sample).unwrap()
+    );
+
+    for (more, exit) in [
+        (["--view", "no/view"], 5),
+        (["--filter", "nope=1"], 2),
+        (["--filter", "nope"], 2),
+        (["--sort", "nope"], 2),
+    ] {
+        let (found, value) = export(&source, &at("d.csv"), &[&of[..], &more].concat());
+        assert_eq!(found, exit, "{more:?}: {value}");
+        assert!(!folder.path().join("d.csv").exists());
+    }
+
+    // Filters: a value again adds to it, and none of them leaves nothing.
+    let (_, value) = export(
+        &source,
+        &at("e.csv"),
+        &[&of[..], &["--sort", "nope"]].concat(),
+    );
+    let message = value["errors"][0]["message"].as_str().unwrap();
+    let field = message.rsplit("There are ").next().unwrap();
+    let field = field.split(", ").next().unwrap();
+    let none = format!("{field}=no such value");
+    let empty = format!("{field}=");
+    let count = |name: &str, filters: &[&str]| {
+        let more: Vec<_> = filters.iter().flat_map(|f| ["--filter", *f]).collect();
+        let (exit, value) = export(&source, &at(name), &[&of[..], &more].concat());
+        assert_eq!(exit, 0, "{value}");
+        value["data"]["rows"].as_u64().unwrap()
+    };
+    assert_eq!(count("f.csv", &[&none]), 0);
+    let first = std::fs::read_to_string(at("a.csv")).unwrap();
+    assert!(first.lines().count() as u64 > rows);
+    assert_eq!(count("g.csv", &[&none, &empty]), count("h.csv", &[&empty]));
+    let about = std::fs::read_to_string(at("g.about.txt")).unwrap();
+    assert!(about.contains("no such value or Not stated"), "{about}");
+    let down = format!("{field}:desc");
+    let sorted = [&of[..], &["--sort", &down, "--raw"]].concat();
+    assert_eq!(export(&source, &at("i.csv"), &sorted).0, 0);
+    let about = std::fs::read_to_string(at("i.about.txt")).unwrap();
+    assert!(
+        about.contains("last to first") && about.contains("As in the file"),
+        "{about}"
+    );
+
+    std::fs::write(set.path().join("config.yaml"), "export: {enabled: false}\n").unwrap();
+    assert_eq!(export(&source, &at("z.csv"), &of).0, 6);
+}

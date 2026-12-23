@@ -104,7 +104,7 @@ Exporting a file of a different version is not possible from the same table: the
 ## 6. CLI
 
 ```
-foliolight-cli export <file> --view <schema-id> --dataset <id> [--filter <field>=<value>]... --format csv|xlsx --out <path>
+foliolight-cli export <file> --dataset <id> [--view <schema-id>] [--filter <field>=<value>]... --format csv|xlsx --out <path>
 ```
 
 Uses the same engine and safety rules as the app. See [cli](cli.md#export).

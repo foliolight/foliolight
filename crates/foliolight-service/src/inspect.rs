@@ -13,22 +13,28 @@ use foliolight_core::structure::Effort;
 use serde_json::{Value, json};
 use std::path::Path;
 
-/// The view saved for the folder of a file that is inside a library.
-fn bound(config: &Config, file: &Path) -> Option<(String, Option<String>)> {
+/// The library a file is in, and its path there.
+pub fn in_library(config: &Config, file: &Path) -> Option<(String, String)> {
     let file = file.canonicalize().ok()?;
     config.libraries.iter().find_map(|library| {
         let root = library.path.canonicalize().ok()?;
         let inside = file.strip_prefix(&root).ok()?;
         let names = inside.components().map(|c| c.as_os_str().to_string_lossy());
-        let relative = names.collect::<Vec<_>>().join("/");
-        let place = Place::open(library);
-        let (_, within) = place.split(&relative);
-        let folder = within.rsplit_once('/').map_or("", |p| p.0);
-        let types: Vec<&str> = folder.split('/').filter(|n| !n.is_empty()).collect();
-        let document_type = place.rules.document_type(&types).map(str::to_owned);
-        let view = libraries::binding(config, &place, &relative).map(|b| b.schema.clone());
-        Some((view.unwrap_or_default(), document_type))
+        Some((library.id.clone(), names.collect::<Vec<_>>().join("/")))
     })
+}
+
+/// The view saved for the folder of a file that is inside a library.
+fn bound(config: &Config, file: &Path) -> Option<(String, Option<String>)> {
+    let (id, relative) = in_library(config, file)?;
+    let library = config.libraries.iter().find(|l| l.id == id)?;
+    let place = Place::open(library);
+    let (_, within) = place.split(&relative);
+    let folder = within.rsplit_once('/').map_or("", |p| p.0);
+    let types: Vec<&str> = folder.split('/').filter(|n| !n.is_empty()).collect();
+    let document_type = place.rules.document_type(&types).map(str::to_owned);
+    let view = libraries::binding(config, &place, &relative).map(|b| b.schema.clone());
+    Some((view.unwrap_or_default(), document_type))
 }
 
 /// How a file compares with the known formats, which views fit it and which
