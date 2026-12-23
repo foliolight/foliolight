@@ -82,69 +82,69 @@ v Cobalt Example Systems
 ### Document view (schema-driven)
 
 ```
-Aster Example Cloud > SSP > ssp-2026-10.json
-[Document] [Outline] [Source]                         View as: [builtin:oscal/ssp v]
-Jump to: [Overview] [Parties] [Components] [Controls] [Back matter]
+Aster Example Cloud > SSP
+ssp-2026-10.json   [# SHA-256 ending 41ab 9c03]
+[Document] [Outline] [Source]     View [OSCAL System Security Plan v] [Stop using for this folder]
+                                                                      [Structure: no differences]
 -------------------------------------------------------------------------------
-v System overview
+System overview
     System name     Aster Example Cloud Platform
     Sensitivity     Moderate
-    Description     The platform provides ...                     [more]
+    Description     The platform provides ...
 
-v Control implementations (325)                 [Chart: by status]
-  Filter: Family [All v]  Status [All v]  Text [            ]   Group by: [Family v]
-  +----------+-------------+------------+--------------------------------+
-  | Control  | Status      | Statements | Notes                          |
-  +----------+-------------+------------+--------------------------------+
-  | AC-1     | Implemented | 2          |                                |
-  | AC-2     | Partial     | 5          | 2 comments (1 content changed) |
-  | AC-2(1)  | Planned     | 1          |                                |
-  +----------+-------------+------------+--------------------------------+
-  Rows 1 to 50 of 325                          [Export...]    [Load more]
+Control implementations
+  [Search these records ] [Filters]                        325 records  [Export...]
+  +----------+-------------+------------+
+  | Control  | Status      | Statements |
+  +----------+-------------+------------+
+  | Access control                  40 records
+  | AC-1     | Implemented | 2          |
+  | AC-2     | Partial     | 5          |
+  +----------+-------------+------------+
+  Showing 1 to 100 of 325                          [Load more]  [Show all 325]
 
-> Back matter (12 resources)
-    boundary-diagram  image/png  (inline preview)
-    policy-document   ./attachments/policy.pdf   [Open in default app...]
-    vendor-site       https://example.com        [Copy link]
+> Back matter
 ```
+
+- **View** lists **None**, the views made for this kind of file, and then the others. **Use this view for the folder** saves the choice, and **Stop using for this folder** removes it. A file opened on its own has no folder to save a view for.
+- A view can split a file into pages, shown as tabs inside the Document view, and can mark a section as closed to start with.
+- A table has a search box, a **Filters** button that opens one list of values per filter, a count, and **Export...**. Column headings sort: first to last, last to first, then as in the file. A table can group its rows under headings with a count.
+- Selecting a row shows the whole record in the Details panel, with **Show in outline** and **Show in source**. The arrow keys move from row to row.
+- Long tables are read 100 rows at a time, with **Load more**. **Show all** is offered below 5,000 rows. While records are being read, the table says how many it has read.
+- A value that a view marks as an identifier or a file link can be followed. An embedded picture is shown within limits, and other embedded files are named with their type and size.
 
 ### Dashboard page (schema-driven)
 
-Pages defined by the view schema appear as tabs inside the Document view. Example: a vulnerability report with the example dashboard pack.
+A vulnerability report with the bundled FedRAMP views:
 
 ```
 Cobalt Example Systems > VulnReports > vuln-2026-10.json
-[Document] [Outline] [Source]          View as: [example-publisher/vuln-report-dashboard v]
-Pages: [Overview] [Open findings] [Accepted and false positive] [All findings]
+[Document] [Outline] [Source]          View [FedRAMP Vulnerability Detail Report v]
+[Overview] [Open] [Accepted] [All]
 -------------------------------------------------------------------------------------
-Filters: (none)                                              [Edit charts] [Show all as tables]
+                                                             [Show all as tables]
 +-------------------+ +-------------------+ +-------------------+
-| Total findings    | | Open              | | Overdue (!)       |
-|   1,284           | |   412  (32%)      | |   37              |
+| Total findings    | | Open              | | (!) Overdue       |
+|   1,284           | |  412  32% of 1,284| |   37              |
 +-------------------+ +-------------------+ +-------------------+
-Findings by disposition                    Open findings by exposure class
+Findings by disposition      [table][export]  Open findings by exposure  [table][export]
 Open            ######################  412   IRV+LEV       ######        58
 Accepted        ##############          268   NIRV+LEV      ##########   121
 False positive  ######                  104   NLEV          ############ 226
-Fixed           ####################### 500   Unclassified  #              7
-                         [Show as table]                           [Show as table]
-Open findings by impact rating, stacked by exposure class
-N5  ##=                 9      Legend: # IRV+LEV  = NIRV+LEV  . NLEV
-N4  ###===....         31
-N3  ####======.......  88                                         [Show as table]
+Fixed           ####################### 500   Not stated    #              7
 ```
 
-- Selecting "IRV+LEV" opens the **Open findings** page filtered to that class. The filter shows as a chip ("Exposure class: IRV+LEV  x") that can be removed by keyboard.
-- **Edit charts** opens the dashboard editor from the schema builder for this page, with live preview. Changes save to the user's copy of the schema for this document type.
-- **Chart this column** is available in every table column's header menu.
-- Charts that need fields this file does not have show "No data for this chart in this file."
-- Every chart menu has **Export chart data**, and every drill-down table has **Export...**, which writes exactly what is on screen to CSV or Excel (see [export](export.md)).
+- Every tile, bar, slice, and number in a chart table can be selected. It opens the page that lists those records, filtered to match. Each filter shows as a chip with its own remove button, and **Show all records** clears them.
+- **Show all as tables** turns every chart into a table, and the choice is remembered. Each chart also has its own button to switch, and an **Export** button that writes the numbers shown (see [export](export.md)). Ctrl+Shift+E exports the table or chart that has the focus.
+- A chart whose field the file does not have says "Not stated in any of N records".
+- Editing charts and **Chart this column** come with the view builder and are not built yet.
 
 Chart accessibility:
 
-- Each chart is an SVG with `role="img"` and an accessible name and summary (for example, "Bar chart, open findings by exposure class, 4 categories, largest NLEV 226"), followed by a focusable list of its bars. Each bar announces its label, value, and percentage, and Enter drills down.
-- "Show as table" is always available and remembered per user.
-- Patterns or direct labels accompany colors; the palette is safe for color-vision deficiencies and adapts to Windows high contrast themes.
+- Nothing is shown only as a picture. Bars and columns are lists of buttons with their label and value as text. A donut's drawing is hidden from screen readers, and its legend is the list of buttons.
+- Every number is text, and parts of a stacked bar have an accessible name with their group, value, and record count.
+- "Show as table" is always available.
+- Colors are never the only signal: bars and legends carry their names, and the palette works with color-vision deficiencies and Windows high contrast themes.
 
 ### Outline view (any structured file)
 

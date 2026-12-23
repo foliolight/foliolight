@@ -2,6 +2,8 @@
 
 Status: Draft v0.1. Responds to [issue #6](https://github.com/foliolight/foliolight/issues/6) and owner direction of 2026-11-20.
 
+Built so far: matching and suggestions, views saved for a folder, the fit check and its notices, and the structure check. The view builder is not built yet, so nothing here that opens it is offered, and **Review files** (3A) is being built.
+
 ## 1. Goals
 
 - A reviewer who does not know what a schema or a machine-readable format is can still open any file and get to a useful screen.
@@ -73,8 +75,8 @@ When the file declares or is known to follow a published schema, and that schema
 
 - **Which files:** JSON and YAML. A JSON schema cannot describe XML or CSV, so those are never compared with one and are not called "Looks like" one.
 - **Where the schema comes from:** bundled with the app (OSCAL JSON schemas, and the JSON schemas FedRAMP publishes, see [bundled-program-schemas](bundled-program-schemas.md)) or shipped in a pack (`structureSchema`, see [view-schema](view-schema.md#15-structure-schema-informational-check)). Schemas are never downloaded. A schema reference (`$ref`) that points outside the local schema files is not followed, and the result says the check was partial.
-- **When:** after the first page appears, on a background thread. It never delays opening.
-- **Result:** a status bar item and a panel:
+- **When:** after the file has been read, on a background thread. It never delays opening. It can be switched off in Settings, and is then run from its button.
+- **Result:** a button beside the view chooser that gives the number of differences, and a panel:
 
   ```
   Structure check (informational): 3 issues

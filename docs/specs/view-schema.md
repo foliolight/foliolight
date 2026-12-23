@@ -2,6 +2,8 @@
 
 Status: Draft v0.1. Spec ID: `foliolight/view-schema/v1`.
 
+Read but not acted on yet: a section's `anchor` (comments, Phase 5) and `charts` (view builder, Phase 3), a column's `sort`, the `links` and `attachments` blocks (the app's own safety rules always apply), and cross-document links (8A). The inference in Section 11 comes with the view builder.
+
 ## 1. Purpose
 
 A view schema describes how a structured file should be displayed: which sections to show, which fields become table columns, how values are labeled and formatted, what is hidden, and how links and attachments behave. View schemas are plain files that people can read, diff, review, and share. They are **data, not code**.
