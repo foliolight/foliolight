@@ -19,6 +19,8 @@ import {
 } from './icons'
 import { LibraryPanel, isDocument } from './LibraryPanel'
 import { LinksContext, type Links } from './links'
+import type { Pending } from './review-types'
+import { PendingNotice, ReviewFiles } from './ReviewFiles'
 import { FailurePanel, IconButton } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import type { About, Entry, Node, Place, Settings, Status } from './types'
@@ -147,6 +149,9 @@ export function App() {
   const [panels, setPanels] = useState({ library: true, side: true })
   const [drawer, setDrawer] = useState<'library' | 'side' | null>(null)
   const [widths, setWidths] = useState<{ library?: number; side?: number }>({})
+  const [pending, setPending] = useState<{ library: string; found: Pending } | null>(null)
+  const [reviewing, setReviewing] = useState(false)
+  const [review, setReview] = useState<{ library: string; job: number } | null>(null)
   const findRef = useRef<HTMLInputElement>(null)
   const filterRef = useRef<HTMLInputElement>(null)
   const goToRef = useRef<HTMLInputElement>(null)
@@ -175,7 +180,24 @@ export function App() {
     dataset.motion = ui.reduceMotion
   }, [ui])
 
+  const currentId = current?.id ?? null
+  const lookForNew = useCallback(async (library: string) => {
+    try {
+      const found = await call<Pending>('reviewPending', { library })
+      setPending({ library, found })
+      return found
+    } catch {
+      // The library panel says why the folder cannot be read.
+      return null
+    }
+  }, [])
+  useEffect(() => {
+    if (currentId) void lookForNew(currentId)
+    setReviewing(false)
+  }, [currentId, lookForNew])
+
   const show = useCallback((place: Shown) => {
+    setReviewing(false)
     setHistory(({ items, at }) => {
       const now = items[at]
       if (now?.library === place.library && now.path === place.path) return { items, at }
@@ -198,14 +220,17 @@ export function App() {
   const chooseLibrary = useCallback(async () => {
     try {
       setProblem(null)
-      const added = await call<{ library: string } | null>('chooseLibrary')
+      const added = await call<{ library: string; added: boolean } | null>('chooseLibrary')
       if (!added) return
       setAbout(await call<About>('state'))
       setLibrary(added.library)
+      // A library just added is reviewed straight away.
+      const found = added.added ? await lookForNew(added.library) : null
+      if (found && found.systems.length > 0) setReviewing(true)
     } catch (error) {
       setProblem(asProblem(error))
     }
-  }, [])
+  }, [lookForNew])
 
   const chooseFile = async () => {
     try {
@@ -251,7 +276,23 @@ export function App() {
   const libraryFits = layout === 'three-pane' || layout === 'two-pane'
   const sideFits = layout === 'three-pane'
   const libraryOpen = !!current && (libraryFits ? panels.library : drawer === 'library')
-  const sideOpen = !!shown && !shown.attachment && (sideFits ? panels.side : drawer === 'side')
+  const inReview = reviewing && !!current
+  const sideOpen = !inReview && !!shown && !shown.attachment && (sideFits ? panels.side : drawer === 'side')
+  const job = review && review.library === currentId ? review.job : null
+  const setJob = useCallback(
+    (job: number) => currentId && setReview({ library: currentId, job }),
+    [currentId],
+  )
+  const reviewChanged = useCallback(() => {
+    if (currentId) void lookForNew(currentId)
+  }, [currentId, lookForNew])
+  const startReview = () => {
+    setReviewing(true)
+    setDrawer(null)
+  }
+  const notice = !inReview && pending && pending.library === currentId && (
+    <PendingNotice pending={pending.found} onReview={startReview} />
+  )
 
   const toggle = useCallback(
     (panel: 'library' | 'side') => {
@@ -407,6 +448,12 @@ export function App() {
                 filterRef={filterRef}
                 onOpen={(e: Entry) => show({ library: current.id, path: e.path, attachment: false })}
                 onAttachment={(e: Entry) => show({ library: current.id, path: e.path, attachment: true })}
+                notice={notice}
+                onRefreshed={() => {
+                  // A review that is not on screen is out of date now.
+                  if (!inReview) setReview(null)
+                  reviewChanged()
+                }}
               />
               {libraryFits && (
                 <Splitter
@@ -423,8 +470,27 @@ export function App() {
 
           <main className="pane viewer" data-part>
             {problem && <div className="notices">{failed}</div>}
-            {shown?.attachment && <Attachment key={`${shown.library}/${shown.path}`} place={shown} />}
-            {shown && !shown.attachment && (
+            {inReview && (
+              <ReviewFiles
+                key={current.id}
+                library={current.id}
+                libraryName={current.name}
+                job={job}
+                onJob={setJob}
+                onChanged={reviewChanged}
+                onClose={() => setReviewing(false)}
+                onDone={() => {
+                  setReview(null)
+                  setReviewing(false)
+                }}
+                onOpen={(path) => {
+                  show({ library: current.id, path, attachment: false })
+                  setTab('outline')
+                }}
+              />
+            )}
+            {!inReview && shown?.attachment && <Attachment key={`${shown.library}/${shown.path}`} place={shown} />}
+            {!inReview && shown && !shown.attachment && (
               <OpenDocument
                 key={`${shown.library}/${shown.path}`}
                 place={shown}
@@ -448,13 +514,14 @@ export function App() {
                 outlinePlace={outlinePlace}
               />
             )}
-            {!shown && (
+            {!inReview && !shown && (
               <div className="welcome">
                 <FolderOpenIcon aria-hidden />
                 {current ? (
                   <>
                     <h1>Choose a file to read</h1>
                     <p>Open a system on the left, then choose one of its files.</p>
+                    {!libraryOpen && notice}
                     {!libraryOpen && (
                       <button type="button" className="button primary" onClick={() => toggle('library')}>
                         Show the library

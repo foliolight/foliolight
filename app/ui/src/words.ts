@@ -134,6 +134,8 @@ const FAILURES: Record<string, [string, string]> = {
     'If it is open in another application, close it there and try again.',
   ],
   'no-view': ['This view is not installed any more.', 'Choose another view for this file.'],
+  'no-review': ['That review has been replaced by another.', 'Open the review again.'],
+  'review-running': ['The files are still being checked.', 'Wait until checking finishes, or cancel it.'],
 }
 
 const UNKNOWN: [string, string] = [

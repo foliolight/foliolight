@@ -77,6 +77,15 @@ v Cobalt Example Systems
 - When the files in a folder are ordered by the date inside each file and that disagrees with the dates on disk, the folder shows a small note explaining which order is used.
 - Status markers (`*`, `!`, `@`, `~`) always come with text, so meaning never depends on a symbol or color alone.
 
+### Review files
+
+Shown in the main area for new systems ([opening-files Section 3A](opening-files.md#3a-reviewing-a-new-systems-files)). It opens by itself when a library is added. Later it opens from a quiet notice above the library tree ("New system found. Review its files"), which appears after a refresh or when a library is switched to.
+
+- A heading, the number of files in each status, a progress bar with **Cancel** while checking runs, **Confirm** for every matching file, **Skip the rest**, and **Open library now**.
+- One row per group of files: status icon and words, the folder and file names, then the view and what differs. Each row can be decided on its own: **Use this view**, **Change view** or **Choose a view**, **Open a file**, or **Skip**. When nothing is left to decide, **Done** closes the screen.
+- Rows that match come first, then those that look like a format, then the unrecognized ones.
+- In narrow panes each row stacks into one column. Nothing scrolls sideways.
+
 ## 4. File viewer
 
 ### Document view (schema-driven)

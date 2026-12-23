@@ -6,14 +6,16 @@ import { failureText } from './words'
 import {
   CheckCircleIcon,
   CircleHalfIcon,
+  CloudIcon,
   CopyIcon,
   InfoIcon,
+  QuestionIcon,
   WarningIcon,
   XCircleIcon,
   XIcon,
 } from './icons'
 
-export type Tone = 'info' | 'warning' | 'danger' | 'matches' | 'lookslike'
+export type Tone = 'info' | 'warning' | 'danger' | 'matches' | 'lookslike' | 'neutral' | 'cloud'
 
 const TONES = {
   info: InfoIcon,
@@ -21,6 +23,8 @@ const TONES = {
   danger: XCircleIcon,
   matches: CheckCircleIcon,
   lookslike: CircleHalfIcon,
+  neutral: QuestionIcon,
+  cloud: CloudIcon,
 }
 
 /** A status: always an icon and words, never color alone. */

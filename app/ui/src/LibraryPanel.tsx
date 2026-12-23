@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { asProblem, call, type Problem } from './api'
 import {
   ArrowClockwiseIcon,
@@ -130,6 +130,10 @@ export function LibraryPanel(props: {
   filterRef: Ref<HTMLInputElement>
   onOpen: (entry: Entry) => void
   onAttachment: (entry: Entry) => void
+  /** Shown above the tree, such as new files to review. */
+  notice?: ReactNode
+  /** The library was listed again. */
+  onRefreshed: () => void
 }) {
   const { library, open: opened } = props
   const { listings, load, refresh } = useListings(library)
@@ -278,6 +282,7 @@ export function LibraryPanel(props: {
     setSays('Refreshing')
     await refresh()
     setSays('Library is up to date')
+    props.onRefreshed()
   }
 
   return (
@@ -301,6 +306,7 @@ export function LibraryPanel(props: {
           onChange={(event) => setFilter(event.target.value)}
         />
       </div>
+      {props.notice}
       {top && 'code' in top && (
         <FailurePanel title="Cannot show this library" code={top.code} detail={top.detail} />
       )}

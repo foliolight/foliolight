@@ -57,12 +57,14 @@ When a file is opened in a document-type folder that has no view yet:
 
 When a system folder is seen for the first time, Foliolight checks its files against the formats it knows and offers one screen, **Review files**. The first library added does this for each system in it.
 
-- Each file or group of files shows the format it matched and a status, with an icon and words:
+- Files are grouped into rows: those in the same folder with the same result make one row. A view whose own rules fit, with no published format to compare against (an XML document, or a reviewer's own view), is listed as **Looks like**, so it is never accepted by the Confirm button.
+- Each row shows the format it matched and a status, with an icon and words:
   - **Matches** (green): exactly one known format, every required top-level field present with the right type, and no differences in the sampled structure check.
   - **Looks like** (amber), with the differences listed: the best match has something missing or different, or two formats tie.
   - **Not recognized** (grey): offers the outline or the view builder.
 - One **Confirm** button accepts every green row. Amber and grey rows are decided one at a time, or skipped. Skipping is always allowed, and nothing here stops anyone reading files.
-- Confirming saves the choice of view for that folder in the app config (Section 6). Nothing is written in the library.
+- Confirming saves the choice of view for that folder in the app config (Section 6). Nothing is written in the library. The choice covers the whole folder only when nothing else there would be shown differently. Otherwise, and always for files directly in the system folder, it covers a file name pattern (digits become `*`, so next month's file is covered), or the exact names when a pattern would reach a file of another row.
+- A folder is reviewed once every row in it has been decided or skipped. The app records that in `reviewed` in the config. At most 2,000 files are checked at a time; any others are checked when opened.
 - The check runs in the background, shows progress, can be cancelled, and skips cloud-only files.
 - A system folder that appears later, seen on refresh, gets a quiet notice, "New system found. Review its files", which opens the same screen. A new document-type folder in a known system is treated the same way.
 - Files added later to a folder already set up are checked when they are opened (Section 5).

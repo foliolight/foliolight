@@ -14,6 +14,7 @@ mod images;
 pub mod inspect;
 mod libraries;
 mod lookup;
+mod review;
 mod session;
 mod shelf;
 mod tables;
@@ -63,6 +64,8 @@ struct State {
     pending: Option<exports::Pending>,
     /// Where the last export went, until the app closes.
     export_folder: Option<PathBuf>,
+    /// The check of new files under way or last finished.
+    review: Option<Arc<review::Job>>,
 }
 
 pub struct Service {
@@ -132,6 +135,7 @@ impl Service {
                 exports: HashMap::new(),
                 pending: None,
                 export_folder: None,
+                review: None,
             }),
             dates: Dates::default(),
             next: AtomicU64::new(1),
@@ -220,6 +224,8 @@ impl Service {
             }
             "views" | "bindView" | "view" | "rows" | "values" | "dashboard" | "record"
             | "section" | "structure" => self.view_call(command, args),
+            "reviewPending" | "reviewStart" | "reviewStatus" | "reviewCancel" | "reviewDecide"
+            | "reviewConfirm" | "reviewSkip" => self.review_call(command, args),
             "export" | "exportAnyway" | "exportStatus" | "exportCancel" | "exportReveal" => {
                 self.export_call(command, args)
             }
