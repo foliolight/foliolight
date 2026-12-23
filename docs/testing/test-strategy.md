@@ -15,7 +15,7 @@ Status: Draft v0.1.
 | --- | --- | --- |
 | Unit | `cargo test` | Parsers, FPath, detection, mapping rules, version strategies, anchors, fingerprints, launcher validation, config and policy precedence |
 | Property-based | `proptest` | Parser round trips, FPath evaluation invariants, canonicalization stability, path validation (generated hostile paths) |
-| Fuzzing | `cargo-fuzz` (libFuzzer) | One target per parser, FPath parser, schema and pack validators, sidecar loader. Short runs on every pull request, longer nightly runs; corpus committed. OSS-Fuzz application after 1.0 if accepted. |
+| Fuzzing | `cargo-fuzz` (libFuzzer), run with `scripts/fuzz` | One target per parser, and for FPath, views, packs, comments, and links and dates. The targets in `fuzz/src/lib.rs` also check agreement: JSON with a second reader, pages before and after indexing, and a drafted view with the file it came from. Started from the fixtures. Every finding becomes an ordinary test. OSS-Fuzz application after 1.0 if eligible |
 | CLI golden tests | Snapshot tests on `--json` output | Every command and exit code |
 | UI component | Vitest and Testing Library, with axe-core | Components and states, including empty, loading, error, read-only |
 | End-to-end | WebdriverIO with `tauri-driver` on Windows | Core user journeys on the built app |

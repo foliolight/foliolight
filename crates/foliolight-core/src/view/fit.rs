@@ -9,8 +9,9 @@ use crate::ReadError;
 use crate::dataset::Origin;
 use crate::document::{Document, Format};
 use crate::fpath::Path as FPath;
+use crate::parsers::csv::Table;
 use crate::parsers::node::{Flow, Kind};
-use crate::tree::Tree;
+use crate::tree::{EXTRA, Tree};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -37,7 +38,7 @@ fn has(document: &Document, needed: &Needed) -> Result<bool, ReadError> {
     let xml = document.format == Format::Xml;
     if !xml && needed.path.steps().iter().all(|s| s.is_plain_name()) {
         // Only the place itself is read, which matters for a long list.
-        let node = document.find(needed.path.as_str())?;
+        let node = document.named(needed.path.steps())?;
         return Ok(node.is_some_and(|n| match needed.list {
             Some(true) => n.kind == Kind::Array,
             Some(false) => n.kind == Kind::Object,
@@ -92,7 +93,7 @@ impl View {
         let mut looked_up = vec![false; self.fit.expected.len()];
         for dataset in &self.datasets {
             if let Some(table) = document.table() {
-                columns(dataset, &table.columns, &mut missing, &mut blank, &mut new);
+                columns(dataset, table, &mut missing, &mut blank, &mut new);
                 continue;
             }
             let source = &dataset.definition.source;
@@ -193,19 +194,22 @@ fn unshown(view: &View, source: &FPath, shown: &[&FPath], record: &Tree) -> Vec<
 /// A table says what it holds in its heading row.
 fn columns(
     dataset: &Dataset,
-    found: &[String],
+    table: &Table,
     missing: &mut Vec<String>,
     blank: &mut Vec<String>,
     new: &mut Vec<String>,
 ) {
     let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+    let found = &table.columns;
+    // Cells beyond the last heading have a name of ours, not one of the file.
+    let beyond = |name: &str| table.ragged_rows > 0 && name.starts_with(EXTRA);
     let mut used = Vec::new();
     for field in &dataset.definition.fields {
         let Origin::Column(name) = &field.origin else {
             continue;
         };
         used.push(name);
-        if !found.iter().any(|f| same(f, name)) {
+        if !found.iter().any(|f| same(f, name)) && !beyond(name) {
             let needed = dataset.key.as_ref() == Some(&field.id);
             add(if needed { missing } else { blank }, name);
         }

@@ -8,6 +8,7 @@
 use foliolight_core::Limits;
 use foliolight_core::dataset::Table;
 use foliolight_core::document::{Document, Format, from_text};
+use foliolight_core::fpath::Path as FPath;
 use foliolight_core::parsers::node::Flow;
 use foliolight_core::parsers::root_scan::Budget;
 use foliolight_core::parsers::yaml;
@@ -302,4 +303,43 @@ fn records_with_very_many_names_are_quick() {
     assert!(draft.partial);
     let took = started.elapsed();
     assert!(took.as_secs() < 5, "{took:?}");
+}
+
+/// Files that fuzzing found. Every one must still get a view that works.
+#[test]
+fn odd_files_get_a_view_that_can_be_read() {
+    let odd = [
+        ("<check month=\"2025-09\" s[atus=\"ok\"/>\n", Format::Xml),
+        (
+            "<a><b s[x=\"1\" y=\"2\"/><b y=\"3\"/><c s]x=\"1\">t</c></a>",
+            Format::Xml,
+        ),
+        (
+            r#"{"Open items": [{"id": "a"}], "b|c": {"d e": 1}}"#,
+            Format::Json,
+        ),
+        (r#"{"a": "text", "a": [{"b": 1}, {"b": 2}]}"#, Format::Json),
+        ("ID\nA-1,more,still more\nA-2\n", Format::Csv),
+        ("ID,Never used,Notes\n1,,x\n2\n", Format::Csv),
+    ];
+    for (text, format) in odd {
+        from(text, format);
+    }
+}
+
+#[test]
+fn a_path_through_a_plain_value_finds_nothing() {
+    let limits = Limits::default();
+    for (text, format) in [
+        (r#"{"a": "text"}"#, Format::Json),
+        ("a: text", Format::Yaml),
+        ("<a>text</a>", Format::Xml),
+    ] {
+        let document = from_text(text, format, &limits).unwrap();
+        for path in ["/a/b", "/a/b/*", "/a/b/c/d"] {
+            let path = FPath::parse(path).unwrap();
+            let read = document.records(&path, &mut |_| panic!("{text} has no {path:?}"));
+            assert_eq!(read, Ok(true));
+        }
+    }
 }

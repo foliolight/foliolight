@@ -89,6 +89,12 @@ fn step(name: &str) -> String {
     }
 }
 
+/// Attributes that say something about the record. One whose name XML does not
+/// allow cannot be named in a path. The outline still shows it.
+fn is_shown(attribute: &str) -> bool {
+    !attribute.starts_with("xmlns") && step(attribute) == attribute
+}
+
 fn is_markup(name: Option<&str>) -> bool {
     let name = name.unwrap_or_default();
     MARKUP.contains(&name.rsplit(':').next().unwrap_or(name))
@@ -328,7 +334,7 @@ impl Profile {
             };
             let is_attribute = child.kind == Kind::Attribute;
             if is_attribute {
-                if !name.starts_with("xmlns") {
+                if is_shown(name) {
                     self.value(&format!("{before}@{name}"), name, &child.text, child.kind);
                 }
                 continue;
@@ -374,7 +380,7 @@ impl Profile {
     fn attributes(&mut self, element: &Tree, path: &str) {
         for child in &element.children {
             let name = child.name.as_deref().unwrap_or_default();
-            if child.kind == Kind::Attribute && !name.starts_with("xmlns") {
+            if child.kind == Kind::Attribute && is_shown(name) {
                 self.value(&format!("{path}/@{name}"), name, &child.text, child.kind);
             }
         }
@@ -513,7 +519,7 @@ impl Drafting<'_> {
         let base = path.trim_end_matches('/');
         let mut fields = Vec::new();
         for (name, value) in &node.attributes {
-            if !name.starts_with("xmlns") {
+            if is_shown(name) {
                 let mut values = Values::default();
                 values.add(value, Kind::Attribute);
                 let format = values.format(id_rank(name).is_some());
@@ -565,7 +571,7 @@ impl Drafting<'_> {
                             fields.push(self.simple(step(name), name, child));
                         }
                         for (attribute, _) in &child.attributes {
-                            if !attribute.starts_with("xmlns") {
+                            if is_shown(attribute) {
                                 let both = format!("{name} {attribute}");
                                 let path = format!("{}/@{attribute}", step(name));
                                 fields.push(shown(path, &both, None));
@@ -631,6 +637,12 @@ impl Drafting<'_> {
         let mut nodes = 0;
         let left = NODES.saturating_sub(self.nodes);
         let read = self.document.records(&path, &mut |record| {
+            if profile.records == 0 {
+                // Every column of a table, also one without a value so far.
+                for name in columns.iter().flatten() {
+                    profile.field(&step(name), name, Holds::Value);
+                }
+            }
             profile.records += 1;
             nodes += count(&record);
             profile.look(&record, "", 0);

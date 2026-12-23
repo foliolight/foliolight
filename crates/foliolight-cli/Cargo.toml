@@ -17,6 +17,7 @@ foliolight-service = { path = "../foliolight-service" }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 
 [dev-dependencies]
+flate2 = "1.1.11"
 minisign = "0.11.0"
 tempfile = "3.27"
 

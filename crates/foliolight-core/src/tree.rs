@@ -361,6 +361,9 @@ pub fn from_yaml(tree: &yaml::Tree, id: usize) -> Tree {
     }
 }
 
+/// Starts the name of a cell that is beyond the last heading.
+pub const EXTRA: &str = "Extra ";
+
 /// A CSV row as an object with one field per column.
 pub fn from_row(columns: &[String], row: &csv::Row) -> Tree {
     let at = Position {
@@ -375,7 +378,7 @@ pub fn from_row(columns: &[String], row: &csv::Row) -> Tree {
         let name = columns
             .get(i)
             .cloned()
-            .unwrap_or_else(|| format!("Extra {}", i + 1 - columns.len()));
+            .unwrap_or_else(|| format!("{EXTRA}{}", i + 1 - columns.len()));
         let mut child = Tree::new(Some(name), Kind::String, at);
         child.text.clone_from(cell);
         tree.children.push(child);

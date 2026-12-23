@@ -825,7 +825,6 @@ impl Document {
         };
         let mut node = self.root()?;
         let mut way = vec![(0, node.clone())];
-        let holds = |n: &Node| matches!(n.kind, Kind::Object | Kind::Array | Kind::Element);
         while holds(&node) && way.len() <= self.limits.max_depth {
             // Halve long lists. Reading any one item is quick.
             let mut low = 0;
@@ -933,6 +932,11 @@ impl Document {
         Ok(!stopped.get())
     }
 
+    /// The place that plain names lead to, without reading what it holds.
+    pub fn named(&self, names: &[Step]) -> Result<Option<Node>, ReadError> {
+        Ok(self.lists(names)?.into_iter().flatten().next())
+    }
+
     /// Nodes reached by plain names. `None` stands for the document itself,
     /// whose only child is the main element in XML.
     fn lists(&self, names: &[Step]) -> Result<Vec<Option<Node>>, ReadError> {
@@ -952,6 +956,8 @@ impl Document {
                             next.push(Some(root.clone()));
                         }
                     }
+                    // A plain value has nothing with a name inside it.
+                    Some(node) if !holds(node) => {}
                     Some(node) => {
                         let mut first = 0;
                         loop {
@@ -1212,6 +1218,10 @@ impl Document {
     ) -> Result<bool, ReadError> {
         search(&mut self.source.reader(), query, found, progress).map_err(|e| read_error(&e))
     }
+}
+
+fn holds(node: &Node) -> bool {
+    matches!(node.kind, Kind::Object | Kind::Array | Kind::Element)
 }
 
 /// Reads one line, keeping at most `room` bytes. Returns its full length.
