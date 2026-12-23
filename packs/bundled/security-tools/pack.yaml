@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/schema-pack/v1
+kind: SchemaPack
+metadata:
+  id: foliolight/security-tools
+  name: Views for SARIF, CycloneDX and SPDX
+  version: 1.0.0
+  description: >-
+    Views for the files that scanners and build tools write: results in SARIF
+    2.1, and lists of software parts in CycloneDX and in SPDX 2. Foliolight is
+    not affiliated with or endorsed by OASIS, OWASP, Ecma or the Linux
+    Foundation.
+  license: Apache-2.0
+  publisher:
+    name: Foliolight
+requires:
+  viewSchemaApi: foliolight/view-schema/v1
+schemas:
+  - path: views/sarif.view.yaml
+  - path: views/cyclonedx.view.yaml
+  - path: views/cyclonedx-xml.view.yaml
+  - path: views/spdx.view.yaml

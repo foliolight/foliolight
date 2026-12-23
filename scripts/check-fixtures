@@ -9,7 +9,8 @@ Allowed data per docs/testing/test-strategy.md:
   - IPv6: 2001:db8::/32 (RFC 3849)
   - Phone numbers: NANP reserved fictional range xxx-555-0100 through xxx-555-0199
   - Schema/namespace identifiers only:
-      fedramp.gov/schemas, csrc.nist.gov/ns/oscal, w3.org, json-schema.org
+      fedramp.gov/schemas, csrc.nist.gov/ns/oscal, cyclonedx.org/schema/bom,
+      w3.org, json-schema.org
 
 Exits 0 if clean, 1 if any disallowed item is found (printing file:line).
 """
@@ -38,6 +39,7 @@ ALLOWED_URI_PREFIXES = (
     "https://www.fedramp.gov/schemas/",
     "http://csrc.nist.gov/ns/oscal/",
     "https://csrc.nist.gov/ns/oscal/",
+    "http://cyclonedx.org/schema/bom/",
     "http://www.w3.org/",
     "https://www.w3.org/",
     "https://json-schema.org/",

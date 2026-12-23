@@ -30,7 +30,7 @@ Detection runs in stages and records a confidence for each candidate. The file k
 
 | Stage | Signal | Example |
 | --- | --- | --- |
-| 1. Extension | `.json`, `.xml`, `.yaml`, `.yml`, `.csv`, `.sarif`, and others | `ssp.json` |
+| 1. Extension | `.json`, `.xml`, `.yaml`, `.yml`, `.csv`, `.tsv`, `.sarif`, and `.json.gz`, `.xml.gz`, `.csv.gz` | `ssp.json` |
 | 2. Content sniff | Byte order mark, first non-whitespace character (`{`, `[`, `<`), YAML document marker or key pattern | `<?xml` |
 | 3. Schema hints | JSON `$schema`, XML root namespace, SARIF `version` plus `runs`, CycloneDX `bomFormat`, SPDX `spdxVersion` | `http://csrc.nist.gov/ns/oscal/1.0` |
 | 4. OSCAL model and version | JSON or YAML root key, or XML root element, plus `metadata/oscal-version` | `system-security-plan`, `1.1.2` |
@@ -150,9 +150,9 @@ YAML is interpreted with the YAML 1.2 core schema, so values like `no` and `on` 
 | OSCAL (all six model families) | 1 (generic OSCAL view), 2 (built-in Document views) | |
 | CSV | 2 | First-class machine-readable input: generic table view, datasets, charts, and dashboards. See Section 9A. Export of on-screen tables to CSV and XLSX is covered separately in [export](export.md). |
 | XLSX (read-only) | 7 | Many POA&M deliverables are spreadsheets. Values only; formulas shown as text, never evaluated; macros ignored. |
-| SARIF | 7 | Results table grouped by rule and severity |
-| CycloneDX (JSON, XML) | 7 | Components, licenses, vulnerabilities |
-| SPDX (JSON, tag-value) | 7 | Packages, relationships, licenses |
+| SARIF 2.1 | 7 | Built in: results by level, rule and file, a table of results, and the rules. A result without a level is counted as not stated, because its level is then the one of its rule. |
+| CycloneDX (JSON, XML) | 7 | Built in: components, licenses, vulnerabilities, services, dependencies. Components inside other components are listed with the outer one and not counted. |
+| SPDX 2 (JSON, YAML) | 7 | Built in: packages, files, relationships, licenses. SPDX 3 opens in the outline. The tag-value form (`.spdx`) is not read. |
 | Markdown | 7 | Safe rendering, no raw HTML |
 | Zip archives (read-only) | 7 | Read in memory without extraction; strict limits on entry count, total expanded size, compression ratio, and path names |
 | PDF, DOCX, VSDX, draw.io | Not planned in-app | Open in the default application through the safe launcher |

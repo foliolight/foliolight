@@ -1,0 +1,140 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/sarif
+  name: SARIF Results
+  version: 1.0.0
+  description: Counts and a table of the results that analysis tools reported.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - rootKey: version
+    - exists: "/runs/*/tool/driver/name"
+datasets:
+  - id: results
+    label: Results
+    source: "/runs/*/results/*"
+    fields:
+      message: { path: message/text, label: Message }
+      rule: { path: ruleId, label: Rule }
+      level: { path: level, label: Level }
+      kind: { path: kind, label: Kind }
+      file: { path: "locations[0]/physicalLocation/artifactLocation/uri", label: File }
+      line: { path: "locations[0]/physicalLocation/region/startLine", label: Line, type: number }
+      baseline: { path: baselineState, label: Since the last run }
+      suppressed: { path: "suppressions/*", label: Suppressions, type: count }
+  - id: rules
+    label: Rules
+    source: "/runs/*/tool/driver/rules/*"
+    key: rule
+    fields:
+      rule: { path: id, label: Rule }
+      name: { path: name, label: Name }
+      summary: { path: shortDescription/text, label: Summary }
+      level: { path: defaultConfiguration/level, label: Usual level }
+      help: { path: helpUri, label: Help }
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: summary
+        label: Results
+        layout: dashboard
+        dataset: results
+        columns: 3
+        widgets:
+          - { type: tile, label: Results }
+          - { type: tile, label: Errors, note: Results the tool gave the level error., tone: danger, ofTotal: true, filter: { field: level, equals: error } }
+          - { type: tile, label: Suppressed, note: Results with at least one suppression., ofTotal: true, filter: { not: { field: suppressed, equals: 0 } } }
+          - type: bar
+            label: Level
+            note: As stated in each result. One that states no level has the usual level of its rule.
+            groupBy: level
+            order: [error, warning, note, none]
+          - { type: stacked-bar, label: Rule and level, groupBy: rule, stackBy: level, stackOrder: [error, warning, note, none], span: 2 }
+          - { type: bar, label: File, note: The first place each result names., groupBy: file, span: 2 }
+          - { type: bar, label: Since the last run, note: As stated in the file., groupBy: baseline, order: [new, unchanged, updated, absent] }
+      - id: tools
+        label: Tools
+        source: "/runs/*"
+        layout: cards
+        fields:
+          - { path: tool/driver/name, label: Tool }
+          - { path: tool/driver/version, label: Version }
+          - { path: tool/driver/semanticVersion, label: Semantic version }
+          - { path: tool/driver/organization, label: Organization }
+          - { path: tool/driver/informationUri, label: About, format: url }
+          - { path: "tool/extensions/*/name", label: Extensions, format: list }
+          - { path: "invocations/*/startTimeUtc", label: Started, format: datetime }
+          - { path: "invocations/*/endTimeUtc", label: Ended, format: datetime }
+          - { path: "invocations/*/executionSuccessful", label: Ran to the end, format: boolean }
+          - { path: "versionControlProvenance/*/revisionId", label: Source revision, format: code }
+  - id: results
+    label: Results
+    sections:
+      - id: results-table
+        label: Results
+        layout: table
+        dataset: results
+        emptyText: This file lists no results.
+        columns:
+          - { field: rule }
+          - { field: level, format: badge, width: narrow, badges: { error: danger, warning: warning, note: info, none: neutral } }
+          - { field: message, width: wide }
+          - { field: file }
+          - { field: line, format: number, width: narrow }
+          - { field: baseline }
+        filters:
+          - { field: level }
+          - { field: rule }
+          - { field: kind }
+          - { field: baseline }
+        detail:
+          fields:
+            - { path: message/text, label: Message }
+            - { path: message/markdown, label: Message with markup, format: markdown }
+            - { path: ruleId, label: Rule, format: code }
+            - { path: level, label: Level }
+            - { path: kind, label: Kind }
+            - { path: "locations/*/physicalLocation/artifactLocation/uri", label: Files, format: list }
+            - { path: "locations/*/physicalLocation/region/startLine", label: Lines, format: list }
+            - { path: "locations/*/physicalLocation/region/snippet/text", label: Source text, format: code }
+            - { path: "relatedLocations/*/message/text", label: Related places, format: list }
+            - { path: "fixes/*/description/text", label: Suggested fixes, format: list }
+            - { path: "suppressions/*/justification", label: Why it was suppressed, format: list }
+            - { path: baselineState, label: Since the last run }
+            - { path: rank, label: Rank, format: number }
+            - { path: hostedViewerUri, label: Shown at, format: url }
+            - { path: "properties/tags/*", label: Tags, format: list }
+            - { path: guid, label: GUID, format: code }
+  - id: rules
+    label: Rules
+    sections:
+      - id: rules-table
+        label: Rules
+        layout: table
+        dataset: rules
+        emptyText: This file does not describe its rules.
+        columns:
+          - { field: rule }
+          - { field: name }
+          - { field: summary, width: wide }
+          - { field: level, width: narrow }
+        filters: [ { field: level } ]
+        detail:
+          fields:
+            - { path: id, label: Rule, format: code }
+            - { path: name, label: Name }
+            - { path: shortDescription/text, label: Summary }
+            - { path: fullDescription/text, label: Description }
+            - { path: help/text, label: Help }
+            - { path: helpUri, label: Help page, format: url }
+            - { path: defaultConfiguration/level, label: Usual level }
+            - { path: "properties/tags/*", label: Tags, format: list }
+fit:
+  required:
+    - { path: /runs, kind: array }
+  expected: []

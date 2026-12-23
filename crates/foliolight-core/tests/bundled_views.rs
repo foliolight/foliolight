@@ -319,11 +319,57 @@ fn a_decision_record_groups_by_family_and_counts_missing_status() {
 }
 
 #[test]
+fn files_of_scanners_and_build_tools_find_their_view_and_count_right() {
+    let packs = ["fedramp-json", "oscal", "security-tools"].map(pack);
+    let shelf = Shelf::new(&packs, &[]);
+    assert_eq!(shelf.problems, []);
+    for (format, file, counts, charts) in [
+        ("sarif", "sarif/valid.sarif", "sarif", 7),
+        ("cyclonedx", "cyclonedx/valid.json", "cyclonedx", 8),
+        // The same content, so the same numbers.
+        ("cyclonedx-xml", "cyclonedx-xml/valid.xml", "cyclonedx", 8),
+        ("spdx", "spdx/valid.json", "spdx", 7),
+    ] {
+        let document = open(&root().join("fixtures/formats").join(file));
+        let id = format!("foliolight/{format}");
+        assert_eq!(views_for(&shelf, &document), [id.as_str()]);
+        let view = &shelf.get(&id).unwrap().view;
+        assert!(view.fits(&document).unwrap().missing.is_empty());
+        let expected = expected(counts);
+        let mut checked = 0;
+        for section in view.sections() {
+            let Some(dataset) = &section.dataset else {
+                continue;
+            };
+            let table = table(view, dataset, &document);
+            assert!(!table.is_empty(), "{format}: {dataset}");
+            for widget in widgets(section) {
+                if let Some(group) = &widget.group {
+                    let wanted = &expected[dataset.as_str()];
+                    assert_eq!(wanted["total"], table.len());
+                    compare(&table, widget, &wanted["fields"][group.as_str()]);
+                } else {
+                    let rows = match &widget.filter {
+                        Some(filter) => table.select(filter).unwrap(),
+                        None => vec![true; table.len()],
+                    };
+                    let rows = rows.iter().filter(|r| **r).count();
+                    let wanted = &expected["tiles"][widget.label.as_str()];
+                    assert_eq!(*wanted, rows, "{format}: {}", widget.label);
+                }
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, charts, "{format}");
+    }
+}
+
+#[test]
 fn every_bundled_view_passes_its_author_checks() {
-    let packs = [pack("fedramp-json"), pack("oscal")];
+    let packs = ["fedramp-json", "oscal", "security-tools"].map(pack);
     let others: Vec<&Value> = packs.iter().flat_map(Pack::views).collect();
     let mut checked = 0;
-    for name in ["fedramp-json", "oscal"] {
+    for name in ["fedramp-json", "oscal", "security-tools"] {
         let folder = root().join("packs/bundled").join(name).join("views");
         for entry in std::fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
@@ -335,7 +381,7 @@ fn every_bundled_view_passes_its_author_checks() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 24);
+    assert_eq!(checked, 28);
 }
 
 #[test]

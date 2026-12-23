@@ -1,0 +1,1138 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Example Code Scanner",
+          "version": "3.2.1",
+          "organization": "Example Tools",
+          "informationUri": "https://example.com/scanner",
+          "rules": [
+            {
+              "id": "EX1001",
+              "name": "UncheckedInput",
+              "shortDescription": {
+                "text": "Input is used without a check."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://example.com/rules/EX1001",
+              "properties": {
+                "tags": [
+                  "example"
+                ]
+              }
+            },
+            {
+              "id": "EX1002",
+              "name": "WeakRandom",
+              "shortDescription": {
+                "text": "A predictable random number is used."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://example.com/rules/EX1002",
+              "properties": {
+                "tags": [
+                  "example"
+                ]
+              }
+            },
+            {
+              "id": "EX1003",
+              "name": "OpenRedirect",
+              "shortDescription": {
+                "text": "A web address from a request is followed."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://example.com/rules/EX1003",
+              "properties": {
+                "tags": [
+                  "example"
+                ]
+              }
+            },
+            {
+              "id": "EX2001",
+              "name": "UnusedImport",
+              "shortDescription": {
+                "text": "An import is never used."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://example.com/rules/EX2001",
+              "properties": {
+                "tags": [
+                  "example"
+                ]
+              }
+            },
+            {
+              "id": "EX2002",
+              "name": "LongFunction",
+              "shortDescription": {
+                "text": "A function is very long."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://example.com/rules/EX2002",
+              "properties": {
+                "tags": [
+                  "example"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "invocations": [
+        {
+          "startTimeUtc": "2026-11-03T08:00:00Z",
+          "endTimeUtc": "2026-11-03T08:04:10Z",
+          "executionSuccessful": true
+        }
+      ],
+      "results": [
+        {
+          "ruleId": "EX1001",
+          "message": {
+            "text": "Input is used without a check. Found in the example service data-ingest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/data-ingest/main.example"
+                },
+                "region": {
+                  "startLine": 246
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "a327ff65-3afa-4ff0-9914-3562ddb40fe3",
+          "suppressions": [
+            {
+              "kind": "external",
+              "justification": "Accepted in an example review."
+            }
+          ]
+        },
+        {
+          "ruleId": "EX1003",
+          "level": "warning",
+          "message": {
+            "text": "A web address from a request is followed. Found in the example service report-builder."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/report-builder/main.example"
+                },
+                "region": {
+                  "startLine": 419
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "73c9611d-cb21-4031-8320-4688ffea6495"
+        },
+        {
+          "ruleId": "EX1003",
+          "level": "warning",
+          "message": {
+            "text": "A web address from a request is followed. Found in the example service metrics-store."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/metrics-store/main.example"
+                },
+                "region": {
+                  "startLine": 733
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "690f05aa-236c-4ebc-8ca5-e9479c9696bf"
+        },
+        {
+          "ruleId": "EX1002",
+          "level": "warning",
+          "message": {
+            "text": "A predictable random number is used. Found in the example service data-ingest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/data-ingest/main.example"
+                },
+                "region": {
+                  "startLine": 773
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "27510f79-b5a4-41ea-8533-7fdd9588e859"
+        },
+        {
+          "ruleId": "EX1002",
+          "level": "warning",
+          "message": {
+            "text": "A predictable random number is used. Found in the example service metrics-store."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/metrics-store/main.example"
+                },
+                "region": {
+                  "startLine": 793
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "a7eda92d-3b4a-45ff-8647-042af467293c"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service batch-worker."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/batch-worker/main.example"
+                },
+                "region": {
+                  "startLine": 165
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "0c6e0045-6af9-43cf-94ae-82a373621bec"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service api-gateway."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/api-gateway/main.example"
+                },
+                "region": {
+                  "startLine": 162
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "db4b1ffb-1d13-4e52-8b21-4500f5bc78f2"
+        },
+        {
+          "ruleId": "EX2001",
+          "level": "note",
+          "message": {
+            "text": "An import is never used. Found in the example service api-gateway."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/api-gateway/main.example"
+                },
+                "region": {
+                  "startLine": 428
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "a697921b-70c8-4afc-a113-d73a3a5e3be5"
+        },
+        {
+          "ruleId": "EX1002",
+          "level": "warning",
+          "message": {
+            "text": "A predictable random number is used. Found in the example service batch-worker."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/batch-worker/main.example"
+                },
+                "region": {
+                  "startLine": 776
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "d3f3b6c2-b151-4010-942f-d0e0a8af29f7"
+        },
+        {
+          "ruleId": "EX1001",
+          "message": {
+            "text": "Input is used without a check. Found in the example service batch-worker."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/batch-worker/main.example"
+                },
+                "region": {
+                  "startLine": 641
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "f04cbdf9-bc79-4e87-b217-3e5af37fb5bf"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service policy-engine."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/policy-engine/main.example"
+                },
+                "region": {
+                  "startLine": 488
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "59b3d492-56ea-4aa3-8596-39b81b14c645"
+        },
+        {
+          "ruleId": "EX2002",
+          "level": "note",
+          "message": {
+            "text": "A function is very long. Found in the example service log-collector."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/log-collector/main.example"
+                },
+                "region": {
+                  "startLine": 435
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "3e28552f-f369-445b-a296-3b147333cd25",
+          "suppressions": [
+            {
+              "kind": "external",
+              "justification": "Accepted in an example review."
+            }
+          ]
+        },
+        {
+          "ruleId": "EX1003",
+          "level": "warning",
+          "message": {
+            "text": "A web address from a request is followed. Found in the example service auth-broker."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/auth-broker/main.example"
+                },
+                "region": {
+                  "startLine": 576
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "78a558ac-30ac-45e6-993d-1daf33c70baf"
+        },
+        {
+          "ruleId": "EX2002",
+          "level": "note",
+          "message": {
+            "text": "A function is very long. Found in the example service config-service."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/config-service/main.example"
+                },
+                "region": {
+                  "startLine": 152
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "fabdce36-f92c-446d-b7d1-26a5b4c3bad1"
+        },
+        {
+          "ruleId": "EX1002",
+          "level": "warning",
+          "message": {
+            "text": "A predictable random number is used. Found in the example service data-ingest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/data-ingest/main.example"
+                },
+                "region": {
+                  "startLine": 361
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "ef585bf5-1bf5-4cdb-924e-bc9e118ff4a7"
+        },
+        {
+          "ruleId": "EX2002",
+          "level": "note",
+          "message": {
+            "text": "A function is very long. Found in the example service api-gateway."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/api-gateway/main.example"
+                },
+                "region": {
+                  "startLine": 802
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "f0dbcb69-b38c-443a-8ab2-a1a0bf0ce2a9"
+        },
+        {
+          "ruleId": "EX1003",
+          "level": "warning",
+          "message": {
+            "text": "A web address from a request is followed. Found in the example service edge-proxy."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/edge-proxy/main.example"
+                },
+                "region": {
+                  "startLine": 231
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "95ef5c5f-e805-4151-a3b1-af8af9eb475e"
+        },
+        {
+          "ruleId": "EX2002",
+          "level": "note",
+          "message": {
+            "text": "A function is very long. Found in the example service edge-proxy."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/edge-proxy/main.example"
+                },
+                "region": {
+                  "startLine": 588
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "eba73c0d-bb31-4434-b11b-7a820b187a29"
+        },
+        {
+          "ruleId": "EX1001",
+          "message": {
+            "text": "Input is used without a check. Found in the example service policy-engine."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/policy-engine/main.example"
+                },
+                "region": {
+                  "startLine": 324
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "7bbf85f5-f5b2-4233-a822-e455e6ee8818"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service edge-proxy."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/edge-proxy/main.example"
+                },
+                "region": {
+                  "startLine": 172
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "5cf2674b-3380-45b4-b0c8-a804a60ead73"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service policy-engine."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/policy-engine/main.example"
+                },
+                "region": {
+                  "startLine": 126
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "da01d4b8-ed51-4934-b2c3-27e87ec0a733"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service report-builder."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/report-builder/main.example"
+                },
+                "region": {
+                  "startLine": 87
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "77c2d34f-d28c-4a95-bf4c-7f0eeaac0ea4"
+        },
+        {
+          "ruleId": "EX1002",
+          "level": "warning",
+          "message": {
+            "text": "A predictable random number is used. Found in the example service batch-worker."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/batch-worker/main.example"
+                },
+                "region": {
+                  "startLine": 594
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "2fa6e5b1-75c6-44d2-82eb-c3978e5ce81b",
+          "suppressions": [
+            {
+              "kind": "external",
+              "justification": "Accepted in an example review."
+            }
+          ]
+        },
+        {
+          "ruleId": "EX2001",
+          "level": "note",
+          "message": {
+            "text": "An import is never used. Found in the example service policy-engine."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/policy-engine/main.example"
+                },
+                "region": {
+                  "startLine": 513
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "cbf84431-ba37-4e8f-a72c-0455978bb89c"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service api-gateway."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/api-gateway/main.example"
+                },
+                "region": {
+                  "startLine": 558
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "74772e08-8888-44b3-b12a-995401095bb9"
+        },
+        {
+          "ruleId": "EX1003",
+          "level": "warning",
+          "message": {
+            "text": "A web address from a request is followed. Found in the example service metrics-store."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/metrics-store/main.example"
+                },
+                "region": {
+                  "startLine": 763
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "adfd7ca0-cb1a-4c5b-ac74-7c6ce9fe28df"
+        },
+        {
+          "ruleId": "EX2001",
+          "level": "note",
+          "message": {
+            "text": "An import is never used. Found in the example service report-builder."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/report-builder/main.example"
+                },
+                "region": {
+                  "startLine": 564
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "170c82b8-b6d7-4459-897c-b08fe7d60426"
+        },
+        {
+          "ruleId": "EX1002",
+          "message": {
+            "text": "A predictable random number is used. Found in the example service metrics-store."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/metrics-store/main.example"
+                },
+                "region": {
+                  "startLine": 201
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "70686238-88c9-4cc3-9884-92f24def97dd"
+        },
+        {
+          "ruleId": "EX2002",
+          "level": "note",
+          "message": {
+            "text": "A function is very long. Found in the example service data-ingest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/data-ingest/main.example"
+                },
+                "region": {
+                  "startLine": 654
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "12e25555-70dc-4af7-a1bf-a1bb3b3c03f0"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service policy-engine."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/policy-engine/main.example"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "7b463145-a8bd-49db-8163-2dae03eeb747"
+        },
+        {
+          "ruleId": "EX1003",
+          "level": "warning",
+          "message": {
+            "text": "A web address from a request is followed. Found in the example service data-ingest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/data-ingest/main.example"
+                },
+                "region": {
+                  "startLine": 322
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "d363c355-5761-40ab-a5eb-3a35c133c669"
+        },
+        {
+          "ruleId": "EX2002",
+          "level": "note",
+          "message": {
+            "text": "A function is very long. Found in the example service data-ingest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/data-ingest/main.example"
+                },
+                "region": {
+                  "startLine": 563
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "bf44e76f-c5c6-45c5-9635-27d588ad12b3"
+        },
+        {
+          "ruleId": "EX1002",
+          "level": "warning",
+          "message": {
+            "text": "A predictable random number is used. Found in the example service log-collector."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/log-collector/main.example"
+                },
+                "region": {
+                  "startLine": 503
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "82093233-037e-4bd4-ab45-83dee024994d"
+        },
+        {
+          "ruleId": "EX1002",
+          "level": "warning",
+          "message": {
+            "text": "A predictable random number is used. Found in the example service log-collector."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/log-collector/main.example"
+                },
+                "region": {
+                  "startLine": 743
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "4da182de-0717-4599-95c9-22cde01623d7",
+          "suppressions": [
+            {
+              "kind": "external",
+              "justification": "Accepted in an example review."
+            }
+          ]
+        },
+        {
+          "ruleId": "EX2002",
+          "level": "note",
+          "message": {
+            "text": "A function is very long. Found in the example service data-ingest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/data-ingest/main.example"
+                },
+                "region": {
+                  "startLine": 701
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "76d3c984-bcdf-412e-8d68-5b1297e7a8bf"
+        },
+        {
+          "ruleId": "EX2001",
+          "level": "note",
+          "message": {
+            "text": "An import is never used. Found in the example service edge-proxy."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/edge-proxy/main.example"
+                },
+                "region": {
+                  "startLine": 137
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "737f8e13-f92f-4f84-a080-16c64131cded"
+        },
+        {
+          "ruleId": "EX1001",
+          "message": {
+            "text": "Input is used without a check. Found in the example service report-builder."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/report-builder/main.example"
+                },
+                "region": {
+                  "startLine": 269
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "d623f2af-ec1a-4698-b613-a8d800a33f65"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service edge-proxy."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/edge-proxy/main.example"
+                },
+                "region": {
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "423a39cf-2df3-4d17-a861-2436650509fa"
+        },
+        {
+          "ruleId": "EX2001",
+          "level": "note",
+          "message": {
+            "text": "An import is never used. Found in the example service auth-broker."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/auth-broker/main.example"
+                },
+                "region": {
+                  "startLine": 286
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "a35f189d-9774-40d2-a97f-a1175b7e3d41"
+        },
+        {
+          "ruleId": "EX1002",
+          "level": "warning",
+          "message": {
+            "text": "A predictable random number is used. Found in the example service auth-broker."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/auth-broker/main.example"
+                },
+                "region": {
+                  "startLine": 464
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "ee62e9a9-c73f-4d41-a530-70fa433bdc2d"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service log-collector."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/log-collector/main.example"
+                },
+                "region": {
+                  "startLine": 412
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "ac50d866-f5c6-4fec-ba1c-2100ed5e3c4d"
+        },
+        {
+          "ruleId": "EX1003",
+          "level": "warning",
+          "message": {
+            "text": "A web address from a request is followed. Found in the example service batch-worker."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/batch-worker/main.example"
+                },
+                "region": {
+                  "startLine": 460
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "57606625-85ba-4ce0-af2a-c5fafdd2e366"
+        },
+        {
+          "ruleId": "EX2001",
+          "level": "note",
+          "message": {
+            "text": "An import is never used. Found in the example service data-ingest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/data-ingest/main.example"
+                },
+                "region": {
+                  "startLine": 857
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "46b7722b-65eb-41ca-8f71-2a29d82cdba0"
+        },
+        {
+          "ruleId": "EX1003",
+          "level": "warning",
+          "message": {
+            "text": "A web address from a request is followed. Found in the example service config-service."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/config-service/main.example"
+                },
+                "region": {
+                  "startLine": 762
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "a0e7533f-5225-451d-b209-1f5e29105f56"
+        },
+        {
+          "ruleId": "EX1002",
+          "level": "warning",
+          "message": {
+            "text": "A predictable random number is used. Found in the example service data-ingest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/data-ingest/main.example"
+                },
+                "region": {
+                  "startLine": 848
+                }
+              }
+            }
+          ],
+          "baselineState": "new",
+          "guid": "e8b76ef7-fcd3-473a-938c-ac74ecc446e5",
+          "suppressions": [
+            {
+              "kind": "external",
+              "justification": "Accepted in an example review."
+            }
+          ]
+        },
+        {
+          "ruleId": "EX1001",
+          "message": {
+            "text": "Input is used without a check. Found in the example service data-ingest."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/data-ingest/main.example"
+                },
+                "region": {
+                  "startLine": 373
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "1f38940c-0554-4425-bc21-20d0d8fb222b"
+        },
+        {
+          "ruleId": "EX1001",
+          "level": "error",
+          "message": {
+            "text": "Input is used without a check. Found in the example service auth-broker."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/auth-broker/main.example"
+                },
+                "region": {
+                  "startLine": 173
+                }
+              }
+            }
+          ],
+          "baselineState": "unchanged",
+          "guid": "203947f3-166d-4e5d-976d-8057562c7a0e"
+        },
+        {
+          "ruleId": "EX2001",
+          "level": "note",
+          "message": {
+            "text": "An import is never used. Found in the example service api-gateway."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/api-gateway/main.example"
+                },
+                "region": {
+                  "startLine": 193
+                }
+              }
+            }
+          ],
+          "baselineState": "updated",
+          "guid": "55deee27-41da-4be7-b5a1-c235ee87ee44"
+        }
+      ]
+    }
+  ]
+}

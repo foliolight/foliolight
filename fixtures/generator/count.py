@@ -255,6 +255,87 @@ def count_fedramp_sdr(path: Path, rel_source: str) -> dict[str, Any]:
     }
 
 
+def _one_of(record: dict[str, Any], *keys: str) -> str | None:
+    """Every value under these keys of a component's licenses, joined."""
+    found: list[str] = []
+    for each in record.get("licenses", []):
+        for value in (each.get("license", {}).get(k) if k != "expression" else each.get(k) for k in keys):
+            if value and value not in found:
+                found.append(value)
+    return ", ".join(found) or None
+
+
+def _group(records: list[dict[str, Any]], **fields: Any) -> dict[str, Any]:
+    tallies = {name: _tally_field([read(r) for r in records]) for name, read in fields.items()}
+    return {"total": len(records), "fields": tallies}
+
+
+def count_sarif(path: Path, rel: str) -> dict[str, Any]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    results = [r for run in data["runs"] for r in run.get("results", [])]
+    return {
+        "source": rel,
+        "results": _group(
+            results,
+            level=lambda r: r.get("level"),
+            rule=lambda r: r.get("ruleId"),
+            baseline=lambda r: r.get("baselineState"),
+            file=lambda r: r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+        ),
+        "tiles": {
+            "Results": len(results),
+            "Errors": sum(r.get("level") == "error" for r in results),
+            "Suppressed": sum(bool(r.get("suppressions")) for r in results),
+        },
+    }
+
+
+def count_cyclonedx(path: Path, rel: str) -> dict[str, Any]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    parts = data["components"]
+    found = data["vulnerabilities"]
+    return {
+        "source": rel,
+        "components": _group(
+            parts,
+            type=lambda c: c.get("type"),
+            scope=lambda c: c.get("scope"),
+            license=lambda c: _one_of(c, "id"),
+        ),
+        "vulnerabilities": _group(
+            found,
+            severity=lambda v: v["ratings"][0]["severity"],
+            state=lambda v: v["analysis"]["state"],
+        ),
+        "tiles": {
+            "Components": len(parts),
+            "No license stated": sum(_one_of(c, "id", "name", "expression") is None for c in parts),
+            "Vulnerabilities": len(found),
+        },
+    }
+
+
+def count_spdx(path: Path, rel: str) -> dict[str, Any]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    packages = data["packages"]
+    links = data["relationships"]
+    return {
+        "source": rel,
+        "packages": _group(
+            packages,
+            purpose=lambda p: p.get("primaryPackagePurpose"),
+            concluded=lambda p: p.get("licenseConcluded"),
+            supplier=lambda p: p.get("supplier"),
+        ),
+        "relationships": _group(links, type=lambda r: r.get("relationshipType")),
+        "tiles": {
+            "Packages": len(packages),
+            "No license concluded": sum(p.get("licenseConcluded") in (None, "NOASSERTION") for p in packages),
+            "Relationships": len(links),
+        },
+    }
+
+
 def compute_all_expected(fixtures_dir: Path) -> dict[str, str]:
     lib = fixtures_dir / "library"
     fmt = fixtures_dir / "formats"
@@ -307,6 +388,11 @@ def compute_all_expected(fixtures_dir: Path) -> dict[str, str]:
             fmt / "security-decision-record" / "valid.json",
             "formats/security-decision-record/valid.json",
         ),
+        "format-sarif.json": count_sarif(fmt / "sarif" / "valid.sarif", "formats/sarif/valid.sarif"),
+        "format-cyclonedx.json": count_cyclonedx(
+            fmt / "cyclonedx" / "valid.json", "formats/cyclonedx/valid.json"
+        ),
+        "format-spdx.json": count_spdx(fmt / "spdx" / "valid.json", "formats/spdx/valid.json"),
     }
 
     # Verify the JSON report and its CSV twin produce identical counts across every chart field.

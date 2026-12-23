@@ -1,0 +1,934 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:a6a53ad0-a7b8-42ed-be14-ffec81a7f28d",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-03T09:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "Example Part Lister",
+          "version": "0.9.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "product",
+      "name": "Aster Example Portal",
+      "version": "2026.11"
+    },
+    "supplier": {
+      "name": "Aster Example Cloud"
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "part-00",
+      "name": "example-api-gateway-00",
+      "version": "4.9.5",
+      "scope": "optional",
+      "purl": "pkg:generic/example-api-gateway-00",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "components": [
+        {
+          "type": "library",
+          "bom-ref": "inner-1",
+          "name": "example-inner",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-01",
+      "name": "example-auth-broker-01",
+      "version": "4.13.8",
+      "scope": "required",
+      "purl": "pkg:generic/example-auth-broker-01",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-02",
+      "name": "example-batch-worker-02",
+      "version": "1.10.9",
+      "scope": "required",
+      "purl": "pkg:generic/example-batch-worker-02",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-03",
+      "name": "example-config-service-03",
+      "version": "4.19.6",
+      "scope": "required",
+      "purl": "pkg:generic/example-config-service-03",
+      "licenses": [
+        {
+          "license": {
+            "name": "Example Commercial License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-04",
+      "name": "example-data-ingest-04",
+      "version": "3.14.8",
+      "scope": "required",
+      "purl": "pkg:generic/example-data-ingest-04",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-05",
+      "name": "example-edge-proxy-05",
+      "version": "0.16.0",
+      "scope": "optional",
+      "purl": "pkg:generic/example-edge-proxy-05",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-06",
+      "name": "example-log-collector-06",
+      "version": "3.5.9",
+      "scope": "required",
+      "purl": "pkg:generic/example-log-collector-06",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-07",
+      "name": "example-metrics-store-07",
+      "version": "3.8.4",
+      "scope": "required",
+      "purl": "pkg:generic/example-metrics-store-07"
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-08",
+      "name": "example-policy-engine-08",
+      "version": "2.7.2",
+      "scope": "required",
+      "purl": "pkg:generic/example-policy-engine-08",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-09",
+      "name": "example-report-builder-09",
+      "version": "3.12.8",
+      "scope": "required",
+      "purl": "pkg:generic/example-report-builder-09",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-10",
+      "name": "example-api-gateway-10",
+      "version": "3.17.6",
+      "scope": "optional",
+      "purl": "pkg:generic/example-api-gateway-10",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-11",
+      "name": "example-auth-broker-11",
+      "version": "2.14.8",
+      "scope": "required",
+      "purl": "pkg:generic/example-auth-broker-11",
+      "licenses": [
+        {
+          "license": {
+            "name": "Example Commercial License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "part-12",
+      "name": "example-batch-worker-12",
+      "version": "2.18.5",
+      "scope": "required",
+      "purl": "pkg:generic/example-batch-worker-12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-13",
+      "name": "example-config-service-13",
+      "version": "4.1.1",
+      "scope": "required",
+      "purl": "pkg:generic/example-config-service-13",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-14",
+      "name": "example-data-ingest-14",
+      "version": "3.16.6",
+      "scope": "required",
+      "purl": "pkg:generic/example-data-ingest-14",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-15",
+      "name": "example-edge-proxy-15",
+      "version": "2.4.3",
+      "scope": "optional",
+      "purl": "pkg:generic/example-edge-proxy-15"
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-16",
+      "name": "example-log-collector-16",
+      "version": "3.19.9",
+      "scope": "required",
+      "purl": "pkg:generic/example-log-collector-16",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-17",
+      "name": "example-metrics-store-17",
+      "version": "0.0.2",
+      "scope": "required",
+      "purl": "pkg:generic/example-metrics-store-17",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-18",
+      "name": "example-policy-engine-18",
+      "version": "0.12.1",
+      "scope": "required",
+      "purl": "pkg:generic/example-policy-engine-18",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-19",
+      "name": "example-report-builder-19",
+      "version": "1.17.4",
+      "scope": "required",
+      "purl": "pkg:generic/example-report-builder-19",
+      "licenses": [
+        {
+          "license": {
+            "name": "Example Commercial License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-20",
+      "name": "example-api-gateway-20",
+      "version": "2.0.7",
+      "scope": "optional",
+      "purl": "pkg:generic/example-api-gateway-20",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-21",
+      "name": "example-auth-broker-21",
+      "version": "4.3.8",
+      "scope": "required",
+      "purl": "pkg:generic/example-auth-broker-21",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-22",
+      "name": "example-batch-worker-22",
+      "version": "0.0.7",
+      "scope": "required",
+      "purl": "pkg:generic/example-batch-worker-22",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-23",
+      "name": "example-config-service-23",
+      "version": "4.11.5",
+      "scope": "required",
+      "purl": "pkg:generic/example-config-service-23"
+    },
+    {
+      "type": "application",
+      "bom-ref": "part-24",
+      "name": "example-data-ingest-24",
+      "version": "4.12.5",
+      "scope": "required",
+      "purl": "pkg:generic/example-data-ingest-24",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-25",
+      "name": "example-edge-proxy-25",
+      "version": "0.15.8",
+      "scope": "optional",
+      "purl": "pkg:generic/example-edge-proxy-25",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-26",
+      "name": "example-log-collector-26",
+      "version": "1.15.0",
+      "scope": "required",
+      "purl": "pkg:generic/example-log-collector-26",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-27",
+      "name": "example-metrics-store-27",
+      "version": "1.2.3",
+      "scope": "required",
+      "purl": "pkg:generic/example-metrics-store-27",
+      "licenses": [
+        {
+          "license": {
+            "name": "Example Commercial License"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-28",
+      "name": "example-policy-engine-28",
+      "version": "3.17.3",
+      "scope": "required",
+      "purl": "pkg:generic/example-policy-engine-28",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-29",
+      "name": "example-report-builder-29",
+      "version": "3.9.7",
+      "scope": "required",
+      "purl": "pkg:generic/example-report-builder-29",
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-30",
+      "name": "example-api-gateway-30",
+      "version": "4.4.3",
+      "scope": "optional",
+      "purl": "pkg:generic/example-api-gateway-30",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-31",
+      "name": "example-auth-broker-31",
+      "version": "0.17.1",
+      "scope": "required",
+      "purl": "pkg:generic/example-auth-broker-31"
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-32",
+      "name": "example-batch-worker-32",
+      "version": "2.1.4",
+      "scope": "required",
+      "purl": "pkg:generic/example-batch-worker-32",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-33",
+      "name": "example-config-service-33",
+      "version": "4.6.6",
+      "scope": "required",
+      "purl": "pkg:generic/example-config-service-33",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-34",
+      "name": "example-data-ingest-34",
+      "version": "3.0.3",
+      "scope": "required",
+      "purl": "pkg:generic/example-data-ingest-34",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "part-35",
+      "name": "example-edge-proxy-35",
+      "version": "4.8.3",
+      "scope": "optional",
+      "purl": "pkg:generic/example-edge-proxy-35",
+      "licenses": [
+        {
+          "license": {
+            "name": "Example Commercial License"
+          }
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "bom-ref": "service-1",
+      "name": "Example Sign-in Service",
+      "provider": {
+        "name": "Aster Example Cloud"
+      },
+      "authenticated": true
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "product",
+      "dependsOn": [
+        "part-00",
+        "part-01",
+        "part-02",
+        "part-03",
+        "part-04",
+        "part-05"
+      ]
+    },
+    {
+      "ref": "part-00",
+      "dependsOn": [
+        "part-06",
+        "part-07"
+      ]
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "id": "EXAMPLE-2026-100",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "medium",
+          "score": 4.7
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-01-15T00:00:00Z",
+      "analysis": {
+        "state": "in_triage"
+      },
+      "affects": [
+        {
+          "ref": "part-24"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-101",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "critical",
+          "score": 4.7
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-02-15T00:00:00Z",
+      "analysis": {
+        "state": "in_triage"
+      },
+      "affects": [
+        {
+          "ref": "part-10"
+        },
+        {
+          "ref": "part-31"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-102",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "high",
+          "score": 7.9
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-03-15T00:00:00Z",
+      "analysis": {
+        "state": "exploitable"
+      },
+      "affects": [
+        {
+          "ref": "part-32"
+        },
+        {
+          "ref": "part-04"
+        },
+        {
+          "ref": "part-08"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-103",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "critical",
+          "score": 9.4
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-04-15T00:00:00Z",
+      "analysis": {
+        "state": "exploitable"
+      },
+      "affects": [
+        {
+          "ref": "part-12"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-104",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "medium",
+          "score": 5.2
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-05-15T00:00:00Z",
+      "analysis": {
+        "state": "in_triage"
+      },
+      "affects": [
+        {
+          "ref": "part-32"
+        },
+        {
+          "ref": "part-09"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-105",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "medium",
+          "score": 9.7
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-06-15T00:00:00Z",
+      "analysis": {
+        "state": "exploitable"
+      },
+      "affects": [
+        {
+          "ref": "part-21"
+        },
+        {
+          "ref": "part-18"
+        },
+        {
+          "ref": "part-28"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-106",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "critical",
+          "score": 8.1
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-07-15T00:00:00Z",
+      "analysis": {
+        "state": "not_affected"
+      },
+      "affects": [
+        {
+          "ref": "part-21"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-107",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "medium",
+          "score": 3.8
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-08-15T00:00:00Z",
+      "analysis": {
+        "state": "not_affected"
+      },
+      "affects": [
+        {
+          "ref": "part-03"
+        },
+        {
+          "ref": "part-28"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-108",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "critical",
+          "score": 2.2
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-09-15T00:00:00Z",
+      "analysis": {
+        "state": "exploitable"
+      },
+      "affects": [
+        {
+          "ref": "part-35"
+        },
+        {
+          "ref": "part-22"
+        },
+        {
+          "ref": "part-17"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-109",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "critical",
+          "score": 4.7
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-10-15T00:00:00Z",
+      "analysis": {
+        "state": "exploitable"
+      },
+      "affects": [
+        {
+          "ref": "part-06"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-110",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "high",
+          "score": 2.3
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-11-15T00:00:00Z",
+      "analysis": {
+        "state": "in_triage"
+      },
+      "affects": [
+        {
+          "ref": "part-05"
+        },
+        {
+          "ref": "part-08"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-111",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "critical",
+          "score": 7.5
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-01-15T00:00:00Z",
+      "analysis": {
+        "state": "resolved"
+      },
+      "affects": [
+        {
+          "ref": "part-15"
+        },
+        {
+          "ref": "part-21"
+        },
+        {
+          "ref": "part-31"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-112",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "low",
+          "score": 9.2
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-02-15T00:00:00Z",
+      "analysis": {
+        "state": "resolved"
+      },
+      "affects": [
+        {
+          "ref": "part-23"
+        }
+      ]
+    },
+    {
+      "id": "EXAMPLE-2026-113",
+      "source": {
+        "name": "Example Advisories",
+        "url": "https://example.org/advisories"
+      },
+      "ratings": [
+        {
+          "severity": "medium",
+          "score": 8.0
+        }
+      ],
+      "description": "A made-up weakness for this example.",
+      "published": "2026-03-15T00:00:00Z",
+      "analysis": {
+        "state": "resolved"
+      },
+      "affects": [
+        {
+          "ref": "part-04"
+        },
+        {
+          "ref": "part-05"
+        }
+      ]
+    }
+  ]
+}
