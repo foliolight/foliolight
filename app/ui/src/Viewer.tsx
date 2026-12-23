@@ -103,7 +103,8 @@ export function Viewer(props: {
   const [bindProblem, setBindProblem] = useState<Problem | null>(null)
   const views = useAnswer<ViewsAnswer>('views', readable && session !== null ? { session, again, viewsAt } : null)
   const bound = views.value?.bound ?? null
-  const usual = bound?.installed ? bound.view : null
+  const plain = views.value?.plain ?? null
+  const usual = bound?.installed ? bound.view : plain
   const wanted = picked === undefined ? usual : picked
   const answer = useAnswer<ViewAnswer>(
     'view',
@@ -295,7 +296,7 @@ export function Viewer(props: {
             active={active?.about.id ?? null}
             onChoose={choose}
             onBind={(v) => void bind(v)}
-            onBuild={canBuild ? () => build(active?.about.id ?? null) : null}
+            onBuild={canBuild ? () => build(active && active.about.id !== plain ? active.about.id : null) : null}
           />
           {format && status?.finished && (
             <StructureCheck
@@ -390,7 +391,7 @@ export function Viewer(props: {
             {status.notices.length > 5 && <p>There are more like these.</p>}
           </Notice>
         )}
-        {readable && views.value && !wanted && picked === undefined && !later.includes('suggestion') && (
+        {readable && views.value && (!wanted || wanted === plain) && picked === undefined && !later.includes('suggestion') && (
           <Suggestion
             views={views.value}
             onUse={(v, forFolder) => (forFolder ? void bind(v) : choose(v))}
@@ -400,6 +401,7 @@ export function Viewer(props: {
         )}
         {canBuild &&
           !bound &&
+          !plain &&
           picked === undefined &&
           views.value?.matching.length === 0 &&
           !later.includes('build') && (
@@ -461,7 +463,7 @@ export function Viewer(props: {
             dismissed={dismissedFields
               .filter((d) => d.startsWith(`${active.about.id}#`))
               .map((d) => d.slice(active.about.id.length + 1))}
-            onAdd={canBuild ? () => build(active.about.id, true) : null}
+            onAdd={canBuild && active.about.id !== plain ? () => build(active.about.id, true) : null}
             onLater={() => notNow('fit')}
             onNever={() =>
               props.onSetting('openChecks.dismissedFields', [

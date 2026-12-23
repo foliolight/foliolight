@@ -23,6 +23,8 @@ use std::sync::atomic::Ordering::Relaxed;
 
 /// No real view can have an id like this.
 pub const DRAFT: &str = "draft:";
+/// A table of every column, for a CSV file without a view.
+pub const PLAIN: &str = "plain:csv";
 
 #[derive(Deserialize)]
 struct Start {
@@ -111,6 +113,8 @@ impl Service {
     pub(crate) fn shelf_for(&self, session: &Session, view: &str) -> Arc<Shelf> {
         if view.starts_with(DRAFT) {
             session.draft(view).unwrap_or_default()
+        } else if view == PLAIN {
+            session.plain().unwrap_or_default()
         } else {
             self.shelf()
         }
@@ -347,7 +351,7 @@ fn is_file_name(name: &str) -> bool {
     paths::segments(name).is_ok_and(|s| s.len() == 1)
 }
 
-fn on_its_own(view: View) -> Arc<Shelf> {
+pub fn on_its_own(view: View) -> Arc<Shelf> {
     let installed = Installed {
         view,
         pack: None,

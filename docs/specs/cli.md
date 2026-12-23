@@ -146,7 +146,7 @@ Match: SHA-256 of ssp-2026-10.json matches the hash you supplied.
 foliolight-cli export <file> --dataset <id> [--view <schema-id>] [--filter <field>=<value>]... [--sort <field>[:desc]] [--columns visible|all] [--raw] --format csv|xlsx --out <path> [--no-about] [--force] [--yes]
 ```
 
-Exports a dataset from a file using the same engine, column labels, and safety rules as the app (see [export](export.md)). Without `--view`, the view that the app would choose is used.
+Exports a dataset from a file using the same engine, column labels, and safety rules as the app (see [export](export.md)). Without `--view`, the view that the app would choose is used. A CSV file without a view has its plain table, with the dataset `rows`.
 
 - All records of the dataset are exported, with the columns and the order of its table in the view. When several tables show the dataset, the first one without a filter of its own is used.
 - `--filter` with nothing after `=` means not stated. The same field again adds a value, and another field narrows further. A field or dataset that does not exist is an error that lists those that do.

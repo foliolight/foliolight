@@ -1049,3 +1049,38 @@ fn records_are_exported_as_the_app_does() {
     std::fs::write(set.path().join("config.yaml"), "export: {enabled: false}\n").unwrap();
     assert_eq!(export(&source, &at("z.csv"), &of).0, 6);
 }
+
+#[test]
+fn a_csv_file_without_a_view_exports_its_plain_table() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("list.csv");
+    std::fs::write(&file, "Finding ID,open_now\nA-1,No\nA-2,=1+1\n").unwrap();
+    let file = file.to_str().unwrap();
+    let set = settings(folder.path());
+    let detected = run(set.path(), &["detect", file]).out;
+    assert!(
+        detected.contains("none; a plain table would be shown"),
+        "{detected}"
+    );
+    let elsewhere = tempfile::tempdir().unwrap();
+    let out = elsewhere.path().join("out.csv");
+    let to = out.to_str().unwrap();
+    let args = [
+        "export",
+        file,
+        "--dataset",
+        "rows",
+        "--format",
+        "csv",
+        "--out",
+        to,
+    ];
+    let (exit, value) = run_json(set.path(), &args);
+    assert_eq!((exit, &value["data"]["rows"]), (0, &json!(2)), "{value}");
+    let written = std::fs::read_to_string(out).unwrap();
+    assert!(
+        written.contains("Finding ID,open_now\r\nA-1,No\r\n"),
+        "{written}"
+    );
+    assert!(!written.contains(",=1+1"), "{written}");
+}

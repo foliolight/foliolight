@@ -116,6 +116,7 @@ Control implementations
 ```
 
 - **View** lists **None**, the views made for this kind of file, and then the others. **Use this view for the folder** saves the choice, and **Stop using for this folder** removes it. A file opened on its own has no folder to save a view for.
+- A CSV file without a view opens as a **Plain table** of all its columns, with the headings, order and text of the file, and **View** lists it under None. It is not saved for a folder. The first 500 rows decide what kind of value a column holds. A later value of another kind is shown as it is and marked "Not in the expected form".
 - A view can split a file into pages, shown as tabs inside the Document view, and can mark a section as closed to start with.
 - A table has a search box, a **Filters** button that opens one list of values per filter, a count, and **Export...**. Column headings sort: first to last, last to first, then as in the file. A table can group its rows under headings with a count.
 - Selecting a row shows the whole record in the Details panel, with **Show in outline** and **Show in source**. The arrow keys move from row to row.
@@ -147,7 +148,7 @@ Fixed           ####################### 500   Not stated    #              7
 - **Show all as tables** turns every chart into a table, and the choice is remembered. Each chart also has its own button to switch, and an **Export** button that writes the numbers shown (see [export](export.md)). Ctrl+Shift+E exports the table or chart that has the focus.
 - A chart whose field the file does not have says "Not stated in any of N records".
 - Charts are edited in the [view builder](#5-schema-builder).
-- **Chart** above a table counts its records by one column, chosen under **Chart this column**, without changing the view. It follows the filters and the search of the table. Dates are counted by month, or by quarter or year when there are many. More than 20 values are put together as "N other values". Selecting a bar narrows the table to its records, and the other bars stay.
+- **Chart** above a table counts its records by one column, chosen under **Chart this column**, without changing the view. It follows the filters and the search of the table. Dates are counted by month, or by quarter or year when there are many. With more than 20 values, the most common are shown and the rest are put together as "N other values". Records without a value keep their own bar. Selecting a bar narrows the table to its records, and the other bars stay.
 
 Chart accessibility:
 

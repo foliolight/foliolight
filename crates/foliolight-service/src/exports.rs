@@ -444,7 +444,7 @@ impl Service {
             "xlsx" => Kind::Xlsx,
             other => return Err(Failure::with("bad-request", other)),
         };
-        let shelf = self.shelf();
+        let shelf = self.shelf_for(&session, &asked.view);
         let view = find_view(&shelf, &asked.view)?;
         let is_chart = asked.chart.is_some();
         let (headings, content) = match (asked.chart, asked.section, asked.question) {

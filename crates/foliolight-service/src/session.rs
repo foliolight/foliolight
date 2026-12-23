@@ -4,7 +4,7 @@
 //! An open file. Opening, checking to the end and hashing run on their own
 //! thread, so the first page never waits for them.
 
-use crate::builder::DRAFT;
+use crate::builder::{DRAFT, PLAIN, on_its_own};
 use crate::comments::Resolutions;
 use crate::failure::{Answer, Failure};
 use crate::lookup::Lookups;
@@ -16,12 +16,12 @@ use foliolight_core::oscal::{self, Oscal};
 use foliolight_core::pack::Shelf;
 use foliolight_core::parsers::node::{Flow, Kind};
 use foliolight_core::source::{Stamp, hash_file, stamp};
-use foliolight_core::view::Dataset;
+use foliolight_core::view::{self, Dataset};
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 /// Most files are ready well within this, so one request is enough.
@@ -57,6 +57,8 @@ pub struct Session {
     records: Mutex<HashMap<String, Arc<Records>>>,
     /// The view being made for this file.
     drafts: Mutex<VecDeque<Arc<Shelf>>>,
+    /// The plain table of a CSV file, once it was asked for.
+    plain: OnceLock<Option<Arc<Shelf>>>,
     /// Identifiers already searched for.
     pub lookups: Mutex<Lookups>,
     /// Where the comments are in this file.
@@ -88,6 +90,7 @@ impl Session {
             search: AtomicU64::new(0),
             records: Mutex::default(),
             drafts: Mutex::default(),
+            plain: OnceLock::new(),
             lookups: Mutex::default(),
             resolutions: Mutex::default(),
         });
@@ -175,6 +178,17 @@ impl Session {
     pub fn draft(&self, id: &str) -> Option<Arc<Shelf>> {
         let drafts = lock(&self.drafts);
         drafts.iter().find(|d| d.get(id).is_some()).cloned()
+    }
+
+    /// The plain table of a CSV file. `None` for any other, for one without
+    /// records, and for one that cannot be read.
+    pub fn plain(&self) -> Option<Arc<Shelf>> {
+        let document = self.document().ok()?;
+        let made = || {
+            let view = view::plain_table(&document, PLAIN).ok()??;
+            Some(on_its_own(view))
+        };
+        self.plain.get_or_init(made).clone()
     }
 
     /// The last few are kept, because the window still shows an earlier one

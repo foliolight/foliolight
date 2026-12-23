@@ -309,7 +309,8 @@ fn choose_view(
         .as_str()
         .filter(|_| bound["installed"] == true);
     let first = views["matching"][0].as_str();
-    let chosen = saved.or(first).map(str::to_owned);
+    let chosen = saved.or(first).or(views["plain"].as_str());
+    let chosen = chosen.map(str::to_owned);
     if chosen.is_none() {
         let message = "No view fits this file. Name one with --view";
         let shown = args.file.display().to_string();

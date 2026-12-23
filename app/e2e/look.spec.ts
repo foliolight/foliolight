@@ -156,10 +156,21 @@ for (const theme of ['light', 'dark']) {
         await page.locator('.pages [role=tab]').last().click()
         await page.waitForTimeout(400)
         await page.screenshot({ path: out(`${name}-decisions-2`) })
+        cpSync(
+          join(root, 'fixtures/library/Cobalt Example Systems/VulnReports/vuln-report-2026-09.csv'),
+          join(folder, 'Example/incident-report/list.csv'),
+        )
         await open('incident-report')
         await page.getByRole('button', { name: 'Just this file' }).click()
         await page.waitForTimeout(400)
         await page.screenshot({ path: out(`${name}-incident`) })
+        if (!(await tree.isVisible())) await library.click()
+        await page.keyboard.press('F5')
+        await app.row('list.csv').click()
+        await expect(page.locator('.data-table')).toBeVisible()
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: out(`${name}-plain-table`) })
+        await app.checkFit()
       })
     }
   }

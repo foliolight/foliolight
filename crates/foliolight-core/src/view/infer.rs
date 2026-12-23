@@ -9,6 +9,7 @@ use crate::document::{Document, Format, Node};
 use crate::parsers::node::{Flow, Kind};
 use crate::parsers::root_scan::Budget;
 use crate::tree::Tree;
+use crate::view::View;
 use crate::{ReadError, Reason, dates};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -886,6 +887,49 @@ fn columns_of(profile: &Profile, key: Option<usize>) -> Vec<usize> {
         chosen.push(key.unwrap_or(0));
     }
     chosen
+}
+
+/// A table of every column of a CSV file, for one that has no view. `None`
+/// when it has no records to put in a table.
+pub fn plain_table(document: &Document, id: &str) -> Result<Option<View>, ReadError> {
+    if document.format != Format::Csv {
+        return Ok(None);
+    }
+    let mut value = infer(document, "local/table", "Plain table")?.view;
+    let mut names = Vec::new();
+    let fields = value.pointer_mut("/datasets/0/fields");
+    let fields = fields.and_then(Value::as_object_mut);
+    for (name, field) in fields.into_iter().flatten() {
+        // The headings of the file, not reworded.
+        field["label"] = field["column"].clone();
+        // And the words of the file: "No" is not shown as "false".
+        if field["type"] == "boolean" {
+            let kept = ["column", "label"].map(|k| (k.to_owned(), field[k].clone()));
+            *field = Value::Object(Map::from_iter(kept));
+        }
+        names.push((name.clone(), field["label"].clone()));
+    }
+    // The details of a row list the same fields in the same order.
+    let detail = value.pointer_mut("/sections/0/detail/fields");
+    let detail = detail.and_then(Value::as_array_mut).into_iter().flatten();
+    for (field, (_, heading)) in detail.zip(&names) {
+        field["label"] = heading.clone();
+    }
+    let Some(shown) = value.pointer_mut("/sections/0/columns") else {
+        return Ok(None);
+    };
+    let known = shown.as_array().cloned().unwrap_or_default();
+    // In the order of the file, also the ones a view would leave to the details.
+    let columns = names.into_iter().map(|(name, _)| {
+        let found = known.iter().find(|c| c["field"] == name.as_str());
+        found.cloned().unwrap_or_else(|| json!({"field": name}))
+    });
+    *shown = columns.collect();
+    let (view, _) = super::parse(&value);
+    Ok(view.map(|view| View {
+        id: id.to_owned(),
+        ..view
+    }))
 }
 
 /// Draft a view of this file. `id` and `name` are for the new view.

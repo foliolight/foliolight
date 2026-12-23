@@ -621,3 +621,110 @@ fn a_column_is_counted_for_the_records_a_table_shows() {
     );
     assert_eq!((sum(&days), &days["left"]["rows"]), (241, &json!(0)));
 }
+
+#[test]
+fn a_csv_file_without_a_view_is_a_plain_table() {
+    let long = "x".repeat(400);
+    let csv = format!(
+        "Finding ID,State,Notes, Opened on ,State\r\nA-1,Open,{long},2026-01-02,x\r\nA-2,Closed,,2026-02-03,y\r\nA-10,Open,=1+1,,z\r\n"
+    );
+    let app = start(&[
+        ("Example/Lists/list.csv", csv.as_bytes()),
+        (
+            "Example/Lists/cases.csv",
+            b"DUE date,open_now,n\r\n03/14/2026,No,1.50\r\n04/15/2026,Yes,2.0\r\n",
+        ),
+        ("Example/Lists/empty.csv", b"A,B\r\n"),
+        ("Example/Lists/other.json", b"[{\"a\": 1}]"),
+    ]);
+    let views = |session: &Value| app.ask("views", json!({ "session": session }));
+    for file in ["empty.csv", "other.json"] {
+        let session = app.open(&format!("Example/Lists/{file}"));
+        assert_eq!(views(&session)["plain"], Value::Null, "{file}");
+    }
+    let session = app.open("Example/Lists/cases.csv");
+    let view = app.ask(
+        "view",
+        json!({"session": session, "view": views(&session)["plain"]}),
+    );
+    let columns = &view["layout"]["pages"][0]["sections"][0]["columns"];
+    assert_eq!(columns[0]["label"], "DUE date");
+    assert_eq!(columns[1]["label"], "open_now");
+    let fields: Vec<_> = (0..3).map(|i| &columns[i]["field"]).collect();
+    let plain = &views(&session)["plain"];
+    let section = &view["layout"]["pages"][0]["sections"][0]["id"];
+    let record = app.ask(
+        "record",
+        json!({"session": session, "view": plain, "section": section, "row": 0}),
+    );
+    assert_eq!(record["fields"][0]["label"], "DUE date", "{record:#}");
+    assert_eq!(record["fields"][1]["label"], "open_now");
+    let rows = app.ask(
+        "rows",
+        json!({"session": session, "view": plain, "dataset": "rows", "fields": fields, "count": 1}),
+    );
+    assert_eq!(
+        rows["rows"][0]["cells"],
+        json!(["03/14/2026", "No", "1.50"])
+    );
+    let session = app.open("Example/Lists/list.csv");
+    let plain = &views(&session)["plain"];
+    let of = |args: Value| {
+        let mut all = json!({"session": session, "view": plain, "dataset": "rows"});
+        let more = args.as_object().unwrap().clone();
+        all.as_object_mut().unwrap().extend(more);
+        all
+    };
+    let view = app.ask("view", of(json!({})));
+    assert_eq!(view["fit"]["new"], json!([]), "{view:#}");
+    let table = &view["layout"]["pages"][0]["sections"][0];
+    let columns = table["columns"].as_array().unwrap();
+    // Every column, in the order of the file, whatever is in it.
+    let labels: Vec<_> = columns
+        .iter()
+        .map(|c| c["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(labels.len(), 5, "{labels:?}");
+    assert_eq!(&labels[..3], ["Finding ID", "State", "Notes"]);
+    let fields: Vec<_> = columns.iter().map(|c| &c["field"]).collect();
+    let rows = app.ask("rows", of(json!({"fields": fields, "count": 10})));
+    assert_eq!(rows["total"], 3);
+    assert_eq!(
+        rows["rows"][0]["cells"],
+        json!(["A-1", "Open", long, "2026-01-02", "x"])
+    );
+    assert_eq!(rows["rows"][2]["cells"][2], "=1+1");
+    let found = app.ask("chart", of(json!({"field": fields[1]})));
+    assert_eq!(found["groups"][1]["rows"], 2, "{found:#}");
+}
+
+#[test]
+fn a_chart_with_many_values_keeps_the_most_common() {
+    let mut csv = String::from("Owner,N\n");
+    for i in 0..30 {
+        csv.push_str(&format!("team {i:02},{i}\n"));
+    }
+    csv.push_str("zebra,1\nzebra,2\nzebra,3\n,4\n");
+    let app = start(&[("Example/Lists/list.csv", csv.as_bytes())]);
+    let session = app.open("Example/Lists/list.csv");
+    let plain = &app.ask("views", json!({ "session": session }))["plain"];
+    let of = json!({"session": session, "view": plain});
+    let view = app.ask("view", of);
+    let table = &view["layout"]["pages"][0]["sections"][0];
+    let found = app.ask(
+        "chart",
+        json!({"session": session, "view": plain, "dataset": "rows",
+            "field": table["columns"][0]["field"]}),
+    );
+    let groups = found["groups"].as_array().unwrap();
+    assert_eq!(groups.len(), 20);
+    assert_eq!(
+        (&groups[0]["value"], &groups[0]["rows"]),
+        (&json!("zebra"), &json!(3))
+    );
+    assert_eq!(
+        (&groups[19]["kind"], &groups[19]["rows"]),
+        (&json!("not-stated"), &json!(1))
+    );
+    assert_eq!(found["left"], json!({"groups": 12, "rows": 12}));
+}

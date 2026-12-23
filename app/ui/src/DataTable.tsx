@@ -448,9 +448,12 @@ export function DataTable(props: {
                     onClick={() => props.onSelect(row.row)}
                   >
                     {columns.map((column, i) => {
-                      const value = <CellValue cell={row.cells[i] ?? null} shape={column} />
+                      const cell = row.cells[i] ?? null
+                      const value = <CellValue cell={cell} shape={column} />
+                      // A date or an identifier is not broken at its hyphens.
+                      const whole = typeof cell === 'string' && /^\S{1,24}$/.test(cell) ? ' whole' : ''
                       return (
-                        <td key={column.field} className={`col-${column.width}`}>
+                        <td key={column.field} className={`col-${column.width}${whole}`}>
                           {i === 0 ? (
                             <button type="button" className="row-button">
                               {value}

@@ -17,7 +17,7 @@ mod shown;
 pub use check::{Checked, Problem, check, whole};
 pub use extend::extend;
 pub use fit::{Fits, Outcome};
-pub use infer::{Draft, FieldFound, add_new, fields_at, infer};
+pub use infer::{Draft, FieldFound, add_new, fields_at, infer, plain_table};
 pub use matching::Facts;
 pub use overlay::overlay;
 pub use read::{base_of, humanize, id_from, is_id, parse};

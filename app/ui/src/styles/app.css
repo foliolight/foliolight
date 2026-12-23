@@ -1730,6 +1730,10 @@ kbd {
   overflow-wrap: anywhere;
 }
 
+.whole {
+  white-space: nowrap;
+}
+
 .col-narrow .row-button {
   display: block;
   max-width: 28ch;

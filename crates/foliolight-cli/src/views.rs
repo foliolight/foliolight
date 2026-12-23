@@ -76,7 +76,11 @@ pub fn suited(outcome: &mut Outcome, setup: &Setup, file: &Path, document: &Docu
         label = "         ";
     }
     if views.is_empty() && chosen.is_none() {
-        outcome.line(format!("{label}none; the outline would be shown"));
+        let instead = match text(&outcome.data, "format") {
+            "CSV" => "a plain table",
+            _ => "the outline",
+        };
+        outcome.line(format!("{label}none; {instead} would be shown"));
     }
     if fit {
         fitted(outcome, &found["fit"]);

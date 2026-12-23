@@ -187,7 +187,7 @@ Headers containing spaces or punctuation are addressed with a quoted key (`/rows
 
 ### Minimal schema needs
 
-- **No view needed:** every CSV opens as a generic table with sorting, filtering, search, and "Chart this column".
+- **No view needed:** every CSV opens as a generic table with sorting, filtering, search, and "Chart this column". It shows every column, up to 100. A file with headings only has no table, so it opens in Outline.
 - **A small view unlocks dashboards:** a CSV view only needs a dataset that maps column headers to field names, plus date formats where the file does not use ISO 8601:
 
   ```yaml

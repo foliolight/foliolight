@@ -32,10 +32,11 @@ export function ViewSelect(props: {
       <label htmlFor={id}>View</label>
       <select id={id} value={active ?? ''} onChange={(event) => props.onChoose(event.target.value || null)}>
         <option value="">None</option>
+        {views.plain && <option value={views.plain}>Plain table</option>}
         {matching.length > 0 && <optgroup label="Made for this kind of file">{matching.map(option)}</optgroup>}
         <optgroup label={matching.length > 0 ? 'Other views' : 'Views'}>{others.map(option)}</optgroup>
       </select>
-      {views.canBind && active !== null && active !== views.bound?.view && (
+      {views.canBind && active !== null && active !== views.plain && active !== views.bound?.view && (
         <button type="button" className="button small" onClick={() => props.onBind(active)}>
           Use for this folder
         </button>
@@ -47,7 +48,7 @@ export function ViewSelect(props: {
       )}
       {props.onBuild && (
         <button type="button" className="button small" onClick={props.onBuild}>
-          {active === null ? 'Build a view' : 'Change this view'}
+          {active === null || active === views.plain ? 'Build a view' : 'Change this view'}
         </button>
       )}
     </div>

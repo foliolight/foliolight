@@ -4,6 +4,7 @@
 //! Showing an open file with a view: which views suit it, its records, the
 //! numbers on a dashboard, and one record in full.
 
+use crate::builder::PLAIN;
 use crate::failure::{Answer, Failure};
 use crate::images;
 use crate::libraries::{self, LOOSE};
@@ -26,6 +27,7 @@ use foliolight_core::tree::Tree;
 use foliolight_core::view::{Body, Chart, Dataset, Facts, Formatter, Section, Shown, View, Widget};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::cmp::Reverse;
 use std::sync::Arc;
 
 const MAX_ROWS: usize = 500;
@@ -365,6 +367,19 @@ fn passing(table: &Table, dataset: &Dataset, filters: &[Value], search: &str) ->
     Ok(mask)
 }
 
+/// When there are more values than bars, the ones with the most records come
+/// first. What is not stated or not readable always keeps its own bar.
+fn most_common(mut groups: Vec<Group>) -> Vec<Group> {
+    if groups.len() > MAX_BARS {
+        let is_value = |g: &Group| g.kind == GroupKind::Value;
+        groups.sort_by_key(|g| (is_value(g), Reverse(g.rows)));
+        let special = groups.iter().filter(|g| !is_value(g)).count();
+        // Shown last, as in every other chart.
+        groups[..MAX_BARS].rotate_left(special.min(MAX_BARS));
+    }
+    groups
+}
+
 /// Rows a question selects, in order.
 pub fn select(table: &Table, dataset: &Dataset, asked: &RowsAsked) -> Answer<Vec<u32>> {
     let mask = passing(table, dataset, &asked.filters, &asked.search)?;
@@ -520,6 +535,8 @@ impl Service {
             "matching": matching.iter().map(|v| &v.view.id).collect::<Vec<_>>(),
             "all": shelf.views.iter().map(describe_view).collect::<Vec<_>>(),
             "bound": bound,
+            // Every CSV file can be shown as a table, also without a view.
+            "plain": session.plain().map(|_| PLAIN),
             // A file opened on its own has no folder to remember a view for.
             "canBind": !session.library.starts_with(LOOSE),
         }))
@@ -681,7 +698,7 @@ impl Service {
             }
             found
         } else {
-            count(None)?
+            most_common(count(None)?)
         };
         let most = if is_date { MAX_GROUPS } else { MAX_BARS };
         let left: usize = groups.iter().skip(most).map(|g| g.rows).sum();

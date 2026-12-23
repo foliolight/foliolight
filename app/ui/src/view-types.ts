@@ -146,6 +146,8 @@ export interface ViewsAnswer {
   all: ViewAbout[]
   bound: { view: string; pattern: string | null; installed: boolean } | null
   canBind: boolean
+  /** A table of every column of a CSV file, which needs no view. */
+  plain: string | null
 }
 
 export interface Group {
