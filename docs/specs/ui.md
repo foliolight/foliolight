@@ -141,7 +141,7 @@ Fixed           ####################### 500   Not stated    #              7
 
 Chart accessibility:
 
-- Nothing is shown only as a picture. Bars and columns are lists of buttons with their label and value as text. A donut's drawing is hidden from screen readers, and its legend is the list of buttons.
+- Nothing is shown only as a picture. Bars and columns are lists of buttons with their label and value as text. A donut's drawing is hidden from screen readers, and its legend is the list of buttons. Each slice carries the same pattern as its legend entry, and what is missing is drawn as an outline.
 - Every number is text, and parts of a stacked bar have an accessible name with their group, value, and record count.
 - "Show as table" is always available.
 - Colors are never the only signal: bars and legends carry their names, and the palette works with color-vision deficiencies and Windows high contrast themes.

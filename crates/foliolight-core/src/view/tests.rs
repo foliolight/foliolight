@@ -365,3 +365,36 @@ fn an_author_is_told_where_each_problem_is() {
     assert_eq!(found.errors[0].at, "/extends");
     assert_eq!(found.errors[0].line, 2);
 }
+
+#[test]
+fn a_dashboard_without_a_table_is_given_one() {
+    let view = serde_json::json!({
+        "apiVersion": "foliolight/view-schema/v1",
+        "kind": "ViewSchema",
+        "metadata": { "id": "user/no-table", "name": "No table", "version": "1.0.0" },
+        "match": { "formats": ["json"], "all": [{ "rootKey": "items" }] },
+        "datasets": [{
+            "id": "items",
+            "label": "Items",
+            "source": "/items/*",
+            "fields": { "seen": { "path": "seen", "label": "Seen", "type": "date" } }
+        }],
+        "pages": [{ "id": "one", "sections": [{
+            "id": "counts",
+            "layout": "dashboard",
+            "dataset": "items",
+            "widgets": [{ "type": "tile", "label": "Items" }]
+        }]}]
+    });
+    let (view, report) = super::parse(&view);
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    let sections = &view.unwrap().pages[0].sections;
+    assert_eq!(sections.len(), 2);
+    assert_eq!(sections[1].dataset.as_deref(), Some("items"));
+    let super::Body::Table(table) = &sections[1].body else {
+        panic!("not a table");
+    };
+    assert_eq!(table.columns.len(), 1);
+    assert_eq!(table.columns[0].label, "Seen");
+    assert_eq!(table.columns[0].shape.format, super::Formatter::DateTime);
+}

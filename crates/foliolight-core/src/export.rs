@@ -57,8 +57,10 @@ fn data_address(text: &str) -> Option<(&str, &str)> {
         .filter(|s| s.eq_ignore_ascii_case("data:"))
         .and(text.get(5..))?;
     let (kind, data) = rest.split_once(',')?;
+    // The kind is left out, is a type such as `text/plain`, or is only options.
+    let typed = kind.is_empty() || kind.starts_with(';') || kind.contains('/');
     let plain = kind.len() <= 200 && !kind.contains(char::is_whitespace);
-    plain.then_some((kind, data))
+    (typed && plain).then_some((kind, data))
 }
 
 /// Encoded files inside a value would only fill a cell with noise.
@@ -611,6 +613,8 @@ mod tests {
                 "Data: logs, metrics and traces",
             ),
             ("database, backups", "database, backups"),
+            ("data:yes,no", "data:yes,no"),
+            ("data:;base64,AAAA", "[attachment omitted]"),
         ] {
             assert_eq!(without_encoded(given), kept, "{given}");
         }

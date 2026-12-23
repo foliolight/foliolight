@@ -157,6 +157,7 @@ export function DocumentView(props: {
           asTables={props.asTables}
           onAsTables={props.onAsTables}
           onExport={onExport}
+          opens={tableOf(section.dataset) !== null}
           onOpen={(filters) => open(section, filters)}
           onRow={(row) => {
             const to = tableOf(section.dataset)

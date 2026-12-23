@@ -1057,7 +1057,76 @@ impl Reading {
         } else if pages.is_empty() && view.list_is_empty("sections") {
             view.fail("sections", "A view needs at least one section.");
         }
+        add_missing_tables(&mut pages, &self.datasets);
         pages
+    }
+}
+
+/// A dashboard whose records have no table gets a plain one, so that every
+/// number still opens what it counts.
+fn add_missing_tables(pages: &mut [Page], datasets: &[Dataset]) {
+    fn has(sections: &[Section], id: &str, table: bool) -> bool {
+        sections.iter().any(|s| {
+            let kind = match s.body {
+                Body::Table(_) => table,
+                Body::Dashboard { .. } => !table,
+                _ => false,
+            };
+            kind && s.dataset.as_deref() == Some(id) || has(&s.sections, id, table)
+        })
+    }
+    for dataset in datasets {
+        if pages.iter().any(|p| has(&p.sections, &dataset.id, true)) {
+            continue;
+        }
+        let shown = |p: &&mut Page| has(&p.sections, &dataset.id, false);
+        let Some(page) = pages.iter_mut().find(shown) else {
+            continue;
+        };
+        let definition = &dataset.definition;
+        let fields = definition.fields.iter().map(|f| (&f.id, f.kind));
+        let derived = definition.derived.iter();
+        let derived = derived.map(|d| (&d.id, FieldType::Text));
+        let columns: Vec<Column> = fields
+            .chain(derived)
+            .map(|(id, kind)| Column {
+                field: id.clone(),
+                label: dataset.label(id).to_owned(),
+                width: Width::default(),
+                shape: Shape {
+                    format: match kind {
+                        FieldType::Date => Formatter::DateTime,
+                        FieldType::Number => Formatter::Number,
+                        FieldType::Boolean => Formatter::Boolean,
+                        FieldType::Count => Formatter::Count,
+                        FieldType::Family => Formatter::ControlFamily,
+                        FieldType::Text | FieldType::Distinct => Formatter::Text,
+                    },
+                    ..Shape::default()
+                },
+            })
+            .collect();
+        if columns.is_empty() {
+            continue;
+        }
+        page.sections.push(Section {
+            id: format!("records:{}", dataset.id),
+            label: "Records".into(),
+            formats: Vec::new(),
+            collapsed: false,
+            empty_text: String::new(),
+            source: definition.source.clone(),
+            dataset: Some(dataset.id.clone()),
+            filter: None,
+            body: Body::Table(TableBody {
+                columns,
+                detail: Vec::new(),
+                sort: None,
+                group_by: None,
+                filters: Vec::new(),
+            }),
+            sections: Vec::new(),
+        });
     }
 }
 

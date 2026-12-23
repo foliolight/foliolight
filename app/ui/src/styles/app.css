@@ -1722,13 +1722,16 @@ kbd {
 .tile {
   max-width: calc(26rem * var(--text-scale));
   align-content: start;
-  cursor: pointer;
   display: grid;
   gap: var(--space-1);
   text-align: start;
 }
 
-.tile:hover {
+button.tile {
+  cursor: pointer;
+}
+
+button.tile:hover {
   background: var(--bg-surface-hover);
   border-color: var(--border-strong);
 }
@@ -1788,8 +1791,10 @@ kbd {
   min-height: max(var(--control-height-sm), var(--target-min));
 }
 
-.card h3 {
+/* A card title is an h2 or an h3 depending on what stands above it. */
+.card > header :is(h2, h3) {
   flex: 1;
+  font-size: var(--font-size-base);
 }
 
 .bars,
@@ -1909,8 +1914,20 @@ button.bar-fill {
   box-shadow: inset 0 0 0 1px var(--chart-8);
 }
 
+/* Other values put together. */
+.fill-other {
+  background:
+    repeating-linear-gradient(45deg, transparent 0 3px, var(--stripe) 3px 4.5px),
+    repeating-linear-gradient(-45deg, var(--chart-7) 0 3px, var(--stripe) 3px 4.5px);
+}
+
 .fill-none {
   background: var(--stripe);
+  box-shadow: inset 0 0 0 1.5px var(--chart-axis);
+}
+
+.fill-unreadable {
+  background: radial-gradient(var(--chart-axis) 1px, transparent 1.4px) 0 0 / 4px 4px var(--stripe);
   box-shadow: inset 0 0 0 1.5px var(--chart-axis);
 }
 
@@ -1985,15 +2002,35 @@ button.bar-fill {
   text-anchor: middle;
 }
 
+/* Patterned slices take their stroke from the pattern. */
 .slice-1 { stroke: var(--chart-1); }
-.slice-2 { stroke: var(--chart-2); }
-.slice-3 { stroke: var(--chart-3); }
-.slice-4 { stroke: var(--chart-4); }
-.slice-5 { stroke: var(--chart-5); }
-.slice-6 { stroke: var(--chart-6); }
-.slice-7 { stroke: var(--chart-7); }
-.slice-8 { stroke: var(--chart-8); }
-.slice-none { stroke: var(--border-default); }
+.slice-edge { stroke: var(--chart-axis); }
+.slice-none { stroke: var(--bg-surface); }
+
+.donut circle.slice-none,
+.donut circle.slice-unreadable {
+  stroke-width: 5.8;
+}
+
+.paint-2 { fill: var(--chart-2); }
+.paint-3 { fill: var(--chart-3); }
+.paint-4 { fill: var(--chart-4); }
+.paint-5 { fill: var(--chart-5); }
+.paint-6 { fill: var(--chart-6); }
+.paint-other { fill: var(--chart-7); }
+.paint-unreadable { fill: var(--bg-surface); }
+.paint-mark { fill: var(--bg-surface); }
+.paint-unreadable ~ .paint-mark { fill: var(--chart-axis); }
+
+/* The dots of a pattern are not slices. */
+.donut pattern circle {
+  stroke: none;
+  fill: var(--bg-surface);
+}
+
+.donut pattern .paint-unreadable ~ circle {
+  fill: var(--chart-axis);
+}
 
 .donut-legend {
   flex: 1 1 calc(12rem * var(--text-scale));

@@ -252,7 +252,7 @@ Schemas are bound to document types through `schemaBindings` in the app config (
 | --- | --- |
 | `tile` | A single number, with an optional comparison such as "of total" |
 | `bar`, `stacked-bar` | Counts or sums per category, optionally stacked by a second category |
-| `donut` | Share of a total. Limited to 6 slices; the rest are grouped as "Other" |
+| `donut` | Share of a total. At most 6 slices; later values are put together as "N other values", while "Not stated" keeps its own slice |
 | `matrix` | Cross-tab of two categories, shown as a table with shaded cells |
 | `timeline` | Counts per day, week, month, or quarter from a date field |
 | `table` | Top N rows, for example the 10 oldest open findings |
@@ -265,8 +265,9 @@ Behavior:
 
 - Charts are computed by the core over **every** record in the dataset, never only the rows on screen. Section 11 of the [parsers spec](parsers-and-formats.md#11-document-sessions-and-memory-model) explains how.
 - Selecting a bar, slice, tile, or matrix cell opens the matching rows as a filtered table. The filter is shown as removable chips.
+- A view with a dashboard but no table of the same records is given a plain table, "Records", with a column for every field, so every number still opens what it counts.
 - Every chart has a "Show as table" toggle with the same numbers. Colors come from a fixed palette that is safe for color-vision deficiencies, and categories are also labeled directly.
-- A document that lacks some fields still renders. Widgets whose fields are missing show "No data for this chart in this file" rather than failing the page.
+- A document that lacks some fields still renders. A chart whose field the file does not have says "Not stated in any of N records" rather than failing the page.
 - **Ad hoc charts**: any table column has "Chart this column," which builds a bar chart for the current filter without editing a schema. "Save to view" adds it to the user's copy of the schema.
 - Charts count and group what is in the file. They do not compute scores, risk ratings, or compliance results.
 - Export: copy the chart's numbers as CSV or Markdown. Exporting chart images is not planned for v1.

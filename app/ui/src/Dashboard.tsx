@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { Exported } from './ExportDialog'
 import { CellValue } from './FieldValues'
 import { ChartBarIcon, DownloadSimpleIcon, TableIcon, WarningIcon, XCircleIcon } from './icons'
@@ -14,6 +14,19 @@ import { pixels } from './window'
 /** Slices of a donut before the rest are put together. */
 const SLICES = 6
 
+const ORDER: Group['kind'][] = ['value', 'other', 'unreadable', 'not-stated']
+
+/** Stripes and dots that repeat the pattern of the legend inside a slice. */
+const PATTERNS: Record<string, { turn?: number; dots?: boolean; cross?: boolean }> = {
+  2: { turn: 45 },
+  3: {},
+  4: { turn: -45 },
+  5: { turn: 90 },
+  6: { dots: true },
+  other: { turn: 45, cross: true },
+  unreadable: { dots: true },
+}
+
 interface Drawn {
   key: string
   name: string
@@ -22,7 +35,7 @@ interface Drawn {
   size: number
   filter: Filter
   parts: Drawn[]
-  stated: boolean
+  kind: Group['kind']
   /** How many values are put together here. */
   stands: number
 }
@@ -38,7 +51,7 @@ function drawn(terms: Terms, widget: Widget, groups: Group[], counts: boolean, f
     size: counts ? group.rows : (group.measure ?? 0),
     filter: group.filter,
     parts: widget.then ? drawn(terms, widget, group.parts, counts, widget.then) : [],
-    stated: group.kind === 'value',
+    kind: group.kind,
     stands: group.kind === 'other' ? Number(group.value) : 1,
   }))
 }
@@ -53,7 +66,7 @@ function rest(shown: Drawn[], groups: number, rows: number): Drawn {
     size: rows,
     filter,
     parts: [],
-    stated: false,
+    kind: 'other',
     stands: groups,
   }
 }
@@ -65,12 +78,14 @@ const records = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'record' : 're
 function kinds(groups: Drawn[]): Drawn[] {
   const found = new Map<string, Drawn>()
   for (const group of groups) for (const part of group.parts) if (!found.has(part.key)) found.set(part.key, part)
-  // Values that are not stated come last.
-  const all = [...found.values()]
-  return [...all.filter((p) => p.stated), ...all.filter((p) => !p.stated)]
+  // Named values come first, then the rest put together, then what is missing.
+  return [...found.values()].toSorted((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
 }
 
-const fill = (part: Drawn, i: number) => (part.stated ? `fill-${(i % 8) + 1}` : 'fill-none')
+/** How a part is drawn: a numbered color and pattern, or one for what it stands for. */
+const mark = (part: Drawn, i: number) =>
+  part.kind === 'value' ? String((i % 8) + 1) : part.kind === 'not-stated' ? 'none' : part.kind
+const fill = (part: Drawn, i: number) => `fill-${mark(part, i)}`
 
 type Open = (...filters: Filter[]) => void
 
@@ -84,7 +99,7 @@ function Bars({ groups, total, counts, open }: { groups: Drawn[]; total: number;
             <span className="bar-name">{group.name}</span>
             <span className="bar-track">
               <span
-                className={group.stated ? 'bar-fill fill-1' : 'bar-fill fill-none'}
+                className={`bar-fill ${fill(group, 0)}`}
                 style={{ width: `${most > 0 ? Math.max(0, group.size / most) * 100 : 0}%` }}
               />
             </span>
@@ -160,7 +175,7 @@ function Columns({ groups, open }: { groups: Drawn[]; open: Open }) {
             <span className="column-track">
               <span className="column-value">{amount(group.size)}</span>
               <span
-                className={group.stated ? 'column-fill fill-1' : 'column-fill fill-none'}
+                className={`column-fill ${fill(group, 0)}`}
                 style={{ height: `${most > 0 ? Math.max(0, group.size / most) * 80 : 0}%` }}
               />
             </span>
@@ -177,11 +192,14 @@ function Donut({ groups, open }: { groups: Drawn[]; open: Open }) {
   const whole = groups.reduce((sum, g) => sum + g.size, 0)
   let shown = groups
   if (groups.length > SLICES) {
-    const kept = groups.slice(0, SLICES - 1)
-    const others = groups.slice(SLICES - 1)
+    // What is missing keeps a slice of its own, so it is never counted as a value.
+    const missing = groups.filter((g) => g.kind === 'not-stated' || g.kind === 'unreadable')
+    const named = groups.filter((g) => !missing.includes(g))
+    const kept = named.slice(0, SLICES - 1 - missing.length)
+    const others = named.slice(kept.length)
     const values = others.reduce((sum, g) => sum + g.stands, 0)
-    const other = rest(kept, values, others.reduce((sum, g) => sum + g.rows, 0))
-    shown = [...kept, { ...other, size: others.reduce((sum, g) => sum + g.size, 0) }]
+    const other = rest([...kept, ...missing], values, others.reduce((sum, g) => sum + g.rows, 0))
+    shown = [...kept, { ...other, size: others.reduce((sum, g) => sum + g.size, 0) }, ...missing]
   }
   // Each slice is part of a circle whose length is 100.
   const part = (group: Drawn) => (whole > 0 ? (group.size / whole) * 100 : 0)
@@ -189,6 +207,26 @@ function Donut({ groups, open }: { groups: Drawn[]; open: Open }) {
   return (
     <div className="donut">
       <svg viewBox="0 0 42 42" aria-hidden="true">
+        <defs>
+          {Object.entries(PATTERNS).map(([as, p]) => (
+            <pattern
+              key={as}
+              id={`${id}-${as}`}
+              width="1.7"
+              height="1.7"
+              patternUnits="userSpaceOnUse"
+              patternTransform={p.turn ? `rotate(${p.turn})` : undefined}
+            >
+              <rect width="1.7" height="1.7" className={`paint-${as}`} />
+              {p.dots ? (
+                <circle className="paint-mark" cx="0.85" cy="0.85" r="0.4" />
+              ) : (
+                <rect className="paint-mark" width="1.7" height="0.45" />
+              )}
+              {p.cross && <rect className="paint-mark" width="0.45" height="1.7" />}
+            </pattern>
+          ))}
+        </defs>
         <mask id={id}>
           <rect width="42" height="42" fill="#fff" />
           {shown.length > 1 &&
@@ -206,17 +244,28 @@ function Donut({ groups, open }: { groups: Drawn[]; open: Open }) {
             ))}
         </mask>
         <g mask={`url(#${id})`}>
-          {shown.map((group, i) => (
-            <circle
-              key={group.key}
-              className={group.stated ? `slice-${(i % 8) + 1}` : 'slice-none'}
-              cx="21"
-              cy="21"
-              r="15.9155"
-              strokeDasharray={`${part(group)} ${100 - part(group)}`}
-              strokeDashoffset={25 - from(i)}
-            />
-          ))}
+          {shown.map((group, i) => {
+            const as = mark(group, i)
+            // What is missing is drawn as an outline, like its swatch in the legend.
+            const hollow = as === 'none' || as === 'unreadable'
+            const arc = {
+              cx: 21,
+              cy: 21,
+              r: 15.9155,
+              strokeDasharray: `${part(group)} ${100 - part(group)}`,
+              strokeDashoffset: 25 - from(i),
+            }
+            return (
+              <Fragment key={group.key}>
+                {hollow && <circle className="slice-edge" {...arc} />}
+                <circle
+                  className={`slice-${as}`}
+                  stroke={PATTERNS[as] ? `url(#${id}-${as})` : undefined}
+                  {...arc}
+                />
+              </Fragment>
+            )
+          })}
         </g>
         <text x="21" y="23">
           {amount(whole)}
@@ -399,7 +448,7 @@ function Card(props: {
   const left = answer.left
   if (left && left.groups > 0) groups.push(rest(groups, left.groups, left.rows))
   // Nothing in the file has this field, so bars would only repeat that.
-  const absent = groups.length > 0 && groups.every((g) => !g.stated && g.key !== 'rest')
+  const absent = groups.length > 0 && groups.every((g) => g.kind === 'not-stated')
   const total = answer.rows
   let body: ReactNode
   if (widget.type === 'table') {
@@ -487,12 +536,17 @@ function Card(props: {
 
 const TILE_ICONS = { danger: XCircleIcon, warning: WarningIcon }
 
-function Tile({ widget, answer, open }: { widget: Widget; answer: WidgetAnswer; open: Open }) {
+/** A tile with no `open` has no records to show, so it is not a button. */
+function Tile({ widget, answer, open }: { widget: Widget; answer: WidgetAnswer; open: Open | undefined }) {
   // An alarming color with a zero beside it would mislead.
   const tone = answer.rows > 0 && (widget.tone === 'danger' || widget.tone === 'warning') ? widget.tone : null
   const Icon = tone && TILE_ICONS[tone]
+  const Frame = open ? 'button' : 'div'
   return (
-    <button type="button" className={tone ? `tile tile-${tone}` : 'tile'} onClick={() => open()}>
+    <Frame
+      className={tone ? `tile tile-${tone}` : 'tile'}
+      {...(open && { type: 'button' as const, onClick: () => open() })}
+    >
       <span className="tile-name">
         {Icon && <Icon weight="fill" aria-hidden />}
         {widget.label}
@@ -504,7 +558,7 @@ function Tile({ widget, answer, open }: { widget: Widget; answer: WidgetAnswer; 
         )}
       </span>
       {widget.note && <span className="quiet">{widget.note}</span>}
-    </button>
+    </Frame>
   )
 }
 
@@ -518,6 +572,8 @@ export function Dashboard(props: {
   onAsTables: (on: boolean) => void
   onExport: ((what: Exported) => void) | undefined
   under: boolean
+  /** Whether the view has a table of these records to open. */
+  opens: boolean
   onOpen: (filters: Filter[]) => void
   onRow: (row: number) => void
 }) {
@@ -595,7 +651,7 @@ export function Dashboard(props: {
                 if (!widget || !own) return null
                 const open: Open = (...filters) => props.onOpen([...filtersOf(section, widget), ...filters])
                 return run.tiles ? (
-                  <Tile key={i} widget={widget} answer={own} open={open} />
+                  <Tile key={i} widget={widget} answer={own} open={props.opens ? open : undefined} />
                 ) : (
                   <Card
                     key={i}
