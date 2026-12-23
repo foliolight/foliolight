@@ -304,5 +304,258 @@ fn a_bundled_pack_can_be_switched_off() {
     let session = app.open("E/report.json");
     let views = app.ask("views", json!({"session": session}));
     assert_eq!(views["recognition"]["result"], "not-recognized");
-    assert_eq!(views["all"], json!([]));
+    let left = views["all"].as_array().unwrap();
+    assert!(left.iter().all(|v| v["pack"] != "foliolight/fedramp-json"));
+}
+
+/// A file of the synthetic library, wherever it is.
+fn fixture(name: &str) -> Vec<u8> {
+    fn find(folder: &Path, name: &str) -> Option<PathBuf> {
+        std::fs::read_dir(folder).unwrap().find_map(|entry| {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                find(&path, name)
+            } else {
+                (path.file_name()? == name).then_some(path)
+            }
+        })
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/library");
+    std::fs::read(find(&root, name).unwrap()).unwrap()
+}
+
+const OSCAL: [(&str, &[&str]); 7] = [
+    (
+        "ssp",
+        &["ssp-2026-10.json", "ssp-2026-10.yaml", "ssp_v4.xml"],
+    ),
+    (
+        "poam",
+        &["poam-2026-10.json", "poam-v3-2026-09.yaml", "poam_v1.xml"],
+    ),
+    (
+        "assessment-results",
+        &["sar-2026-10.json", "sar-2026-10.yaml", "sar_v1.xml"],
+    ),
+    (
+        "assessment-plan",
+        &["sap-2026-09.json", "sap-2026-09.yaml", "sap_v1.xml"],
+    ),
+    (
+        "catalog",
+        &[
+            "catalog-baseline.json",
+            "catalog-baseline.yaml",
+            "catalog-baseline.xml",
+        ],
+    ),
+    (
+        "profile",
+        &[
+            "profile-moderate.json",
+            "profile-moderate.yaml",
+            "profile-moderate.xml",
+        ],
+    ),
+    (
+        "component-definition",
+        &[
+            "component-definition.json",
+            "component-definition.yaml",
+            "component-definition.xml",
+        ],
+    ),
+];
+
+/// The first section about a dataset or a list of this kind, in page order.
+fn first_of<'a>(sections: &'a Value, kind: &str) -> Option<&'a Value> {
+    sections.as_array()?.iter().find_map(|s| {
+        if s["layout"] == kind {
+            Some(s)
+        } else {
+            first_of(&s["sections"], kind)
+        }
+    })
+}
+
+#[test]
+fn every_oscal_model_has_a_view_in_every_format() {
+    for (model, files) in OSCAL {
+        for file in files {
+            let path = format!("Example/OSCAL/{file}");
+            let app = start(&[(&path, &fixture(file))]);
+            let session = app.open(&path);
+            let xml = file.ends_with(".xml");
+            let id = format!("builtin:oscal/{model}{}", if xml { "-xml" } else { "" });
+            let views = app.ask("views", json!({"session": session}));
+            assert_eq!(views["matching"], json!([id]), "{file}: {views:#}");
+            let result = if xml { "not-recognized" } else { "matches" };
+            assert_eq!(views["recognition"]["result"], result, "{file}: {views:#}");
+
+            let view = app.ask("view", json!({"session": session, "view": id}));
+            assert_eq!(view["fit"]["outcome"], "fits", "{file}: {}", view["fit"]);
+            assert!(view["title"].is_string(), "{file}");
+            let summary = view["layout"]["summary"].as_array().unwrap();
+            assert!(!summary[0]["values"][0].is_null(), "{file}: {summary:#?}");
+
+            let pages = &view["layout"]["pages"];
+            let mut sections = Vec::new();
+            for page in pages.as_array().unwrap() {
+                sections.extend(page["sections"].as_array().unwrap().clone());
+            }
+            let sections = Value::Array(sections);
+            let table = first_of(&sections, "table").unwrap();
+            let rows = app.ask(
+                "rows",
+                json!({"session": session, "view": id, "dataset": table["dataset"],
+                       "count": 5, "fields": [table["columns"][0]["field"]]}),
+            );
+            assert!(rows["total"].as_u64().unwrap() > 0, "{file}: {table}");
+            let record = app.ask(
+                "record",
+                json!({"session": session, "view": id, "section": table["id"], "row": 0}),
+            );
+            assert!(
+                record["address"].as_str().unwrap().starts_with('/'),
+                "{file}"
+            );
+            for section in ["about", "parties", "responsible"] {
+                let found = app.ask(
+                    "section",
+                    json!({"session": session, "view": id, "section": section}),
+                );
+                assert!(
+                    !found["items"].as_array().unwrap().is_empty(),
+                    "{file}: {section}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_same_plan_reads_the_same_in_every_format() {
+    let rows = |file: &str, id: &str| {
+        let path = format!("Example/SSP/{file}");
+        let app = start(&[(&path, &fixture(file))]);
+        let session = app.open(&path);
+        app.ask(
+            "rows",
+            json!({"session": session, "view": id, "dataset": "controls",
+                   "count": 100, "fields": ["control"]}),
+        )
+    };
+    let cells = |answer: &Value| -> Vec<Value> {
+        let rows = answer["rows"].as_array().unwrap().iter();
+        rows.map(|r| r["cells"].clone()).collect()
+    };
+    let json = rows("ssp-2026-10.json", "builtin:oscal/ssp");
+    let yaml = rows("ssp-2026-10.yaml", "builtin:oscal/ssp");
+    assert!(json["total"].as_u64().unwrap() > 0);
+    assert_eq!(cells(&json), cells(&yaml));
+}
+
+#[test]
+fn embedded_files_and_identifiers() {
+    let path = "Example/SSP/ssp-2026-10.json";
+    let app = start(&[(path, &fixture("ssp-2026-10.json"))]);
+    let session = app.open(path);
+    let view = "builtin:oscal/ssp";
+    let record = app.ask(
+        "record",
+        json!({"session": session, "view": view, "section": "resources-table", "row": 0}),
+    );
+    let fields = record["fields"].as_array().unwrap();
+    let picture = fields.iter().find(|f| f["format"] == "image").unwrap();
+    let found = &picture["values"][0];
+    assert_eq!(found["name"], "boundary-inline.png", "{record:#}");
+    assert_eq!(found["picture"]["type"], "image/png");
+    assert_eq!(found["picture"]["width"], 48);
+
+    let lookup = |id: &str| app.ask("lookup", json!({"session": session, "id": id}));
+    let text = String::from_utf8(fixture("ssp-2026-10.json")).unwrap();
+    let file: Value = serde_json::from_str(&text).unwrap();
+    let uuid = file["system-security-plan"]["back-matter"]["resources"][0]["uuid"]
+        .as_str()
+        .unwrap();
+    let resource = lookup(uuid);
+    assert_eq!(
+        resource["title"],
+        "Authorization Boundary Diagram (Inline PNG)"
+    );
+    assert_eq!(
+        resource["address"],
+        "/system-security-plan/back-matter/resources/0"
+    );
+    assert_eq!(lookup("system-owner")["title"], "System Owner");
+    assert_eq!(lookup("nothing-has-this")["found"], false);
+}
+
+#[test]
+fn identifiers_are_found_in_xml() {
+    let path = "Example/SSP/ssp_v4.xml";
+    let app = start(&[(path, &fixture("ssp_v4.xml"))]);
+    let session = app.open(path);
+    app.ask("views", json!({"session": session}));
+    let found = app.ask("lookup", json!({"session": session, "id": "system-owner"}));
+    assert_eq!(found["title"], "System Owner", "{found:#}");
+}
+
+#[test]
+fn terms_keep_their_lists_and_nested_parts() {
+    let plans = [
+        (
+            "plan.json",
+            "builtin:oscal/assessment-plan",
+            r#"{"assessment-plan": {"uuid": "11111111-1111-4111-8111-111111111111",
+                "metadata": {"title": "Plan", "oscal-version": "1.1.2"},
+                "terms-and-conditions": {"parts": [{"name": "rules", "title": "Rules",
+                    "prose": "Opening words.",
+                    "parts": [{"name": "item", "prose": "- Nested rule."}]}]}}}"#,
+        ),
+        (
+            "plan.xml",
+            "builtin:oscal/assessment-plan-xml",
+            r#"<assessment-plan xmlns="http://csrc.nist.gov/ns/oscal/1.0"
+                uuid="11111111-1111-4111-8111-111111111111">
+              <metadata><title>Plan</title><oscal-version>1.1.2</oscal-version></metadata>
+              <terms-and-conditions><part name="rules"><title>Rules</title>
+                <p>Opening words.</p>
+                <part name="item"><ul><li>Nested rule.</li></ul></part>
+              </part></terms-and-conditions>
+            </assessment-plan>"#,
+        ),
+    ];
+    for (file, view, text) in plans {
+        let path = format!("Example/SAP/{file}");
+        let app = start(&[(&path, text.as_bytes())]);
+        let session = app.open(&path);
+        let found = app.ask(
+            "section",
+            json!({"session": session, "view": view, "section": "terms"}),
+        );
+        let shown = found["items"][0]["fields"].to_string();
+        for words in ["Rules", "Opening words.", "Nested rule."] {
+            assert!(shown.contains(words), "{file}: {shown}");
+        }
+    }
+}
+
+#[test]
+fn elements_with_only_attributes_are_not_blank() {
+    let path = "Example/SSP/ssp_v4.xml";
+    let app = start(&[(path, &fixture("ssp_v4.xml"))]);
+    let session = app.open(path);
+    let record = app.ask(
+        "record",
+        json!({"session": session, "view": "builtin:oscal/ssp-xml",
+               "section": "controls-table", "row": 0}),
+    );
+    let fields = record["fields"].as_array().unwrap();
+    let properties = fields.iter().find(|f| f["label"] == "Properties").unwrap();
+    let first = &properties["values"][0];
+    assert!(
+        first["name"].is_string() && first["value"].is_string(),
+        "{record:#}"
+    );
 }

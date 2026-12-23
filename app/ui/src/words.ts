@@ -99,9 +99,17 @@ const FAILURES: Record<string, [string, string]> = {
     'This is not a picture that Foliolight can show.',
     'Open it in its own application instead.',
   ],
+  'image-type-differs': [
+    'This picture is not the type it says it is, so it is not shown.',
+    'Show it in the source to see what is there.',
+  ],
   'image-too-large': [
     'This picture is too large to show safely.',
     'Open it in its own application instead.',
+  ],
+  'bad-base64': [
+    'The content kept in the document could not be decoded.',
+    'Show it in the source to see what is there.',
   ],
   'attachment-too-large': [
     'This attachment is larger than the limit for showing it here.',

@@ -1,0 +1,180 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+# Written by tools/make-oscal-views.py. Do not edit by hand.
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: builtin:oscal/catalog-xml
+  name: OSCAL Catalog (XML)
+  version: 1.0.0
+  description: Every control in the catalog, with its text.
+  license: Apache-2.0
+match:
+  formats: [xml]
+  all:
+    - oscal: { model: catalog, versions: ">=1.0.0, <2.0.0" }
+display:
+  title: /catalog/metadata/title
+  summary:
+    - { path: "/catalog/metadata/version", label: Version }
+    - { path: "/catalog/metadata/last-modified", label: Last changed, format: datetime }
+datasets:
+  - id: controls
+    label: Controls
+    source: "/catalog/**/control"
+    key: control
+    fields:
+      control: { path: "@id", label: Control }
+      family: { path: "@id", label: Family, type: family }
+      title: { path: "title", label: Title }
+      enhancements: { path: "control", label: Enhancements, type: count }
+      parameters: { path: "param", label: Parameters, type: count }
+      statement: { path: "part[@name=statement]", label: Statement }
+  - id: resources
+    label: Attachments
+    source: "/catalog/back-matter/resource"
+    key: title
+    fields:
+      title: { path: "title", label: Title }
+      embedded: { path: "base64/@filename", label: Embedded file }
+      links: { path: "rlink", label: Linked files, type: count }
+      description: { path: "description", label: Description }
+pages:
+  - id: controls
+    label: Controls
+    sections:
+      - id: summary
+        label: Summary
+        layout: dashboard
+        dataset: controls
+        columns: 3
+        widgets:
+          - { type: tile, label: Controls, note: Enhancements are counted as controls. }
+          - { type: bar, label: Controls in each family, groupBy: family, span: 2 }
+      - id: controls-table
+        label: Controls
+        layout: table
+        dataset: controls
+        emptyText: This file lists no controls.
+        columns:
+          - { field: control, format: control-id, width: narrow }
+          - { field: title }
+          - { field: enhancements, format: number, width: narrow }
+          - { field: parameters, format: number, width: narrow }
+          - { field: statement, width: wide }
+        defaultSort: { field: control }
+        groupBy: family
+        filters: [ { field: family } ]
+        detail:
+          fields:
+            - { path: "title", label: Title }
+            - { path: "part[@name=statement]", label: Statement, format: markdown }
+            - { path: "part[@name=guidance]", label: Guidance, format: markdown }
+            - { path: "param/label", label: Parameters }
+            - { path: "control/title", label: Enhancements }
+            - { path: "link/@href", label: Links, format: file-link }
+  - id: groups
+    label: Groups
+    sections:
+      - id: groups-list
+        label: Groups
+        source: "/catalog/group"
+        layout: cards
+        emptyText: This file has no groups.
+        fields:
+          - { path: "title", label: Group }
+          - { path: "@id", label: ID, format: code }
+  - id: people
+    label: People
+    sections:
+      - id: responsible
+        label: Responsible parties
+        source: "/catalog/metadata/responsible-party"
+        layout: cards
+        emptyText: This file names no responsible parties.
+        fields:
+          - { path: "@role-id", label: Role, format: uuid-link }
+          - { path: "party-uuid", label: Party, format: uuid-link }
+      - id: parties
+        label: Parties
+        source: "/catalog/metadata/party"
+        layout: cards
+        emptyText: This file names no parties.
+        fields:
+          - { path: "name", label: Name }
+          - { path: "@type", label: Type }
+          - { path: "email-address", label: Email }
+          - { path: "telephone-number", label: Phone }
+          - { path: "link/@href", label: Links, format: file-link }
+      - id: roles
+        label: Roles
+        source: "/catalog/metadata/role"
+        layout: cards
+        collapsed: true
+        emptyText: This file names no roles.
+        fields:
+          - { path: "title", label: Role }
+          - { path: "@id", label: ID, format: code }
+          - { path: "description", label: Description, format: markdown }
+  - id: resources
+    label: Attachments
+    sections:
+      - id: resources-table
+        label: Attachments
+        layout: table
+        dataset: resources
+        emptyText: This file has no attachments.
+        columns:
+          - { field: title, width: wide }
+          - { field: embedded, label: Embedded file }
+          - { field: links, label: Linked files, format: number, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: "title", label: Title }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "base64", label: Embedded file, format: image }
+            - { path: "rlink/@href", label: Linked files, format: file-link }
+            - { path: "document-id", label: Document IDs }
+            - { path: "citation/text", label: Citation, format: markdown }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: document
+    label: About this file
+    sections:
+      - id: about
+        label: About this file
+        source: "/catalog/metadata"
+        layout: fields
+        fields:
+          - { path: "title", label: Title }
+          - { path: "version", label: Version }
+          - { path: "oscal-version", label: OSCAL version }
+          - { path: "last-modified", label: Last changed, format: datetime }
+          - { path: "published", label: Published, format: datetime }
+          - { path: "document-id", label: Document IDs }
+          - { path: "remarks", label: Remarks, format: markdown }
+      - id: properties
+        label: Properties
+        source: "/catalog/metadata/prop"
+        layout: cards
+        emptyText: This file states no properties of its own.
+        fields:
+          - { path: "@name", label: Name }
+          - { path: "@value", label: Value }
+          - { path: "@ns", label: Defined by, format: url }
+      - id: revisions
+        label: Revisions
+        source: "/catalog/metadata/revision"
+        layout: cards
+        emptyText: This file lists no earlier revisions.
+        fields:
+          - { path: "version", label: Version }
+          - { path: "title", label: Title }
+          - { path: "last-modified", label: Changed, format: datetime }
+          - { path: "remarks", label: Remarks, format: markdown }
+fit:
+  required:
+    - { path: /catalog/metadata }
+  expected: []

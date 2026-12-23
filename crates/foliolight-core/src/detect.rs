@@ -7,7 +7,7 @@
 //! acceptable to anyone.
 
 use crate::ReadError;
-use crate::document::Document;
+use crate::document::{Document, Format as FileFormat};
 use crate::parsers::node::Kind;
 use crate::parsers::root_scan::{Budget, RootFields};
 use crate::structure::{Checker, Effort, Issue};
@@ -341,6 +341,15 @@ impl Known {
 
     /// Compare a file with every known format.
     pub fn examine(&self, document: &Document, budget: &Budget) -> Result<Findings, ReadError> {
+        // Published schemas describe JSON, which YAML also writes. Comparing
+        // XML or a table with one would report differences that mean nothing.
+        if matches!(document.format, FileFormat::Xml | FileFormat::Csv) {
+            return Ok(Findings {
+                recognition: Recognition::NotRecognized,
+                issues: Vec::new(),
+                other_version: None,
+            });
+        }
         let found = document.root_fields(budget)?;
         let declared = document.declared_schema(&found)?;
         let declared = declared.as_deref();

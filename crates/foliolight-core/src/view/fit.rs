@@ -177,7 +177,12 @@ fn unshown(view: &View, source: &FPath, shown: &[&FPath], record: &Tree) -> Vec<
     let named = record.children.iter().filter(|child| {
         !shown
             .iter()
-            .any(|p| p.steps().first().is_none_or(|step| step.matches(child)))
+            // A view that picks some items of a list still shows that list.
+            .any(|p| {
+                p.steps()
+                    .first()
+                    .is_none_or(|step| step.name_matches(child))
+            })
     });
     named
         .filter_map(|child| child.name.clone())

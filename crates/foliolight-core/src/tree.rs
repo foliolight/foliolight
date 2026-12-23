@@ -63,10 +63,31 @@ impl Tree {
     }
 
     fn gather(&self, out: &mut String) {
+        // Set after an element that stands on its own line.
+        let mut after_block = false;
         for child in &self.children {
             match child.kind {
-                Kind::Text => out.push_str(&child.text),
-                Kind::Element => child.gather(out),
+                Kind::Text if child.text.trim().is_empty() && child.text.contains('\n') => {}
+                Kind::Text => {
+                    if after_block && !child.text.trim().is_empty() {
+                        new_line(out, 1);
+                    }
+                    out.push_str(&child.text);
+                    after_block = false;
+                }
+                Kind::Element => {
+                    let name = child.name.as_deref().unwrap_or_default();
+                    let name = name.rsplit(':').next().unwrap_or(name);
+                    let block = !INLINE.contains(&name);
+                    if block || after_block {
+                        new_line(out, if PARAGRAPHS.contains(&name) { 2 } else { 1 });
+                    }
+                    if name == "li" {
+                        out.push_str("- ");
+                    }
+                    child.gather(out);
+                    after_block = block;
+                }
                 _ => {}
             }
         }
@@ -86,6 +107,38 @@ impl Tree {
                 .unwrap_or_else(|_| yaml::number(&self.text).map_or(Value::Null, Value::Number)),
             _ => Value::String(self.scalar().unwrap_or_default()),
         }
+    }
+}
+
+/// Elements that are part of a sentence. Any other element inside text starts
+/// a new line, so neighbouring values do not run together.
+const INLINE: &[&str] = &[
+    "a", "b", "code", "em", "i", "img", "insert", "q", "span", "strong", "sub", "sup",
+];
+/// Elements with an empty line before them.
+const PARAGRAPHS: &[&str] = &[
+    "p",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "ul",
+    "ol",
+    "pre",
+    "table",
+    "blockquote",
+];
+
+/// End the line, unless nothing is written yet or it has ended already.
+fn new_line(out: &mut String, wanted: usize) {
+    if out.is_empty() || out.ends_with("- ") {
+        return;
+    }
+    let ended = out.bytes().rev().take_while(|b| *b == b'\n').count();
+    for _ in ended..wanted {
+        out.push('\n');
     }
 }
 

@@ -231,7 +231,7 @@ impl Step {
         matches!(&self.name, Name::Exact(n) if Some(n.as_str()) == name)
     }
 
-    fn name_matches(&self, tree: &Tree) -> bool {
+    pub(crate) fn name_matches(&self, tree: &Tree) -> bool {
         match &self.name {
             Name::Exact(name) => tree.kind != Kind::Attribute && tree.name.as_deref() == Some(name),
             // In JSON and YAML an attribute is the same as a key.
@@ -367,6 +367,10 @@ mod tests {
         assert_eq!(texts(&tree, "prop[1]/@name"), ["t"]);
         assert_eq!(texts(&tree, "title"), ["Ti"]);
         assert_eq!(texts(&tree, "title/#text"), ["T"]);
+        let text = b"<r>\n <d>\n  <p>One <b>two</b></p>\n  <ul><li>a</li><li><p>b</p></li></ul>\n  </d><l>x</l><l>y</l></r>";
+        let tree = from_xml(text, 0, 1, &Limits::default()).unwrap();
+        assert_eq!(texts(&tree, "d"), ["One two\n\n- a\n- b"]);
+        assert_eq!(tree.scalar().unwrap(), "One two\n\n- a\n- b\nx\ny");
     }
 
     #[test]

@@ -71,6 +71,7 @@ When a system folder is seen for the first time, Foliolight checks its files aga
 
 When the file declares or is known to follow a published schema, and that schema is available locally, Foliolight checks the file against it in the background.
 
+- **Which files:** JSON and YAML. A JSON schema cannot describe XML or CSV, so those are never compared with one and are not called "Looks like" one.
 - **Where the schema comes from:** bundled with the app (OSCAL JSON schemas, and the JSON schemas FedRAMP publishes, see [bundled-program-schemas](bundled-program-schemas.md)) or shipped in a pack (`structureSchema`, see [view-schema](view-schema.md#15-structure-schema-informational-check)). Schemas are never downloaded. A schema reference (`$ref`) that points outside the local schema files is not followed, and the result says the check was partial.
 - **When:** after the first page appears, on a background thread. It never delays opening.
 - **Result:** a status bar item and a panel:

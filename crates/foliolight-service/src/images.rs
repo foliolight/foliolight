@@ -5,6 +5,7 @@
 //! the window shows them only as images, where nothing in them can run.
 
 use crate::failure::{Answer, Failure};
+use foliolight_core::tree::Tree;
 use serde_json::{Value, json};
 
 /// A small file can unpack to an enormous picture, so those are refused
@@ -135,6 +136,63 @@ pub fn show(bytes: &[u8], declared: Option<&str>) -> Answer<Value> {
     }))
 }
 
+/// A file kept inside a document as base64, with what the document says
+/// about it. `None` when there is no content.
+pub fn embedded(tree: &Tree, most: u64) -> Option<Value> {
+    let text = tree
+        .child("value")
+        .and_then(Tree::scalar)
+        .or_else(|| tree.scalar())?;
+    if text.trim().is_empty() {
+        return None;
+    }
+    let said = |name: &str| tree.child(name).and_then(Tree::scalar);
+    let mut found = json!({
+        "embedded": true,
+        "name": said("filename"),
+        "type": said("media-type"),
+    });
+    if text.len() as u64 / 4 * 3 > most {
+        found["problem"] = json!("attachment-too-large");
+        return Some(found);
+    }
+    let Some(bytes) = decode(&text) else {
+        found["problem"] = json!("bad-base64");
+        return Some(found);
+    };
+    found["bytes"] = json!(bytes.len());
+    match show(&bytes, said("media-type").as_deref()) {
+        Ok(picture) => found["picture"] = picture,
+        Err(failure) => found["problem"] = json!(failure.code),
+    }
+    Some(found)
+}
+
+/// Standard base64. Spaces and line breaks are allowed, anything else is not.
+fn decode(text: &str) -> Option<Vec<u8>> {
+    let clean: Vec<u8> = text.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    let data = clean
+        .strip_suffix(b"==")
+        .or_else(|| clean.strip_suffix(b"="))
+        .unwrap_or(&clean);
+    if data.len() % 4 == 1 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(data.len() / 4 * 3 + 2);
+    for chunk in data.chunks(4) {
+        let mut bits = 0u32;
+        for i in 0..4 {
+            let six = match chunk.get(i) {
+                Some(&letter) => LETTERS.iter().position(|&l| l == letter)?,
+                None => 0,
+            };
+            bits = bits << 6 | u32::try_from(six).ok()?;
+        }
+        out.extend_from_slice(&bits.to_be_bytes()[1..chunk.len()]);
+    }
+    Some(out)
+}
+
 const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// Standard base64, for handing a picture to the window.
@@ -216,5 +274,19 @@ mod tests {
             assert_eq!(encode(bytes.as_bytes()), text);
         }
         assert_eq!(encode(&[0xff, 0xfe, 0xfd]), "//79");
+    }
+
+    #[test]
+    fn base64_back_again() {
+        let all: Vec<u8> = (0..=255).collect();
+        for length in [0, 1, 2, 3, 4, 256] {
+            let bytes = &all[..length];
+            assert_eq!(decode(&encode(bytes)).unwrap(), bytes);
+        }
+        assert_eq!(decode("Zm9v\r\n YmFy").unwrap(), b"foobar");
+        assert_eq!(decode("Zg").unwrap(), b"f");
+        for wrong in ["YWJ*", "A", "Y=Wx", "data:image/png;base64,Zg=="] {
+            assert_eq!(decode(wrong), None, "{wrong}");
+        }
     }
 }

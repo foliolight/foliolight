@@ -1,0 +1,118 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+model: assessment-plan
+name: Assessment Plan
+description: What will be assessed, how, and when.
+summary:
+    - { path: /ROOT/import-ssp/href, label: System security plan, format: file-link }
+fit: /ROOT/reviewed-controls
+datasets:
+  - id: reviewed
+    label: Controls to review
+    source: /ROOT/reviewed-controls/control-selections/*/include-controls/*
+    key: control
+    fields:
+      control: { path: control-id, label: Control }
+      family: { path: control-id, label: Family, type: family }
+      statements: { path: "statement-ids/*", label: Statements }
+  - id: tasks
+    label: Tasks
+    source: /ROOT/tasks/*
+    key: title
+    fields:
+      title: { path: title, label: Task }
+      type: { path: type, label: Type }
+      start: { path: timing/within-date-range/start, label: Start, type: datetime }
+      end: { path: timing/within-date-range/end, label: End, type: datetime }
+      description: { path: description, label: Description }
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: summary
+        label: Controls to review
+        layout: dashboard
+        dataset: reviewed
+        columns: 3
+        widgets:
+          - { type: tile, label: Controls listed }
+          - { type: bar, label: Controls in each family, groupBy: family, span: 2 }
+      - id: scope
+        label: Scope
+        source: /ROOT/reviewed-controls
+        layout: fields
+        fields:
+          - { path: description, label: Description, format: markdown }
+          - { path: "control-selections/*/description", label: Selections, format: markdown }
+          - { path: "control-selections/*/exclude-controls/*/control-id", label: Left out }
+      - id: terms
+        label: Terms and conditions
+        source: /ROOT/terms-and-conditions/parts/*
+        layout: cards
+        emptyText: This file states no terms and conditions.
+        fields:
+          - { path: title, label: Title } # not in XML
+          - { path: "**/prose", label: Text, format: markdown }
+  - id: reviewed
+    label: Controls
+    sections:
+      - id: reviewed-table
+        label: Controls
+        layout: table
+        dataset: reviewed
+        emptyText: This file does not list controls one by one.
+        columns:
+          - { field: control, format: control-id }
+          - { field: family }
+          - { field: statements, width: wide }
+        defaultSort: { field: control }
+        filters: [ { field: family } ]
+  - id: tasks
+    label: Tasks
+    sections:
+      - id: tasks-table
+        label: Tasks
+        layout: table
+        dataset: tasks
+        emptyText: This file lists no tasks.
+        columns:
+          - { field: title }
+          - { field: type, width: narrow }
+          - { field: start, format: date, width: narrow }
+          - { field: end, format: date, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: title, label: Task }
+            - { path: type, label: Type }
+            - { path: description, label: Description, format: markdown }
+            - { path: timing/on-date/date, label: Date, format: datetime }
+            - { path: timing/within-date-range/start, label: Start, format: datetime }
+            - { path: timing/within-date-range/end, label: End, format: datetime }
+            - { path: "associated-activities/*/activity-uuid", label: Activities, format: uuid-link }
+            - { path: "responsible-roles/*/role-id", label: Responsible roles, format: uuid-link }
+            - { path: "tasks/*/title", label: Smaller tasks }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: uuid, label: UUID, format: code }
+  - id: activities
+    label: Activities
+    sections:
+      - id: activities-list
+        label: Activities
+        source: /ROOT/local-definitions/activities/*
+        layout: cards
+        emptyText: This file describes no activities.
+        fields:
+          - { path: title, label: Activity }
+          - { path: description, label: Description, format: markdown }
+          - { path: "steps/*/title", label: Steps }
+      - id: subjects
+        label: Subjects
+        source: /ROOT/assessment-subjects/*
+        layout: cards
+        emptyText: This file lists no subjects.
+        fields:
+          - { path: type, label: Type }
+          - { path: description, label: Description, format: markdown }
+          - { path: "include-subjects/*/subject-uuid", label: Included, format: uuid-link }
+          - { path: "exclude-subjects/*/subject-uuid", label: Left out, format: uuid-link }

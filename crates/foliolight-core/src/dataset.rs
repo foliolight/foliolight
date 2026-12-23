@@ -27,6 +27,8 @@ pub enum FieldType {
     Number,
     Boolean,
     Date,
+    /// The different values the path selects, each once.
+    Distinct,
     /// How many nodes the path selects.
     Count,
     /// What an identifier starts with, such as AC for AC-2.1.
@@ -257,11 +259,15 @@ impl Field {
         if texts.is_empty() {
             return Cell::Missing;
         }
+        if self.kind == FieldType::Distinct {
+            let mut seen = std::collections::HashSet::new();
+            texts.retain(|t| seen.insert(t.clone()));
+        }
         let single = texts.len() == 1;
         let text = texts.join(", ");
         let word = text.trim();
         let typed = match self.kind {
-            FieldType::Text | FieldType::Count => return Cell::Text(text),
+            FieldType::Text | FieldType::Distinct | FieldType::Count => return Cell::Text(text),
             FieldType::Family => return Cell::Text(family(&texts[0])),
             _ if !single => None,
             FieldType::Number => word

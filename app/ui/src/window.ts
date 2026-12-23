@@ -35,6 +35,8 @@ export function useWindow(rows: number, rowHeight: number): Windowed {
   const at = Math.min(view.at, most)
   // A scroll event that only repeats a move already made is ignored.
   const expected = useRef(-1)
+  // The rows last asked for, until the user scrolls away.
+  const kept = useRef<[number, number] | null>(null)
 
   const move = useCallback(
     (to: number) => {
@@ -54,6 +56,7 @@ export function useWindow(rows: number, rowHeight: number): Windowed {
     const onScroll = () => {
       if (Math.abs(element.scrollTop - expected.current) < 1) return
       expected.current = -1
+      kept.current = null
       setView((v) => ({ ...v, at: element.scrollTop * ratio }))
     }
     const onWheel = (event: WheelEvent) => {
@@ -82,6 +85,7 @@ export function useWindow(rows: number, rowHeight: number): Windowed {
 
   const show = useCallback(
     (index: number, through = index) => {
+      kept.current = [index, through]
       const top = index * rowHeight
       const bottom = (through + 1) * rowHeight
       if (top < at) move(top)
@@ -89,6 +93,13 @@ export function useWindow(rows: number, rowHeight: number): Windowed {
     },
     [at, move, rowHeight, view.height],
   )
+
+  // A notice that arrives late takes space, and must not hide those rows.
+  useEffect(() => {
+    if (kept.current) show(...kept.current)
+    // Only a change of size, never a change of position.
+    // eslint-disable-next-line react/exhaustive-deps
+  }, [view.height])
 
   const extra = 6
   const first = Math.max(0, Math.floor(at / rowHeight) - extra)

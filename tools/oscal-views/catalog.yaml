@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+model: catalog
+name: Catalog
+description: Every control in the catalog, with its text.
+summary:
+fit:
+datasets:
+  - id: controls
+    label: Controls
+    source: /ROOT/**/controls/*
+    key: control
+    fields:
+      control: { path: id, label: Control }
+      family: { path: id, label: Family, type: family }
+      title: { path: title, label: Title }
+      enhancements: { path: "controls/*", label: Enhancements, type: count }
+      parameters: { path: "params/*", label: Parameters, type: count }
+      statement: { path: "parts[name=statement]/**/prose", label: Statement }
+pages:
+  - id: controls
+    label: Controls
+    sections:
+      - id: summary
+        label: Summary
+        layout: dashboard
+        dataset: controls
+        columns: 3
+        widgets:
+          - { type: tile, label: Controls, note: Enhancements are counted as controls. }
+          - { type: bar, label: Controls in each family, groupBy: family, span: 2 }
+      - id: controls-table
+        label: Controls
+        layout: table
+        dataset: controls
+        emptyText: This file lists no controls.
+        columns:
+          - { field: control, format: control-id, width: narrow }
+          - { field: title }
+          - { field: enhancements, format: number, width: narrow }
+          - { field: parameters, format: number, width: narrow }
+          - { field: statement, width: wide }
+        defaultSort: { field: control }
+        groupBy: family
+        filters: [ { field: family } ]
+        detail:
+          fields:
+            - { path: title, label: Title }
+            - { path: "parts[name=statement]/**/prose", label: Statement, format: markdown }
+            - { path: "parts[name=guidance]/**/prose", label: Guidance, format: markdown }
+            - { path: "params/*/label", label: Parameters }
+            - { path: "controls/*/title", label: Enhancements }
+            - { path: "links/*/href", label: Links, format: file-link }
+  - id: groups
+    label: Groups
+    sections:
+      - id: groups-list
+        label: Groups
+        source: /ROOT/groups/*
+        layout: cards
+        emptyText: This file has no groups.
+        fields:
+          - { path: title, label: Group }
+          - { path: id, label: ID, format: code }

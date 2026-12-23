@@ -9,6 +9,8 @@ import {
   XCircleIcon,
 } from './icons'
 import { useState } from 'react'
+import { EmbeddedFile, FileLink, ItemLink, isEmbedded } from './LinkedValues'
+import { Markdown } from './Markdown'
 import { CopyButton } from './parts'
 import { NOT_STATED, cellText, valueText } from './values'
 import type { Cell, Filled, Json, Shape, Tone } from './view-types'
@@ -55,12 +57,13 @@ export function CellValue({ cell, shape }: { cell: Cell; shape: Shape }) {
   return <>{cellText(cell, shape)}</>
 }
 
-function LongText({ text }: { text: string }) {
+function LongText({ text, markdown }: { text: string; markdown?: boolean }) {
   const [all, setAll] = useState(false)
-  if (text.length <= LONG || all) return <span className="prose">{text}</span>
+  const draw = (part: string) => (markdown ? <Markdown text={part} /> : <span className="prose">{part}</span>)
+  if (text.length <= LONG || all) return draw(text)
   return (
     <>
-      <span className="prose">{text.slice(0, LONG)}...</span>
+      {draw(`${text.slice(0, LONG)}...`)}
       <button type="button" className="button small" onClick={() => setAll(true)}>
         Show all {text.length.toLocaleString()} characters
       </button>
@@ -71,6 +74,7 @@ function LongText({ text }: { text: string }) {
 /** Any value, however deep. Only text is ever drawn from a file. */
 function Any({ value, shape, depth = 0 }: { value: Json; shape: Shape; depth?: number }) {
   if (value === null || value === '') return <NotStated />
+  if (isEmbedded(value)) return <EmbeddedFile value={value} />
   if (Array.isArray(value)) {
     if (value.length === 0) return <NotStated />
     return (
@@ -103,6 +107,9 @@ function Any({ value, shape, depth = 0 }: { value: Json; shape: Shape; depth?: n
     )
   }
   const text = String(value)
+  if (shape.format === 'uuid-link') return <ItemLink id={text} />
+  if (shape.format === 'file-link') return <FileLink href={text} />
+  if (shape.format === 'markdown') return <LongText markdown text={text} />
   if (shape.format === 'url' || /^https?:\/\/\S+$/.test(text)) {
     return (
       <span className="url">

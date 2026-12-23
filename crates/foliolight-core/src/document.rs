@@ -808,6 +808,9 @@ impl Document {
     pub fn locate(&self, offset: u64, line: u64) -> Result<Vec<(u64, Node)>, ReadError> {
         // Table rows are known by line. The others know their offsets.
         let by_line = self.format == Format::Csv;
+        // In XML a place before the first element inside another is in the
+        // outer one's tag, so it never belongs to what comes next.
+        let tagged = self.format == Format::Xml;
         let starts_after = |n: &Node| {
             if by_line {
                 n.at.id > 1 && n.at.line > line
@@ -839,7 +842,7 @@ impl Document {
                     let after = starts_after(&child);
                     let passed = |n: &Node| !by_line && n.end.is_some_and(|end| offset >= end);
                     // A place between two values is in the next one's name.
-                    if !after || best.as_ref().is_none_or(|(_, b)| passed(b)) {
+                    if !after || (!tagged && best.as_ref().is_none_or(|(_, b)| passed(b))) {
                         best = Some((index, child));
                     }
                     if after {
@@ -850,7 +853,8 @@ impl Document {
                     break;
                 }
             }
-            let Some((index, child)) = best else {
+            let ended = |n: &Node| tagged && n.end.is_some_and(|end| offset >= end);
+            let Some((index, child)) = best.filter(|(_, child)| !ended(child)) else {
                 break;
             };
             // Rows are as close as a table gets. A place in a name belongs to
@@ -1483,6 +1487,7 @@ mod tests {
             .map(|i| format!("<i k='w{i}x'>v{i}x</i>"))
             .collect();
         let xml = format!("<r><a/><list>{xml}</list></r>");
+        let tags = "<r><a id='one'><b/></a> <a id='two'>\n <b/></a></r>".to_owned();
         let csv: String = (0..2500).map(|i| format!("{i},w{i}x\n")).collect();
         for (text, format, word, address) in [
             (json.to_string(), Format::Json, "w1777x", "/list/1777/word"),
@@ -1491,6 +1496,10 @@ mod tests {
             (json.to_string(), Format::Yaml, "w1777x", "/list/1777/word"),
             (xml.clone(), Format::Xml, "v1777x", "/r[0]/list[1]/i[1777]"),
             (xml, Format::Xml, "w3x", "/r[0]/list[1]/i[3]"),
+            // In a tag, with elements inside and after it.
+            (tags.clone(), Format::Xml, "one", "/r[0]/a[0]"),
+            (tags.clone(), Format::Xml, "two", "/r[0]/a[1]"),
+            (tags, Format::Xml, "</r>", "/r[0]"),
             (
                 format!("id,word\n{csv}"),
                 Format::Csv,

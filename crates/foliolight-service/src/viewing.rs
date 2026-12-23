@@ -5,6 +5,7 @@
 //! numbers on a dashboard, and one record in full.
 
 use crate::failure::{Answer, Failure};
+use crate::images;
 use crate::libraries::{self, LOOSE};
 use crate::session::{Session, at};
 use crate::tables::{conditions, now, unknown};
@@ -16,11 +17,11 @@ use foliolight_core::detect::{Difference, Findings, Recognition};
 use foliolight_core::document::{Document, Format};
 use foliolight_core::fpath::Path as FPath;
 use foliolight_core::pack::{Installed, Shelf, Trust};
-use foliolight_core::parsers::node::Flow;
+use foliolight_core::parsers::node::{Flow, Kind};
 use foliolight_core::parsers::root_scan::Budget;
 use foliolight_core::structure::Effort;
 use foliolight_core::tree::Tree;
-use foliolight_core::view::{Body, Chart, Dataset, Facts, Section, Shown, View, Widget};
+use foliolight_core::view::{Body, Chart, Dataset, Facts, Formatter, Section, Shown, View, Widget};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -30,6 +31,8 @@ const MAX_ROWS: usize = 500;
 const MAX_GROUPS: usize = 200;
 /// Values shown for one label, and items in one list or set of cards.
 const MAX_VALUES: usize = 200;
+/// Embedded files read out of one record.
+const MAX_PICTURES: usize = 10;
 
 #[derive(Deserialize)]
 struct OfView {
@@ -124,7 +127,7 @@ fn group(found: &Group) -> Value {
 fn field_type(field: &Field) -> &'static str {
     use foliolight_core::dataset::FieldType;
     match field.kind {
-        FieldType::Text | FieldType::Family => "text",
+        FieldType::Text | FieldType::Family | FieldType::Distinct => "text",
         FieldType::Number | FieldType::Count => "number",
         FieldType::Boolean => "boolean",
         FieldType::Date => "date",
@@ -164,6 +167,16 @@ fn describe_view(installed: &Installed) -> Value {
 }
 
 fn plain(tree: &Tree) -> Value {
+    // An XML element can say everything in attributes and have no text.
+    if tree.kind == Kind::Element && tree.scalar().is_none_or(|t| t.trim().is_empty()) {
+        let attributes = tree.children.iter().filter(|c| c.kind == Kind::Attribute);
+        let found: serde_json::Map<_, _> = attributes
+            .map(|c| (c.name.clone().unwrap_or_default(), json!(c.text)))
+            .collect();
+        if !found.is_empty() {
+            return Value::Object(found);
+        }
+    }
     tree.scalar().map_or_else(|| tree.to_json(), |t| json!(t))
 }
 
@@ -171,7 +184,7 @@ fn plain(tree: &Tree) -> Value {
 fn values(path: &FPath, record: &Tree) -> Vec<Value> {
     let found = path.select(record).into_iter();
     let each = found.flat_map(|tree| match tree.kind {
-        foliolight_core::parsers::node::Kind::Array => tree.children.iter().collect(),
+        Kind::Array => tree.children.iter().collect(),
         _ => vec![tree],
     });
     let each = each.map(plain).filter(|v| !is_empty(v));
@@ -188,10 +201,16 @@ fn is_empty(value: &Value) -> bool {
     }
 }
 
-fn in_record(fields: &[Shown], record: &Tree) -> Value {
+fn in_record(fields: &[Shown], record: &Tree, most: u64) -> Value {
     let each = fields.iter().map(|f| {
         let mut value = json!(f);
-        value["values"] = json!(values(&f.path, record));
+        value["values"] = if f.shape.format == Formatter::Image {
+            let found = f.path.select(record).into_iter();
+            let found = found.filter_map(|tree| images::embedded(tree, most));
+            found.take(MAX_PICTURES).collect()
+        } else {
+            json!(values(&f.path, record))
+        };
         value
     });
     each.collect()
@@ -395,6 +414,10 @@ fn one_row(table: &Table, row: u32, fields: &[String]) -> Answer<Value> {
 }
 
 impl Service {
+    fn most_embedded(&self) -> u64 {
+        u64::from(self.state().settings.config.limits.max_attachment_mb) * 1024 * 1024
+    }
+
     /// Every view in use. Built when first needed and again after a change.
     pub(crate) fn shelf(&self) -> Arc<Shelf> {
         let mut state = self.state();
@@ -666,7 +689,7 @@ impl Service {
             });
             columns.collect::<Answer<Value>>()?
         } else {
-            in_record(&body.detail, &tree)
+            in_record(&body.detail, &tree, self.most_embedded())
         };
         let title = match &dataset.key {
             Some(key) => cell(table.cell(asked.row, key).map_err(unknown)?),
@@ -687,6 +710,7 @@ impl Service {
         let shelf = self.shelf();
         let view = find_view(&shelf, &asked.view)?;
         let section = find_section(view, &asked.section)?;
+        let most = self.most_embedded();
         let mut items = Vec::new();
         let mut more = false;
         document.records(&section.source, &mut |tree| {
@@ -696,7 +720,7 @@ impl Service {
             }
             items.push(match &section.body {
                 Body::Fields { fields } | Body::Cards { fields } => {
-                    json!({"line": tree.line, "fields": in_record(fields, &tree)})
+                    json!({"line": tree.line, "fields": in_record(fields, &tree, most)})
                 }
                 _ => json!({"line": tree.line, "value": plain(&tree)}),
             });

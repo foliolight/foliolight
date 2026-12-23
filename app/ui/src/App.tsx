@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { Attachment } from './Attachment'
 import { DetailsPanel } from './DetailsPanel'
@@ -17,7 +17,8 @@ import {
   SidebarSimpleIcon,
   XIcon,
 } from './icons'
-import { LibraryPanel } from './LibraryPanel'
+import { LibraryPanel, isDocument } from './LibraryPanel'
+import { LinksContext, type Links } from './links'
 import { FailurePanel, IconButton } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import type { About, Entry, Node, Place, Settings, Status } from './types'
@@ -230,6 +231,23 @@ export function App() {
     if (node) setChosen(null)
   }, [])
 
+  const session = status?.session ?? null
+  const links = useMemo<Links | null>(
+    () =>
+      session === null
+        ? null
+        : {
+            session,
+            showAddress: (address) => {
+              setTab('outline')
+              setOutlinePlace((p) => ({ address, ask: (p?.ask ?? 0) + 1 }))
+              setDrawer(null)
+            },
+            showFile: (library, path) => show({ library, path, attachment: !isDocument(path) }),
+          },
+    [session, show],
+  )
+
   const libraryFits = layout === 'three-pane' || layout === 'two-pane'
   const sideFits = layout === 'three-pane'
   const libraryOpen = !!current && (libraryFits ? panels.library : drawer === 'library')
@@ -316,217 +334,215 @@ export function App() {
   const libraryWidth = Math.max(libraryMin, widths.library ?? pixels(19, textScale))
   const sideWidth = Math.max(sideMin, widths.side ?? pixels(20, textScale))
   return (
-    <div className="shell" data-layout={layout}>
-      <header className="toolbar" data-part>
-        {current && (
-          <IconButton label="Library" pressed={libraryOpen} onClick={() => toggle('library')}>
-            <SidebarSimpleIcon aria-hidden />
+    <LinksContext value={links}>
+      <div className="shell" data-layout={layout}>
+        <header className="toolbar" data-part>
+          {current && (
+            <IconButton label="Library" pressed={libraryOpen} onClick={() => toggle('library')}>
+              <SidebarSimpleIcon aria-hidden />
+            </IconButton>
+          )}
+          <span className="wordmark">Foliolight</span>
+          {current && (
+            <>
+              <select
+                aria-label="Library"
+                value={current.id}
+                onChange={(event) => setLibrary(event.target.value)}
+              >
+                {libraries.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <IconButton label="Add a library (Ctrl+O)" onClick={() => void chooseLibrary()}>
+                <PlusIcon aria-hidden />
+              </IconButton>
+            </>
+          )}
+          {history.items.length > 0 && (
+            <>
+              <IconButton label="Back" disabled={history.at <= 0} onClick={() => go(-1)}>
+                <ArrowLeftIcon aria-hidden />
+              </IconButton>
+              <IconButton
+                label="Forward"
+                disabled={history.at >= history.items.length - 1}
+                onClick={() => go(1)}
+              >
+                <ArrowRightIcon aria-hidden />
+              </IconButton>
+            </>
+          )}
+          <span className="spacer" />
+          <IconButton label="Help and keyboard shortcuts" onClick={() => setDialog('help')}>
+            <BookOpenIcon aria-hidden />
           </IconButton>
-        )}
-        <span className="wordmark">Foliolight</span>
-        {current && (
-          <>
-            <select
+          <IconButton label="Settings" onClick={() => setDialog('settings')}>
+            <GearIcon aria-hidden />
+          </IconButton>
+        </header>
+
+        <div className="panes">
+          {current && libraryOpen && (
+            <nav
+              className={libraryFits ? 'pane library' : 'pane library drawer'}
               aria-label="Library"
-              value={current.id}
-              onChange={(event) => setLibrary(event.target.value)}
+              data-part
+              style={{ width: libraryWidth }}
             >
-              {libraries.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-            <IconButton label="Add a library (Ctrl+O)" onClick={() => void chooseLibrary()}>
-              <PlusIcon aria-hidden />
-            </IconButton>
-          </>
-        )}
-        {history.items.length > 0 && (
-          <>
-            <IconButton label="Back" disabled={history.at <= 0} onClick={() => go(-1)}>
-              <ArrowLeftIcon aria-hidden />
-            </IconButton>
-            <IconButton
-              label="Forward"
-              disabled={history.at >= history.items.length - 1}
-              onClick={() => go(1)}
-            >
-              <ArrowRightIcon aria-hidden />
-            </IconButton>
-          </>
-        )}
-        <span className="spacer" />
-        <IconButton label="Help and keyboard shortcuts" onClick={() => setDialog('help')}>
-          <BookOpenIcon aria-hidden />
-        </IconButton>
-        <IconButton label="Settings" onClick={() => setDialog('settings')}>
-          <GearIcon aria-hidden />
-        </IconButton>
-      </header>
-
-      <div className="panes">
-        {current && libraryOpen && (
-          <nav
-            className={libraryFits ? 'pane library' : 'pane library drawer'}
-            aria-label="Library"
-            data-part
-            style={{ width: libraryWidth }}
-          >
-            {!libraryFits && (
-              <IconButton label="Close library" onClick={() => setDrawer(null)}>
-                <XIcon aria-hidden />
-              </IconButton>
-            )}
-            <LibraryPanel
-              key={current.id}
-              library={current.id}
-              textScale={textScale}
-              platform={about.platform}
-              open={shown}
-              filterRef={filterRef}
-              onOpen={(e: Entry) => show({ library: current.id, path: e.path, attachment: false })}
-              onAttachment={(e: Entry) => show({ library: current.id, path: e.path, attachment: true })}
-            />
-            {libraryFits && (
-              <Splitter
-                label="Library width"
-                side={1}
-                width={libraryWidth}
-                min={libraryMin}
-                max={libraryMin * 2}
-                onWidth={(width) => setWidths((w) => ({ ...w, library: width }))}
-              />
-            )}
-          </nav>
-        )}
-
-        <main className="pane viewer" data-part>
-          {problem && <div className="notices">{failed}</div>}
-          {shown?.attachment && <Attachment key={`${shown.library}/${shown.path}`} place={shown} />}
-          {shown && !shown.attachment && (
-            <OpenDocument
-              key={`${shown.library}/${shown.path}`}
-              place={shown}
-              libraryName={libraries.find((l) => l.id === shown.library)?.name ?? null}
-              textScale={textScale}
-              tab={tab}
-              setTab={setTab}
-              side={{ open: sideOpen, toggle: () => toggle('side') }}
-              hashOpen={hashOpen}
-              setHashOpen={setHashOpen}
-              findRef={findRef}
-              goToRef={goToRef}
-              sourceLine={sourceLine}
-              onSourceLine={showSource}
-              onStatus={setStatus}
-              onSelect={select}
-              settings={about.settings}
-              onSetting={changeSetting}
-              chosen={chosen}
-              onChoose={choose}
-              outlinePlace={outlinePlace}
-            />
-          )}
-          {!shown && (
-            <div className="welcome">
-              <FolderOpenIcon aria-hidden />
-              {current ? (
-                <>
-                  <h1>Choose a file to read</h1>
-                  <p>Open a system on the left, then choose one of its files.</p>
-                  {!libraryOpen && (
-                    <button type="button" className="button primary" onClick={() => toggle('library')}>
-                      Show the library
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <h1>Choose a folder to start</h1>
-                  <p>
-                    Pick the folder that holds your security packages, with one folder inside it for
-                    each system. Foliolight only reads your files. It never changes them.
-                  </p>
-                  <button
-                    type="button"
-                    className="button primary"
-                    onClick={() => void chooseLibrary()}
-                  >
-                    Choose a folder...
-                  </button>
-                </>
+              {!libraryFits && (
+                <IconButton label="Close library" onClick={() => setDrawer(null)}>
+                  <XIcon aria-hidden />
+                </IconButton>
               )}
-              <button type="button" className="button" onClick={() => void chooseFile()}>
-                Open a single file...
-              </button>
-            </div>
+              <LibraryPanel
+                key={current.id}
+                library={current.id}
+                textScale={textScale}
+                platform={about.platform}
+                open={shown}
+                filterRef={filterRef}
+                onOpen={(e: Entry) => show({ library: current.id, path: e.path, attachment: false })}
+                onAttachment={(e: Entry) => show({ library: current.id, path: e.path, attachment: true })}
+              />
+              {libraryFits && (
+                <Splitter
+                  label="Library width"
+                  side={1}
+                  width={libraryWidth}
+                  min={libraryMin}
+                  max={libraryMin * 2}
+                  onWidth={(width) => setWidths((w) => ({ ...w, library: width }))}
+                />
+              )}
+            </nav>
           )}
-        </main>
 
-        {sideOpen && (
-          <aside
-            className={sideFits ? 'pane side' : 'pane side drawer'}
-            aria-label="Details"
-            data-part
-            style={{ width: sideWidth }}
-          >
-            {sideFits && (
-              <Splitter
-                label="Details width"
-                side={-1}
-                width={sideWidth}
-                min={sideMin}
-                max={sideMin * 2}
-                onWidth={(width) => setWidths((w) => ({ ...w, side: width }))}
-              />
-            )}
-            <div className="panel-head">
-              <h2>Details</h2>
-              <IconButton label="Close details" onClick={() => toggle('side')}>
-                <XIcon aria-hidden />
-              </IconButton>
-            </div>
-            {chosen && status ? (
-              <RecordPanel
-                session={status.session}
+          <main className="pane viewer" data-part>
+            {problem && <div className="notices">{failed}</div>}
+            {shown?.attachment && <Attachment key={`${shown.library}/${shown.path}`} place={shown} />}
+            {shown && !shown.attachment && (
+              <OpenDocument
+                key={`${shown.library}/${shown.path}`}
+                place={shown}
+                libraryName={libraries.find((l) => l.id === shown.library)?.name ?? null}
+                textScale={textScale}
+                tab={tab}
+                setTab={setTab}
+                side={{ open: sideOpen, toggle: () => toggle('side') }}
+                hashOpen={hashOpen}
+                setHashOpen={setHashOpen}
+                findRef={findRef}
+                goToRef={goToRef}
+                sourceLine={sourceLine}
+                onSourceLine={showSource}
+                onStatus={setStatus}
+                onSelect={select}
+                settings={about.settings}
+                onSetting={changeSetting}
                 chosen={chosen}
-                onShowSource={(line) => {
-                  showSource(line)
-                  setDrawer(null)
-                }}
-                onShowOutline={(address) => {
-                  setTab('outline')
-                  setOutlinePlace((p) => ({ address, ask: (p?.ask ?? 0) + 1 }))
-                  setDrawer(null)
-                }}
-              />
-            ) : (
-              <DetailsPanel
-                session={status?.session ?? null}
-                selected={selected}
-                onShowSource={(line) => {
-                  showSource(line)
-                  setDrawer(null)
-                }}
+                onChoose={choose}
+                outlinePlace={outlinePlace}
               />
             )}
-          </aside>
+            {!shown && (
+              <div className="welcome">
+                <FolderOpenIcon aria-hidden />
+                {current ? (
+                  <>
+                    <h1>Choose a file to read</h1>
+                    <p>Open a system on the left, then choose one of its files.</p>
+                    {!libraryOpen && (
+                      <button type="button" className="button primary" onClick={() => toggle('library')}>
+                        Show the library
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <h1>Choose a folder to start</h1>
+                    <p>
+                      Pick the folder that holds your security packages, with one folder inside it for
+                      each system. Foliolight only reads your files. It never changes them.
+                    </p>
+                    <button
+                      type="button"
+                      className="button primary"
+                      onClick={() => void chooseLibrary()}
+                    >
+                      Choose a folder...
+                    </button>
+                  </>
+                )}
+                <button type="button" className="button" onClick={() => void chooseFile()}>
+                  Open a single file...
+                </button>
+              </div>
+            )}
+          </main>
+
+          {sideOpen && (
+            <aside
+              className={sideFits ? 'pane side' : 'pane side drawer'}
+              aria-label="Details"
+              data-part
+              style={{ width: sideWidth }}
+            >
+              {sideFits && (
+                <Splitter
+                  label="Details width"
+                  side={-1}
+                  width={sideWidth}
+                  min={sideMin}
+                  max={sideMin * 2}
+                  onWidth={(width) => setWidths((w) => ({ ...w, side: width }))}
+                />
+              )}
+              <div className="panel-head">
+                <h2>Details</h2>
+                <IconButton label="Close details" onClick={() => toggle('side')}>
+                  <XIcon aria-hidden />
+                </IconButton>
+              </div>
+              {chosen && status ? (
+                <RecordPanel
+                  session={status.session}
+                  chosen={chosen}
+                  onShowSource={(line) => {
+                    showSource(line)
+                    setDrawer(null)
+                  }}
+                  onShowOutline={(address) => links?.showAddress(address)}
+                />
+              ) : (
+                <DetailsPanel
+                  session={status?.session ?? null}
+                  selected={selected}
+                  onShowSource={(line) => {
+                    showSource(line)
+                    setDrawer(null)
+                  }}
+                />
+              )}
+            </aside>
+          )}
+        </div>
+
+        <footer className="statusbar">
+          {shown && !shown.attachment && status
+            ? statusText(status).map((text) => <span key={text}>{text}</span>)
+            : <span>Ready</span>}
+          <span className="spacer" />
+          {!about.settingsSaved && <span>Settings are not being saved</span>}
+        </footer>
+
+        {dialog === 'settings' && (
+          <SettingsDialog about={about} onChange={setAbout} onClose={() => setDialog(null)} />
         )}
+        {dialog === 'help' && <HelpDialog mac={mac} onClose={() => setDialog(null)} />}
       </div>
-
-      <footer className="statusbar">
-        {shown && !shown.attachment && status
-          ? statusText(status).map((text) => <span key={text}>{text}</span>)
-          : <span>Ready</span>}
-        <span className="spacer" />
-        {!about.settingsSaved && <span>Settings are not being saved</span>}
-      </footer>
-
-      {dialog === 'settings' && (
-        <SettingsDialog about={about} onChange={setAbout} onClose={() => setDialog(null)} />
-      )}
-      {dialog === 'help' && <HelpDialog mac={mac} onClose={() => setDialog(null)} />}
-    </div>
+    </LinksContext>
   )
 }

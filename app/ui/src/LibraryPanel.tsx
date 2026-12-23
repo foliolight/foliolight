@@ -36,6 +36,8 @@ const isFolder = (entry: Entry) => entry.kind === 'system' || entry.kind === 'fo
 
 const PICTURE = /\.(png|jpe?g|gif|webp|svg|bmp)$/i
 export const isPicture = (name: string) => PICTURE.test(name)
+/** A file Foliolight reads as a document. */
+export const isDocument = (name: string) => /\.(json|json\.gz|xml|ya?ml|[ct]sv)$/i.test(name)
 
 function EntryIcon({ entry }: { entry: Entry }) {
   if (entry.kind === 'system') return <BuildingsIcon aria-hidden />

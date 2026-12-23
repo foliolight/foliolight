@@ -183,7 +183,7 @@ datasets:
 
 Condition operators (fixed list, no expressions): `equals`, `notEquals`, `in`, `notIn`, `exists`, `missing`, `before`, `after`, `between` (dates and numbers), `contains` (text, case-insensitive), combined with `all`, `any`, and `not`. Nesting depth is limited to 4. `today` is the only built-in relative value, plus offsets such as `today-30d`.
 
-Field `type` values: `text` (default), `number`, `boolean`, `date`, `datetime`, `count` (how many nodes the path selects), and `family` (the letters an identifier starts with, such as AC for AC-2.1). Values that do not convert are counted as "Unparseable" instead of being dropped silently.
+Field `type` values: `text` (default), `number`, `boolean`, `date`, `datetime`, `count` (how many nodes the path selects), `distinct` (each different value the path selects, once, joined with commas), and `family` (the letters an identifier starts with, such as AC for AC-2.1). Values that do not convert are counted as "Unparseable" instead of being dropped silently.
 
 Mainly for CSV, a field can use `column: <header>` instead of `path`. Type conversion can be told how the file writes values: `formats` for dates (for example `["MM/DD/YYYY", "YYYY-MM-DD"]`, tried in order) and `true` and `false` lists for booleans (for example `true: [Yes, Y, TRUE]`). See [parsers-and-formats Section 9A](parsers-and-formats.md#9a-csv-as-a-machine-readable-input).
 
@@ -255,6 +255,8 @@ Schemas are bound to document types through `schemaBindings` in the app config (
 | `timeline` | Counts per day, week, month, or quarter from a date field |
 | `table` | Top N rows, for example the 10 oldest open findings |
 
+A widget may also have a `note` (one line under its label), `ofTotal: true` on a tile (show the share of all records), `labels` and `stackLabels` (words to show for stored values), `stackOrder`, and `span` (how many grid columns it takes, 1 to 4).
+
 Measures: `count`, `countDistinct: <field>`, `sum`, `min`, `max`, `average` (on numeric fields). Each widget may add its own `filter`, `groupBy`, `stackBy`, `order`, `limit`, and `buckets` (for numeric or date ranges).
 
 Behavior:
@@ -290,13 +292,13 @@ Formatters come from a fixed list. Schemas cannot define new ones.
 | `badge` | Text plus an icon from a fixed palette (`success`, `warning`, `danger`, `info`, `neutral`). Never color alone. |
 | `control-id` | Uppercase display and natural sort (AC-2 before AC-10) |
 | `control-family` | The letters a control ID starts with (AC-2.1 becomes AC) |
-| `uuid-link` | Resolves a UUID in the same document and links to it |
-| `file-link` | Relative path shown as a safe launch link |
+| `uuid-link` | Shows the title of the item in the same document that has this `uuid` or `id`, and opens it in the outline. Files over 20 MB are searched only when asked. |
+| `file-link` | A file in the library opens in Foliolight or as an attachment. A web address is shown to copy. `#id` works like `uuid-link`. |
 | `url` | Shown as text with a copy action, per link policy |
 | `count` | Number of matched nodes |
 | `list` | Joins multiple matched values |
 | `code` | Monospace, no interpretation |
-| `image` | Inline image from base64 or a library-local file, within limits |
+| `image` | A picture from base64 kept in the document, within limits. Other embedded files are named with their type and size. |
 
 ## 8. Links and attachments
 
@@ -429,7 +431,7 @@ fit:
   sample: 500                                   # records sampled for the quick check
 ```
 
-Defaults when `fit` is omitted: every dataset `source` and `key` path is required, every column and field path is expected, and new fields are watched under each dataset `source`. The schema builder writes an explicit `fit` block so reviewers can see and adjust it.
+Defaults when `fit` is omitted: every dataset `source` and `key` path is required, every column and field path is expected, and new fields are watched under each dataset `source`. A list counts as shown when a path picks some of its items, such as `parts[name=statement]`. `expected: []` means no field is missed when absent, which suits formats where nearly everything is optional. The schema builder writes an explicit `fit` block so reviewers can see and adjust it.
 
 ## 15. Structure schema (informational check)
 

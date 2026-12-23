@@ -475,11 +475,12 @@ fn field_type(text: &str) -> Option<FieldType> {
         "date" | "datetime" => FieldType::Date,
         "count" => FieldType::Count,
         "family" => FieldType::Family,
+        "distinct" => FieldType::Distinct,
         _ => return None,
     })
 }
 const FIELD_TYPES: &[&str] = &[
-    "text", "number", "boolean", "date", "datetime", "count", "family",
+    "text", "number", "boolean", "date", "datetime", "count", "family", "distinct",
 ];
 
 /// The type a column needs, so that it sorts the way it reads.

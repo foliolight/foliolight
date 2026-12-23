@@ -1,0 +1,92 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+# Pages every OSCAL view ends with. ROOT stands for the document's first name.
+  - id: people
+    label: People
+    sections:
+      - id: responsible
+        label: Responsible parties
+        source: /ROOT/metadata/responsible-parties/*
+        layout: cards
+        emptyText: This file names no responsible parties.
+        fields:
+          - { path: role-id, label: Role, format: uuid-link }
+          - { path: "party-uuids/*", label: Party, format: uuid-link }
+      - id: parties
+        label: Parties
+        source: /ROOT/metadata/parties/*
+        layout: cards
+        emptyText: This file names no parties.
+        fields:
+          - { path: name, label: Name }
+          - { path: type, label: Type }
+          - { path: "email-addresses/*", label: Email }
+          - { path: "telephone-numbers/*/number", label: Phone }
+          - { path: "links/*/href", label: Links, format: file-link }
+      - id: roles
+        label: Roles
+        source: /ROOT/metadata/roles/*
+        layout: cards
+        collapsed: true
+        emptyText: This file names no roles.
+        fields:
+          - { path: title, label: Role }
+          - { path: id, label: ID, format: code }
+          - { path: description, label: Description, format: markdown }
+  - id: resources
+    label: Attachments
+    sections:
+      - id: resources-table
+        label: Attachments
+        layout: table
+        dataset: resources
+        emptyText: This file has no attachments.
+        columns:
+          - { field: title, width: wide }
+          - { field: embedded, label: Embedded file }
+          - { field: links, label: Linked files, format: number, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: title, label: Title }
+            - { path: description, label: Description, format: markdown }
+            - { path: base64, label: Embedded file, format: image }
+            - { path: "rlinks/*/href", label: Linked files, format: file-link }
+            - { path: "document-ids/*/identifier", label: Document IDs }
+            - { path: "citation/text", label: Citation, format: markdown }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: uuid, label: UUID, format: code }
+  - id: document
+    label: About this file
+    sections:
+      - id: about
+        label: About this file
+        source: /ROOT/metadata
+        layout: fields
+        fields:
+          - { path: title, label: Title }
+          - { path: version, label: Version }
+          - { path: oscal-version, label: OSCAL version }
+          - { path: last-modified, label: Last changed, format: datetime }
+          - { path: published, label: Published, format: datetime }
+          - { path: "document-ids/*/identifier", label: Document IDs }
+          - { path: remarks, label: Remarks, format: markdown }
+      - id: properties
+        label: Properties
+        source: /ROOT/metadata/props/*
+        layout: cards
+        emptyText: This file states no properties of its own.
+        fields:
+          - { path: name, label: Name }
+          - { path: value, label: Value }
+          - { path: ns, label: Defined by, format: url }
+      - id: revisions
+        label: Revisions
+        source: /ROOT/metadata/revisions/*
+        layout: cards
+        emptyText: This file lists no earlier revisions.
+        fields:
+          - { path: version, label: Version }
+          - { path: title, label: Title }
+          - { path: last-modified, label: Changed, format: datetime }
+          - { path: remarks, label: Remarks, format: markdown }

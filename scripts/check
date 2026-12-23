@@ -40,6 +40,7 @@ step "dependency policy" cargo deny --log-level error check
 step "known vulnerabilities" cargo audit --quiet
 step "license headers" reuse --no-multiprocessing lint --lines
 step "bundled schema provenance" python3 tools/refresh-bundled-schemas.py --verify
+step "OSCAL views match their source" python3 tools/make-oscal-views.py --check
 step "fixtures match their generator" python3 fixtures/generator/generate.py --check
 step "expected counts match the fixtures" python3 fixtures/generator/count.py --check
 step "fixture data scan" python3 scripts/check-fixtures

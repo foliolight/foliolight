@@ -23,3 +23,10 @@ path = "packs/bundled/fedramp-json/structure/*.json"
 precedence = "override"
 SPDX-FileCopyrightText = "Published by FedRAMP; see PROVENANCE.yaml"
 SPDX-License-Identifier = "LicenseRef-FedRAMP-Published-Schemas"
+
+[[annotations]]
+path = "packs/bundled/oscal/structure/*.json"
+precedence = "override"
+SPDX-FileCopyrightText = "NONE"
+SPDX-License-Identifier = "CC0-1.0"
+SPDX-FileComment = "Published by NIST, a work of the United States government; see PROVENANCE.yaml"

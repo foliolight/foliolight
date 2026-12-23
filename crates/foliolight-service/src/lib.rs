@@ -12,6 +12,7 @@ pub mod hashes;
 mod host;
 mod images;
 mod libraries;
+mod lookup;
 mod session;
 mod shelf;
 mod tables;
@@ -203,6 +204,11 @@ impl Service {
             }
             "image" => self.image(&read(args)?),
             "link" => self.link(args),
+            "lookup" => {
+                let document = self.document(&args)?;
+                let args: Lookup = read(args)?;
+                lookup::lookup(&document, &args.id, args.asked)
+            }
             "openOutside" => self.open_outside(&read(args)?),
             "reveal" => {
                 let args: InLibrary = read(args)?;
@@ -664,4 +670,11 @@ struct Text {
 #[derive(Deserialize)]
 struct Href {
     href: String,
+}
+
+#[derive(Deserialize)]
+struct Lookup {
+    id: String,
+    #[serde(default)]
+    asked: bool,
 }

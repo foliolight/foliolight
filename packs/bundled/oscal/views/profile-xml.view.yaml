@@ -1,0 +1,188 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+# Written by tools/make-oscal-views.py. Do not edit by hand.
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: builtin:oscal/profile-xml
+  name: OSCAL Profile (XML)
+  version: 1.0.0
+  description: Which controls a baseline selects, and what it changes.
+  license: Apache-2.0
+match:
+  formats: [xml]
+  all:
+    - oscal: { model: profile, versions: ">=1.0.0, <2.0.0" }
+display:
+  title: /profile/metadata/title
+  summary:
+    - { path: "/profile/import/@href", label: Selects from, format: file-link }
+    - { path: "/profile/metadata/version", label: Version }
+    - { path: "/profile/metadata/last-modified", label: Last changed, format: datetime }
+datasets:
+  - id: selected
+    label: Selected controls
+    source: "/profile/import/include-controls/with-id"
+    key: control
+    fields:
+      control: { path: ".", label: Control }
+      family: { path: ".", label: Family, type: family }
+  - id: parameters
+    label: Parameters
+    source: "/profile/modify/set-parameter"
+    key: parameter
+    fields:
+      parameter: { path: "@param-id", label: Parameter }
+      label: { path: "label", label: Meaning }
+      values: { path: "value", label: Values }
+      constraints: { path: "constraint/description", label: Constraints }
+  - id: resources
+    label: Attachments
+    source: "/profile/back-matter/resource"
+    key: title
+    fields:
+      title: { path: "title", label: Title }
+      embedded: { path: "base64/@filename", label: Embedded file }
+      links: { path: "rlink", label: Linked files, type: count }
+      description: { path: "description", label: Description }
+pages:
+  - id: selected
+    label: Controls
+    sections:
+      - id: summary
+        label: Summary
+        layout: dashboard
+        dataset: selected
+        columns: 3
+        widgets:
+          - { type: tile, label: Controls selected, note: Only controls named one by one. }
+          - { type: bar, label: Controls in each family, groupBy: family, span: 2 }
+      - id: selected-table
+        label: Controls
+        layout: table
+        dataset: selected
+        emptyText: This file does not name controls one by one.
+        columns:
+          - { field: control, format: control-id }
+          - { field: family }
+        defaultSort: { field: control }
+        filters: [ { field: family } ]
+  - id: changes
+    label: Changes
+    sections:
+      - id: parameters-table
+        label: Parameters
+        layout: table
+        dataset: parameters
+        emptyText: This file sets no parameters.
+        columns:
+          - { field: parameter, format: code }
+          - { field: label }
+          - { field: values, width: wide }
+          - { field: constraints, width: wide }
+        defaultSort: { field: parameter }
+      - id: alters
+        label: Changed controls
+        source: "/profile/modify/alter"
+        layout: cards
+        emptyText: This file changes no controls.
+        fields:
+          - { path: "@control-id", label: Control, format: control-id }
+          - { path: "add/part", label: Added text, format: markdown }
+          - { path: "add/prop/@value", label: Added properties }
+          - { path: "remove/@by-id", label: Removed }
+  - id: people
+    label: People
+    sections:
+      - id: responsible
+        label: Responsible parties
+        source: "/profile/metadata/responsible-party"
+        layout: cards
+        emptyText: This file names no responsible parties.
+        fields:
+          - { path: "@role-id", label: Role, format: uuid-link }
+          - { path: "party-uuid", label: Party, format: uuid-link }
+      - id: parties
+        label: Parties
+        source: "/profile/metadata/party"
+        layout: cards
+        emptyText: This file names no parties.
+        fields:
+          - { path: "name", label: Name }
+          - { path: "@type", label: Type }
+          - { path: "email-address", label: Email }
+          - { path: "telephone-number", label: Phone }
+          - { path: "link/@href", label: Links, format: file-link }
+      - id: roles
+        label: Roles
+        source: "/profile/metadata/role"
+        layout: cards
+        collapsed: true
+        emptyText: This file names no roles.
+        fields:
+          - { path: "title", label: Role }
+          - { path: "@id", label: ID, format: code }
+          - { path: "description", label: Description, format: markdown }
+  - id: resources
+    label: Attachments
+    sections:
+      - id: resources-table
+        label: Attachments
+        layout: table
+        dataset: resources
+        emptyText: This file has no attachments.
+        columns:
+          - { field: title, width: wide }
+          - { field: embedded, label: Embedded file }
+          - { field: links, label: Linked files, format: number, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: "title", label: Title }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "base64", label: Embedded file, format: image }
+            - { path: "rlink/@href", label: Linked files, format: file-link }
+            - { path: "document-id", label: Document IDs }
+            - { path: "citation/text", label: Citation, format: markdown }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: document
+    label: About this file
+    sections:
+      - id: about
+        label: About this file
+        source: "/profile/metadata"
+        layout: fields
+        fields:
+          - { path: "title", label: Title }
+          - { path: "version", label: Version }
+          - { path: "oscal-version", label: OSCAL version }
+          - { path: "last-modified", label: Last changed, format: datetime }
+          - { path: "published", label: Published, format: datetime }
+          - { path: "document-id", label: Document IDs }
+          - { path: "remarks", label: Remarks, format: markdown }
+      - id: properties
+        label: Properties
+        source: "/profile/metadata/prop"
+        layout: cards
+        emptyText: This file states no properties of its own.
+        fields:
+          - { path: "@name", label: Name }
+          - { path: "@value", label: Value }
+          - { path: "@ns", label: Defined by, format: url }
+      - id: revisions
+        label: Revisions
+        source: "/profile/metadata/revision"
+        layout: cards
+        emptyText: This file lists no earlier revisions.
+        fields:
+          - { path: "version", label: Version }
+          - { path: "title", label: Title }
+          - { path: "last-modified", label: Changed, format: datetime }
+          - { path: "remarks", label: Remarks, format: markdown }
+fit:
+  required:
+    - { path: /profile/metadata }
+    - { path: /profile/import }
+  expected: []

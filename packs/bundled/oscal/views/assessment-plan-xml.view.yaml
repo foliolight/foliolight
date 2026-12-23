@@ -1,0 +1,235 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+# Written by tools/make-oscal-views.py. Do not edit by hand.
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: builtin:oscal/assessment-plan-xml
+  name: OSCAL Assessment Plan (XML)
+  version: 1.0.0
+  description: What will be assessed, how, and when.
+  license: Apache-2.0
+match:
+  formats: [xml]
+  all:
+    - oscal: { model: assessment-plan, versions: ">=1.0.0, <2.0.0" }
+display:
+  title: /assessment-plan/metadata/title
+  summary:
+    - { path: "/assessment-plan/import-ssp/@href", label: System security plan, format: file-link }
+    - { path: "/assessment-plan/metadata/version", label: Version }
+    - { path: "/assessment-plan/metadata/last-modified", label: Last changed, format: datetime }
+datasets:
+  - id: reviewed
+    label: Controls to review
+    source: "/assessment-plan/reviewed-controls/control-selection/include-control"
+    key: control
+    fields:
+      control: { path: "@control-id", label: Control }
+      family: { path: "@control-id", label: Family, type: family }
+      statements: { path: "statement-id", label: Statements }
+  - id: tasks
+    label: Tasks
+    source: "/assessment-plan/task"
+    key: title
+    fields:
+      title: { path: "title", label: Task }
+      type: { path: "@type", label: Type }
+      start: { path: "timing/within-date-range/@start", label: Start, type: datetime }
+      end: { path: "timing/within-date-range/@end", label: End, type: datetime }
+      description: { path: "description", label: Description }
+  - id: resources
+    label: Attachments
+    source: "/assessment-plan/back-matter/resource"
+    key: title
+    fields:
+      title: { path: "title", label: Title }
+      embedded: { path: "base64/@filename", label: Embedded file }
+      links: { path: "rlink", label: Linked files, type: count }
+      description: { path: "description", label: Description }
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: summary
+        label: Controls to review
+        layout: dashboard
+        dataset: reviewed
+        columns: 3
+        widgets:
+          - { type: tile, label: Controls listed }
+          - { type: bar, label: Controls in each family, groupBy: family, span: 2 }
+      - id: scope
+        label: Scope
+        source: "/assessment-plan/reviewed-controls"
+        layout: fields
+        fields:
+          - { path: "description", label: Description, format: markdown }
+          - { path: "control-selection/description", label: Selections, format: markdown }
+          - { path: "control-selection/exclude-control/@control-id", label: Left out }
+      - id: terms
+        label: Terms and conditions
+        source: "/assessment-plan/terms-and-conditions/part"
+        layout: cards
+        emptyText: This file states no terms and conditions.
+        fields:
+          - { path: ".", label: Text, format: markdown }
+  - id: reviewed
+    label: Controls
+    sections:
+      - id: reviewed-table
+        label: Controls
+        layout: table
+        dataset: reviewed
+        emptyText: This file does not list controls one by one.
+        columns:
+          - { field: control, format: control-id }
+          - { field: family }
+          - { field: statements, width: wide }
+        defaultSort: { field: control }
+        filters: [ { field: family } ]
+  - id: tasks
+    label: Tasks
+    sections:
+      - id: tasks-table
+        label: Tasks
+        layout: table
+        dataset: tasks
+        emptyText: This file lists no tasks.
+        columns:
+          - { field: title }
+          - { field: type, width: narrow }
+          - { field: start, format: date, width: narrow }
+          - { field: end, format: date, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: "title", label: Task }
+            - { path: "@type", label: Type }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "timing/on-date/@date", label: Date, format: datetime }
+            - { path: "timing/within-date-range/@start", label: Start, format: datetime }
+            - { path: "timing/within-date-range/@end", label: End, format: datetime }
+            - { path: "associated-activity/@activity-uuid", label: Activities, format: uuid-link }
+            - { path: "responsible-role/@role-id", label: Responsible roles, format: uuid-link }
+            - { path: "task/title", label: Smaller tasks }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: activities
+    label: Activities
+    sections:
+      - id: activities-list
+        label: Activities
+        source: "/assessment-plan/local-definitions/activity"
+        layout: cards
+        emptyText: This file describes no activities.
+        fields:
+          - { path: "title", label: Activity }
+          - { path: "description", label: Description, format: markdown }
+          - { path: "step/title", label: Steps }
+      - id: subjects
+        label: Subjects
+        source: "/assessment-plan/assessment-subject"
+        layout: cards
+        emptyText: This file lists no subjects.
+        fields:
+          - { path: "@type", label: Type }
+          - { path: "description", label: Description, format: markdown }
+          - { path: "include-subject/@subject-uuid", label: Included, format: uuid-link }
+          - { path: "exclude-subject/@subject-uuid", label: Left out, format: uuid-link }
+  - id: people
+    label: People
+    sections:
+      - id: responsible
+        label: Responsible parties
+        source: "/assessment-plan/metadata/responsible-party"
+        layout: cards
+        emptyText: This file names no responsible parties.
+        fields:
+          - { path: "@role-id", label: Role, format: uuid-link }
+          - { path: "party-uuid", label: Party, format: uuid-link }
+      - id: parties
+        label: Parties
+        source: "/assessment-plan/metadata/party"
+        layout: cards
+        emptyText: This file names no parties.
+        fields:
+          - { path: "name", label: Name }
+          - { path: "@type", label: Type }
+          - { path: "email-address", label: Email }
+          - { path: "telephone-number", label: Phone }
+          - { path: "link/@href", label: Links, format: file-link }
+      - id: roles
+        label: Roles
+        source: "/assessment-plan/metadata/role"
+        layout: cards
+        collapsed: true
+        emptyText: This file names no roles.
+        fields:
+          - { path: "title", label: Role }
+          - { path: "@id", label: ID, format: code }
+          - { path: "description", label: Description, format: markdown }
+  - id: resources
+    label: Attachments
+    sections:
+      - id: resources-table
+        label: Attachments
+        layout: table
+        dataset: resources
+        emptyText: This file has no attachments.
+        columns:
+          - { field: title, width: wide }
+          - { field: embedded, label: Embedded file }
+          - { field: links, label: Linked files, format: number, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: "title", label: Title }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "base64", label: Embedded file, format: image }
+            - { path: "rlink/@href", label: Linked files, format: file-link }
+            - { path: "document-id", label: Document IDs }
+            - { path: "citation/text", label: Citation, format: markdown }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: document
+    label: About this file
+    sections:
+      - id: about
+        label: About this file
+        source: "/assessment-plan/metadata"
+        layout: fields
+        fields:
+          - { path: "title", label: Title }
+          - { path: "version", label: Version }
+          - { path: "oscal-version", label: OSCAL version }
+          - { path: "last-modified", label: Last changed, format: datetime }
+          - { path: "published", label: Published, format: datetime }
+          - { path: "document-id", label: Document IDs }
+          - { path: "remarks", label: Remarks, format: markdown }
+      - id: properties
+        label: Properties
+        source: "/assessment-plan/metadata/prop"
+        layout: cards
+        emptyText: This file states no properties of its own.
+        fields:
+          - { path: "@name", label: Name }
+          - { path: "@value", label: Value }
+          - { path: "@ns", label: Defined by, format: url }
+      - id: revisions
+        label: Revisions
+        source: "/assessment-plan/metadata/revision"
+        layout: cards
+        emptyText: This file lists no earlier revisions.
+        fields:
+          - { path: "version", label: Version }
+          - { path: "title", label: Title }
+          - { path: "last-modified", label: Changed, format: datetime }
+          - { path: "remarks", label: Remarks, format: markdown }
+fit:
+  required:
+    - { path: /assessment-plan/metadata }
+    - { path: /assessment-plan/reviewed-controls }
+  expected: []
