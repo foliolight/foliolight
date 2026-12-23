@@ -8,6 +8,7 @@
 mod builder;
 pub mod comment_calls;
 pub mod comments;
+mod comparing;
 mod exports;
 mod failure;
 pub mod folders;
@@ -244,6 +245,7 @@ impl Service {
             | "record" | "section" | "structure" => self.view_call(command, args),
             "reviewPending" | "reviewStart" | "reviewStatus" | "reviewCancel" | "reviewDecide"
             | "reviewConfirm" | "reviewSkip" => self.review_call(command, args),
+            "compare" | "compareRecord" => self.compare_call(command, args),
             "export" | "exportAnyway" | "exportStatus" | "exportCancel" | "exportReveal" => {
                 self.export_call(command, args)
             }

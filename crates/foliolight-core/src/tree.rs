@@ -110,6 +110,44 @@ impl Tree {
     }
 }
 
+/// Elements that mark up text instead of holding fields.
+const MARKUP: &[&str] = &[
+    "p",
+    "b",
+    "i",
+    "em",
+    "strong",
+    "code",
+    "a",
+    "span",
+    "sub",
+    "sup",
+    "q",
+    "ul",
+    "ol",
+    "li",
+    "br",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "pre",
+    "table",
+    "tr",
+    "td",
+    "th",
+    "img",
+    "blockquote",
+    "insert",
+];
+
+pub(crate) fn is_markup(name: Option<&str>) -> bool {
+    let name = name.unwrap_or_default();
+    MARKUP.contains(&name.rsplit(':').next().unwrap_or(name))
+}
+
 /// Elements that are part of a sentence. Any other element inside text starts
 /// a new line, so neighbouring values do not run together.
 const INLINE: &[&str] = &[

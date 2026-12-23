@@ -8,7 +8,7 @@ use crate::builder::PLAIN;
 use crate::failure::{Answer, Failure};
 use crate::images;
 use crate::libraries::{self, LOOSE};
-use crate::session::{Session, at};
+use crate::session::Session;
 use crate::tables::{conditions, now, unknown};
 use crate::{Service, read, shelf};
 use foliolight_core::condition::Condition;
@@ -749,23 +749,7 @@ impl Service {
             return Err(Failure::with("bad-request", "no such row"));
         }
         let place = table.place(asked.row);
-        let mut way = document.locate(place.start, place.line)?;
-        // The way can lead on to the first value inside the record.
-        let own = way.iter().skip(1).position(|(_, n)| n.start == place.start);
-        if document.format != Format::Csv {
-            way.truncate(own.map_or(1, |i| i + 2));
-        }
-        let address: String = way
-            .iter()
-            .filter(|(_, n)| !n.step.is_empty())
-            .map(|(_, n)| format!("/{}", n.step))
-            .collect();
-        let node = way.last().map(|(_, n)| n.at);
-        let tree = match node {
-            Some(node) => document.tree(at(node.id, node.line))?,
-            None => None,
-        };
-        let tree = tree.ok_or_else(|| Failure::new("too-large"))?;
+        let (tree, address) = whole_record(&document, &table, asked.row)?;
         // A table without a detail list shows its own columns in full.
         let fields = if body.detail.is_empty() {
             let columns = body.columns.iter().map(|c| {
@@ -838,6 +822,26 @@ impl Service {
             "partial": report.incomplete_schema,
         }))
     }
+}
+
+/// One record in full, read again from the file, and its address.
+pub fn whole_record(document: &Document, table: &Table, row: usize) -> Answer<(Tree, String)> {
+    let place = table.place(row);
+    let mut way = document.locate(place.start, place.line)?;
+    // The way can lead on to the first value inside the record.
+    let own = way.iter().skip(1).position(|(_, n)| n.start == place.start);
+    if document.format != Format::Csv {
+        way.truncate(own.map_or(1, |i| i + 2));
+    }
+    let steps = way.iter().map(|(_, n)| &n.step);
+    let address = steps.filter(|s| !s.is_empty()).map(|s| format!("/{s}"));
+    let address: String = address.collect();
+    let tree = match way.last() {
+        Some((_, node)) => document.tree(node.at)?,
+        None => None,
+    };
+    let tree = tree.ok_or_else(|| Failure::new("too-large"))?;
+    Ok((tree, address))
 }
 
 /// Leave out sections meant for another format.

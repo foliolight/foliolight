@@ -58,6 +58,14 @@ const FAILURES: Record<string, [string, string]> = {
     'You do not have permission to read this.',
     'Ask the person who manages the folder for access.',
   ],
+  'other-format': [
+    'These two files are in different formats, such as JSON and XML.',
+    'Choose another file in the same format. JSON and YAML can be compared with each other.',
+  ],
+  'too-large-to-compare': [
+    'This part of the file is too large to compare at once.',
+    'Use a view, and compare its lists of records one at a time.',
+  ],
   'cloud-only': [
     'This file is stored in the cloud and is not on this computer yet.',
     'Download it to read it here.',

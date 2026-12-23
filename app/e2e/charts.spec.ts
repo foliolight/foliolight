@@ -56,7 +56,7 @@ async function show(app: App, page: Page, settings: object = {}) {
   const folder = join(app.data, 'packages')
   mkdirSync(join(folder, 'Example/Marks'), { recursive: true })
   writeFileSync(join(folder, 'Example/Marks/marks.json'), JSON.stringify({ chartMarks: items() }))
-  await app.start(settings, folder).catch(() => undefined)
+  await app.start(settings, folder)
   const tree = page.getByRole('tree', { name: 'Systems and files' })
   if (!(await tree.isVisible())) await page.getByRole('button', { name: 'Library', exact: true }).click()
   for (const name of ['Example', 'Marks', 'marks.json']) await app.row(name).first().click()

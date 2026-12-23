@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { Builder, type Building } from './Builder'
 import type { ReviewComment } from './comment-model'
+import { Compare } from './Compare'
 import { DocumentView, type Chosen } from './DocumentView'
 import { FindBar } from './FindBar'
 import { HashBadge } from './HashBadge'
@@ -209,10 +210,31 @@ export function Viewer(props: {
     setReturning({ view })
   }
 
+  // Kept while its records are looked up in the outline.
+  const [comparing, setComparing] = useState<'no' | 'shown' | 'aside'>('no')
+  const [compareLeft, setCompareLeft] = useState(false)
+  const compareButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => setComparing('no'), [session])
+  useEffect(() => {
+    if (!compareLeft || comparing !== 'no') return
+    setCompareLeft(false)
+    compareButton.current?.focus()
+  }, [compareLeft, comparing])
+  const showInOutline = (address: string) => {
+    lastHit.current += 1
+    const mine = lastHit.current
+    setComparing('aside')
+    setTab('outline')
+    call<Step[]>('find', { session, address })
+      .then((way) => mine === lastHit.current && setTarget(way))
+      .catch(() => undefined)
+  }
+
   const crumbs = [...(props.libraryName ? [props.libraryName] : []), ...place.path.split('/')]
   const name = crumbs.pop() ?? ''
   const failure = status?.failure
   const isBuilding = props.building !== null && readable
+  const isComparing = comparing === 'shown' && readable && !isBuilding
   return (
     <>
       <div className="file-head">
@@ -253,7 +275,7 @@ export function Viewer(props: {
         />
       )}
 
-      {readable && !isBuilding && status && (
+      {readable && !isBuilding && !isComparing && status && (
         <div className="view-bar">
           <div ref={tabs} className="tabs" role="tablist" aria-label="How to show this file">
             {shownTabs.map(([id, label, Icon], i) => (
@@ -289,7 +311,7 @@ export function Viewer(props: {
           />
         </div>
       )}
-      {readable && !isBuilding && session !== null && views.value && (
+      {readable && !isBuilding && !isComparing && session !== null && views.value && (
         <div className="view-tools">
           <ViewSelect
             views={views.value}
@@ -307,10 +329,40 @@ export function Viewer(props: {
               onLine={onSourceLine}
             />
           )}
+          {status?.finished && !settling && (
+            <button
+              ref={compareButton}
+              type="button"
+              className="button small"
+              onClick={() => {
+                props.onChoose(null)
+                setComparing('shown')
+              }}
+            >
+              {comparing === 'aside' ? 'Back to the comparison' : 'Compare...'}
+            </button>
+          )}
         </div>
       )}
 
-      <div className="notices" hidden={isBuilding && canBuild} aria-live="polite" aria-relevant="additions">
+      {comparing !== 'no' && readable && !isBuilding && status && !settling && (
+        <div className="keep" hidden={!isComparing}>
+          <Compare
+            key={status.session}
+            place={place}
+            status={status}
+            view={active}
+            plain={plain}
+            onOutline={showInOutline}
+            onClose={() => {
+              setComparing('no')
+              setCompareLeft(true)
+            }}
+          />
+        </div>
+      )}
+
+      <div className="notices" hidden={(isBuilding && canBuild) || isComparing} aria-live="polite" aria-relevant="additions">
         {status?.changedOnDisk && (
           <Notice
             tone="warning"
@@ -488,7 +540,7 @@ export function Viewer(props: {
       </div>
 
       {readable && !isBuilding && status && outline && (
-        <div className="view" id="view" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        <div className="view" id="view" role="tabpanel" hidden={isComparing} aria-labelledby={`tab-${tab}`}>
           {/* Kept while hidden, so a search or an open page is still there. */}
           {active && (
             <div className="keep" hidden={tab !== 'document'}>

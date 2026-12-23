@@ -21,7 +21,7 @@ for (const theme of ['light', 'dark']) {
         await page.setViewportSize({ width, height })
         await page.goto(app.url)
         await expect(page.getByRole('button', { name: 'Choose a folder...' })).toBeVisible()
-        await app.start({ 'ui.theme': theme, 'ui.textScale': scale }).catch(() => undefined)
+        await app.start({ 'ui.theme': theme, 'ui.textScale': scale })
         await page.screenshot({ path: out(`${name}-start`) })
         const library = page.getByRole('button', { name: 'Library', exact: true })
         const tree = page.getByRole('tree', { name: 'Systems and files' })
@@ -53,7 +53,7 @@ for (const theme of ['light', 'dark']) {
         mkdirSync(to, { recursive: true })
         for (const file of ['poam-v1-2026-07.yaml', 'poam-v2-2026-08.yaml']) cpSync(join(from, file), join(to, file))
         const settings = { 'ui.theme': theme, 'ui.textScale': scale, 'comments.author': 'R. Reviewer' }
-        await app.start(settings, folder).catch(() => undefined)
+        await app.start(settings, folder)
         const items = '/plan-of-action-and-milestones/poam-items'
         const file = { library: 'packages', path: 'Cobalt/POAM/poam-v1-2026-07.yaml' }
         const { session } = (await app.call('open', file)) as { session: number }
@@ -94,7 +94,7 @@ for (const theme of ['light', 'dark']) {
           mkdirSync(join(folder, 'Example', format), { recursive: true })
           cpSync(join(root, 'fixtures/formats', format, 'valid.json'), join(folder, 'Example', format, `${format}.json`))
         }
-        await app.start({ 'ui.theme': theme, 'ui.textScale': scale }, folder).catch(() => undefined)
+        await app.start({ 'ui.theme': theme, 'ui.textScale': scale }, folder)
         const library = page.getByRole('button', { name: 'Library', exact: true })
         const tree = page.getByRole('tree', { name: 'Systems and files' })
         const open = async (format: string) => {

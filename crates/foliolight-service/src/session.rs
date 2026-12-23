@@ -6,6 +6,7 @@
 
 use crate::builder::{DRAFT, PLAIN, on_its_own};
 use crate::comments::Resolutions;
+use crate::comparing::Comparisons;
 use crate::failure::{Answer, Failure};
 use crate::lookup::Lookups;
 use crate::tables::Records;
@@ -59,6 +60,8 @@ pub struct Session {
     drafts: Mutex<VecDeque<Arc<Shelf>>>,
     /// The plain table of a CSV file, once it was asked for.
     plain: OnceLock<Option<Arc<Shelf>>>,
+    /// Comparisons with other files, the newest last.
+    pub comparisons: Mutex<Comparisons>,
     /// Identifiers already searched for.
     pub lookups: Mutex<Lookups>,
     /// Where the comments are in this file.
@@ -91,6 +94,7 @@ impl Session {
             records: Mutex::default(),
             drafts: Mutex::default(),
             plain: OnceLock::new(),
+            comparisons: Mutex::default(),
             lookups: Mutex::default(),
             resolutions: Mutex::default(),
         });
@@ -161,6 +165,7 @@ impl Session {
         self.cancel();
         self.stop_search();
         lock(&self.records).values().for_each(|r| r.stop());
+        lock(&self.comparisons).stop();
     }
 
     /// The records of a dataset. Reading them starts with the first request.

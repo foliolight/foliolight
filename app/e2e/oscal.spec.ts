@@ -71,7 +71,7 @@ for (const [theme, width, height, scale] of [
     test.skip(!process.env.LOOK, 'set LOOK to take screenshots')
     await page.setViewportSize({ width, height })
     // With large text the library starts closed, which `start` does not expect.
-    await app.start({ 'ui.theme': theme, 'ui.textScale': scale }).catch(() => undefined)
+    await app.start({ 'ui.theme': theme, 'ui.textScale': scale })
     const tree = page.getByRole('tree', { name: 'Systems and files' })
     const open = async (folder: RegExp, file: RegExp) => {
       if (!(await tree.isVisible())) await page.getByRole('button', { name: 'Library', exact: true }).click()

@@ -8,7 +8,7 @@ use super::{API_VERSION, humanize};
 use crate::document::{Document, Format, Node};
 use crate::parsers::node::{Flow, Kind};
 use crate::parsers::root_scan::Budget;
-use crate::tree::Tree;
+use crate::tree::{Tree, is_markup};
 use crate::view::View;
 use crate::{ReadError, Reason, dates};
 use serde_json::{Map, Value, json};
@@ -32,39 +32,6 @@ const DIFFERENT_FIELDS: usize = 1000;
 const LONG: usize = 160;
 /// A field in fewer records than this does not get a column.
 const SHARE: f64 = 0.3;
-
-/// Elements that mark up text instead of holding fields.
-const MARKUP: &[&str] = &[
-    "p",
-    "b",
-    "i",
-    "em",
-    "strong",
-    "code",
-    "a",
-    "span",
-    "sub",
-    "sup",
-    "q",
-    "ul",
-    "ol",
-    "li",
-    "br",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-    "pre",
-    "table",
-    "tr",
-    "td",
-    "th",
-    "img",
-    "blockquote",
-    "insert",
-];
 
 pub struct Draft {
     /// The view, as it would be written to a file.
@@ -100,11 +67,6 @@ fn is_shown(attribute: &str) -> bool {
 /// one path, so each may take half.
 fn is_usable(path: &str) -> bool {
     path.len() <= 500 && super::FPath::parse(path).is_ok()
-}
-
-fn is_markup(name: Option<&str>) -> bool {
-    let name = name.unwrap_or_default();
-    MARKUP.contains(&name.rsplit(':').next().unwrap_or(name))
 }
 
 /// A name that says the value identifies something. Lower is better.

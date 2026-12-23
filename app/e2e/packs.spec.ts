@@ -96,7 +96,7 @@ for (const [width, height] of [[960, 640], [1440, 900]] as const) {
         cpSync(NOTICES, join(shared, 'notices'), { recursive: true })
         await page.setViewportSize({ width, height })
         // The library is folded away in the narrow window.
-        await app.start({ 'ui.textScale': textScale, 'ui.theme': theme }, folder(app)).catch(() => undefined)
+        await app.start({ 'ui.textScale': textScale, 'ui.theme': theme }, folder(app))
         await app.host({ folder: shared })
         await packs(page)
         await page.getByRole('button', { name: 'Add a shared folder…' }).click()

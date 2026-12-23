@@ -228,6 +228,22 @@ Behavior:
 
 Whether the folder's view fits this file, suggested views for a new kind of file, and plain-language error panels are specified in [opening-files](opening-files.md). They appear as a notice region between the view tabs and the content, never as blocking dialogs.
 
+### 4C. Comparing two files
+
+**Compare...** in the bar above the view puts the open file next to another one. It replaces the view until it is closed.
+
+- **The other file** is the version before this one, or the one after it when this is the oldest. Another file of the folder can be picked from a list, and any other file with **Choose another file...**. A file in the cloud is downloaded only after someone agrees.
+- **What is compared** is one list of records of the view at a time, or **The rest of the file**, which is everything in no list. Without a view the whole file is compared. The rest of the file, or the whole of it, can be compared up to 64 MB. Lists of records have no such limit.
+- **Records are matched by the key field of the view.** Records that share a key are matched by content and then by order. Records without a key are matched by content alone, so a changed one is listed once for each file. The screen says how many of each there are.
+- **Every field counts,** also those that the view does not show. The order of fields does not. A list in another order is a difference, and is described as such.
+- Results are named after the files: "Only in this file" and "Only in report-2026-08.json". Nothing is called added or removed, because Foliolight does not decide which file came first.
+- Choosing a record shows each field that differs, with both values side by side. The words that differ are underlined as well as colored. Text that differs only in its formatting, such as bold or a link, says so.
+- **Leave out UUIDs** ignores identifiers that some tools make anew each time they write a file.
+- **Show in outline** opens the record in the outline. **Back to the comparison** returns to the same place.
+- JSON and YAML can be compared with each other. Other formats only with their own kind.
+
+The comparison is not saved or exported. It says what differs, and never whether a change is right.
+
 ## 5. Schema builder
 
 A guided, five-step flow with a live preview. Every step is a normal page, not a modal, so screen reader users can move freely.

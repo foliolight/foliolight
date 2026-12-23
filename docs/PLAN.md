@@ -302,7 +302,7 @@ Full spec: [specs/library-convention.md](specs/library-convention.md).
   3. File modified time, with the ordering marked "estimated."
 
   **Why:** ideally agencies add files one by one as they download them and never modify them, so modified times would stay in order. But copying, unzipping, restoring, or syncing a folder can reset those times, while the date the provider's tool wrote inside the file does not change. Version numbers or dates in file names, where providers use them, are the next best indicator of which file is latest. Modified time stays as the fallback because every file has one. This rationale must also appear as a comment in the ordering code. When the two orders disagree, the folder shows a short note. Rules can force one strategy, and the user can always pin a different file as current.
-- Older versions are listed under the current file and can be opened or compared side by side in a later phase.
+- Older versions are listed under the current file and can be opened or [compared side by side](specs/ui.md#4c-comparing-two-files).
 - Large libraries: streaming enumeration, per-folder lazy expansion, depth limits, no symlink or junction following, and manual or on-focus refresh for network shares where change notifications are unreliable.
 
 ### 7.2 Rendering and viewing

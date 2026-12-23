@@ -34,7 +34,7 @@ function folder(app: App): string {
 }
 
 async function begin(app: App, page: Page, settings: object = {}) {
-  await app.start(settings, folder(app)).catch(() => undefined)
+  await app.start(settings, folder(app))
   const library = page.getByRole('button', { name: 'Library', exact: true })
   if (!(await page.getByRole('tree').isVisible())) await library.click()
   await app.open('Example', 'Scans', 'scan.json')

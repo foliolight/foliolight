@@ -19,7 +19,7 @@ for (const { name, from, view, tile, table } of files) {
       const folder = join(app.data, 'packages')
       mkdirSync(join(folder, 'Example/Tools'), { recursive: true })
       cpSync(join(root, 'fixtures/formats', from), join(folder, 'Example/Tools', name))
-      await app.start({ 'ui.theme': theme }, folder).catch(() => undefined)
+      await app.start({ 'ui.theme': theme }, folder)
       await app.open('Example', 'Tools', name)
       await expect(page.getByRole('heading', { name: view }).first()).toBeVisible()
       await page.getByRole('button', { name: 'Just this file' }).click()

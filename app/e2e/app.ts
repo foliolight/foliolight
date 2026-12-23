@@ -33,9 +33,15 @@ export class App {
   async start(settings: object = {}, folder = library) {
     await this.host({ folder })
     await this.call('chooseLibrary')
-    await this.call('changeSettings', settings)
+    // One refused setting refuses them all, and pictures would then show the usual look.
+    expect(await this.call('changeSettings', settings)).not.toHaveProperty('code')
     await this.page.goto(this.url)
-    await expect(this.page.getByRole('tree', { name: 'Systems and files' })).toBeVisible()
+    // With little room the library starts closed.
+    const tree = this.page.getByRole('tree', { name: 'Systems and files' })
+    const show = this.page.getByRole('button', { name: 'Show the library' })
+    await expect(tree.or(show)).toBeVisible()
+    if (await show.isVisible()) await show.click()
+    await expect(tree).toBeVisible()
   }
 
   row(name: string | RegExp) {
