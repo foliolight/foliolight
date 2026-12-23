@@ -47,6 +47,8 @@ test('a view is offered, used for the folder, and remembered', async ({ app, pag
 })
 
 test('every number on the dashboard opens that many records', async ({ app, page }) => {
+  // Opens some sixty numbers one by one: too long for the usual limit on a busy virtual machine.
+  test.slow()
   expect(Object.keys(expected).length).toBeGreaterThan(0)
   await app.start({}, packages(app, 'vulnerability-detail-report'))
   await app.open('Example', 'vulnerability-detail-report', 'valid.json')
