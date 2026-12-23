@@ -14,6 +14,7 @@ interface Pack {
   name: string
   version: string
   description: string
+  /** What the pack says. Nothing vouches for this. */
   publisher: string
   views: string[]
   active: boolean
@@ -23,6 +24,9 @@ interface Outside extends Pack {
   trust: 'signed' | 'pinned' | 'unsigned'
   reason: 'signed' | 'approved' | 'no-signature' | 'unknown-key' | 'revoked-key'
   readme: string | null
+  /** The name that keys are trusted for. */
+  namespace: string
+  sha256sums: string
 }
 
 type Listed = { folder: string; installed: boolean; active: boolean; note: string | null } & (
@@ -42,13 +46,13 @@ interface Packs {
 function trustText(pack: Outside): [Tone, string] {
   switch (pack.reason) {
     case 'signed':
-      return ['matches', `Verified: ${pack.publisher}`]
+      return ['matches', `Verified: ${pack.namespace}`]
     case 'approved':
       return ['matches', 'Approved by its hash']
     case 'revoked-key':
       return ['danger', 'Signed with a key that is no longer trusted']
     case 'unknown-key':
-      return ['warning', 'Signed, but not with a key that is trusted on this computer']
+      return ['warning', 'It has a signature, but not by a key trusted here for this publisher']
     case 'no-signature':
       return ['warning', 'Not signed. Nothing shows who made it']
   }
@@ -57,7 +61,7 @@ function trustText(pack: Outside): [Tone, string] {
 function About({ pack }: { pack: Outside }) {
   return (
     <>
-      <p className="quiet">{`Version ${pack.version}, says it is from ${pack.publisher}`}</p>
+      <p className="quiet">{`${pack.id}, version ${pack.version}. It says it is from ${pack.publisher}`}</p>
       <Status tone={trustText(pack)[0]}>{trustText(pack)[1]}</Status>
       {pack.description && <p>{pack.description}</p>}
       <p className="quiet">{`Views: ${pack.views.join(', ')}`}</p>
@@ -124,6 +128,15 @@ function Offer(props: {
 function Row(props: { pack: Listed; onInstall: () => void; onRemove: () => void }) {
   const { pack } = props
   const [asking, setAsking] = useState(false)
+  const asked = useRef(false)
+  const keep = useRef<HTMLButtonElement>(null)
+  const remove = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    // The button that was used is gone, so go on from the one in its place.
+    if (asking) keep.current?.focus()
+    else if (asked.current) remove.current?.focus()
+    asked.current = asking
+  }, [asking])
   if (pack.id === undefined) {
     const first = pack.mistakes[0]
     return (
@@ -147,15 +160,27 @@ function Row(props: { pack: Listed; onInstall: () => void; onRemove: () => void 
       {asking ? (
         <div className="actions">
           <p>Remove this pack? Files it was used for go back to other views or the outline.</p>
-          <button type="button" className="button danger" onClick={props.onRemove}>
+          <button
+            type="button"
+            className="button danger"
+            aria-label={`Remove ${pack.name} ${pack.version} now`}
+            onClick={props.onRemove}
+          >
             Remove
           </button>
-          <button type="button" className="button" onClick={() => setAsking(false)}>
+          <button
+            ref={keep}
+            type="button"
+            className="button"
+            aria-label={`Keep ${pack.name} ${pack.version}`}
+            onClick={() => setAsking(false)}
+          >
             Keep
           </button>
         </div>
       ) : pack.installed ? (
         <button
+          ref={remove}
           type="button"
           className="button small"
           aria-label={`Remove ${pack.name} ${pack.version}`}
@@ -211,9 +236,13 @@ export function PacksDialog(props: {
       return null
     }
   }
+  const looked = useRef(0)
   const look = async (args: object) => {
+    const mine = ++looked.current
     setOffer(null)
-    setOffer(await run<Outside>('packLook', args, () => ''))
+    const found = await run<Outside>('packLook', args, () => '')
+    // A slow folder may answer after another pack was asked for.
+    if (mine === looked.current) setOffer(found)
   }
   const close = () => {
     setOffer(null)
@@ -235,14 +264,16 @@ export function PacksDialog(props: {
         A pack is a set of views someone made. Foliolight uses them to show files it would otherwise show as
         an outline.
       </p>
-      {error && (
-        <Status tone="danger">
-          {error[0]}
-          {error[1] && <span className="quiet">{` (${error[1]})`}</span>}
-        </Status>
-      )}
+      <div role="alert">
+        {error && (
+          <Status tone="danger">
+            {error[0]}
+            {error[1] && <span className="quiet">{` (${error[1]})`}</span>}
+          </Status>
+        )}
+        {problem && <Status tone="danger">{failureText(problem.code).what}</Status>}
+      </div>
       <div role="status">{done && <Status tone="matches">{done}</Status>}</div>
-      {problem && <Status tone="danger">{failureText(problem.code).what}</Status>}
       {offer && (
         <Offer
           key={`${offer.id} ${offer.version}`}
@@ -250,7 +281,7 @@ export function PacksDialog(props: {
           unsignedAllowed={value?.unsignedAllowed ?? false}
           onClose={close}
           onInstall={(allowUnsigned) =>
-            void run('packInstall', { allowUnsigned }, () => `${offer.name} is installed.`).then(close)
+            void run('packInstall', { allowUnsigned, sha256sums: offer.sha256sums }, () => `${offer.name} is installed.`).then(close)
           }
         />
       )}
@@ -305,7 +336,7 @@ export function PacksDialog(props: {
                   <Row
                     key={pack.folder}
                     pack={pack}
-                    onInstall={() => void look({ pack: { id: pack.id, version: (pack as Outside).version } })}
+                    onInstall={() => void look({ pack: { sha256sums: (pack as Outside).sha256sums } })}
                     onRemove={() =>
                       void run(
                         'packRemove',
@@ -326,7 +357,7 @@ export function PacksDialog(props: {
             </p>
             {value.folders.length > 0 && (
               <ul className="libraries">
-                {value.folders.map((folder, index) => (
+                {value.folders.map((folder) => (
                   <li key={folder.path}>
                     <p className="path">{folder.path}</p>
                     {!folder.reachable && <Status tone="warning">This folder cannot be reached right now</Status>}
@@ -335,7 +366,7 @@ export function PacksDialog(props: {
                       className="button small"
                       aria-label={`Stop looking in ${folder.path}`}
                       onClick={() =>
-                        void run('packFolderRemove', { index }, () => 'Foliolight no longer looks there.').then(close)
+                        void run('packFolderRemove', { path: folder.path }, () => 'Foliolight no longer looks there.').then(close)
                       }
                     >
                       Stop looking in it

@@ -118,7 +118,7 @@ impl Service {
     /// Every view as written.
     fn written(&self) -> Vec<Value> {
         let settings = self.state().settings.clone();
-        inspect::views_to_build_on(&settings, self.folders.data.as_deref())
+        inspect::views_to_build_on(&settings, self.folders.readable())
     }
 
     fn draft(&self, session: &Session, asked: &Start) -> Answer<Value> {
@@ -312,6 +312,10 @@ impl Service {
         let missing = || Failure::with("no-view", view);
         let data = self.folders.data.as_deref().ok_or_else(missing)?;
         let mut own = shelf::own(data).into_iter();
+        // Views with mistakes may have no id, and none of them was meant.
+        if view.is_empty() {
+            return Err(missing());
+        }
         // Only names that were just listed, so this cannot reach other files.
         let (file, value) = own
             .find(|(file, value)| id_of(value) == view || file == view)

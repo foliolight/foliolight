@@ -191,7 +191,7 @@ foliolight-cli trust pin <pack-folder>
 
 ```
 > foliolight-cli pack install packs\example-publisher.oscal-ssp-compact
-Signature verified: Example Publisher.
+Signature verified: example-publisher.
 Installed example-publisher/oscal-ssp-compact 2.1.0
 ```
 

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! View packs as the window sees them. It never sends a path: folders are
-//! chosen in the dialog of the system, or picked from those already listed.
+//! chosen in the dialog of the system, or named as they were listed.
 
 use crate::failure::{Answer, Failure};
-use crate::packs::{self, Found, describe, describe_bundled};
+use crate::packs::{self, Found, README, describe, describe_bundled};
 use crate::{Service, read};
 use foliolight_core::config::{Loaded, is_locked};
 use foliolight_core::pack_folder::Checked;
@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 const DROP_FOLDERS: &str = "packs.dropFolders";
-const README: &str = "docs/README.md";
 const MAX_README: usize = 200_000;
 
 /// A pack the user was shown and may install.
@@ -29,28 +28,32 @@ struct Which {
     version: String,
 }
 
+/// A pack as it was listed or shown, by its content.
+#[derive(Deserialize)]
+struct Exactly {
+    sha256sums: String,
+}
+
 #[derive(Deserialize)]
 struct Look {
     /// A pack in a shared folder. Without it the user chooses a folder.
     #[serde(default)]
-    pack: Option<Which>,
+    pack: Option<Exactly>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Install {
+    /// What the window shows, in case another pack was looked at since.
+    sha256sums: String,
     #[serde(default)]
     allow_unsigned: bool,
 }
 
 #[derive(Deserialize)]
-struct Index {
-    index: usize,
-}
-
-fn is(found: &Found, which: &Which) -> bool {
-    let checked = found.result.as_ref().ok();
-    checked.is_some_and(|c| c.pack.id == which.id && c.pack.version.to_string() == which.version)
+struct Folder {
+    /// As it was listed. Only a folder in the settings can be taken out.
+    path: PathBuf,
 }
 
 fn with_readme(checked: &Checked) -> Value {
@@ -89,12 +92,8 @@ impl Service {
             }
             "packFolderAdd" => self.pack_folder_add(),
             "packFolderRemove" => {
-                let index = read::<Index>(args)?.index;
-                self.change_folders(|folders| {
-                    if index < folders.len() {
-                        folders.remove(index);
-                    }
-                })
+                let path = read::<Folder>(args)?.path;
+                self.change_folders(|folders| folders.retain(|f| *f != path))
             }
             _ => Err(Failure::with("unknown-command", command)),
         }
@@ -104,6 +103,10 @@ impl Service {
         self.folders.data.as_deref()
     }
 
+    fn readable(&self) -> Option<&Path> {
+        self.folders.readable()
+    }
+
     /// A copy, so that no lock is held while folders are read.
     fn settings(&self) -> Loaded {
         self.state().settings.clone()
@@ -111,7 +114,7 @@ impl Service {
 
     fn packs(&self) -> Value {
         let settings = self.settings();
-        let found = packs::find(&settings, self.data());
+        let found = packs::find(&settings, self.readable());
         // What is in a shared folder may have changed since the views loaded.
         self.forget_shelf();
         let folders = &settings.config.packs.drop_folders;
@@ -130,11 +133,11 @@ impl Service {
     fn pack_look(&self, asked: &Look) -> Answer<Value> {
         let settings = self.settings();
         let path = if let Some(which) = &asked.pack {
-            let found = packs::find(&settings, self.data());
-            let found = found.into_iter().find(|f| !f.installed && is(f, which));
-            found
-                .ok_or_else(|| Failure::with("no-pack", &which.id))?
-                .path
+            let found = packs::find(&settings, self.readable()).into_iter();
+            let sums = |f: &Found| f.result.as_ref().ok().map(|c| c.sums.clone());
+            let mut found = found.filter(|f| !f.installed);
+            let found = found.find(|f| sums(f).as_ref() == Some(&which.sha256sums));
+            found.ok_or_else(|| Failure::new("no-pack"))?.path
         } else {
             let Some(path) = self.host.choose_folder() else {
                 return Ok(Value::Null);
@@ -142,7 +145,7 @@ impl Service {
             path
         };
         self.state().candidate = None;
-        let checked = packs::examine(&path, &settings, self.data())?;
+        let checked = packs::examine(&path, &settings, self.readable())?;
         self.state().candidate = Some(Candidate {
             path,
             sums: checked.sums.clone(),
@@ -154,10 +157,19 @@ impl Service {
     fn pack_install(&self, asked: &Install) -> Answer<Value> {
         let settings = self.settings();
         let candidate = self.state().candidate.take();
-        let candidate = candidate.ok_or_else(|| Failure::new("no-pack"))?;
+        let candidate = candidate
+            .filter(|c| c.sums == asked.sha256sums)
+            .ok_or_else(|| Failure::new("pack-changed"))?;
         let sums = Some(candidate.sums.as_str());
         let unsigned = asked.allow_unsigned;
-        let done = packs::install(&candidate.path, &settings, self.data(), unsigned, sums)?;
+        let done = packs::install(
+            &candidate.path,
+            &settings,
+            self.data(),
+            unsigned,
+            sums,
+            None,
+        )?;
         self.forget_shelf();
         Ok(describe(&done))
     }

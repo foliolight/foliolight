@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import { failureText } from './words'
 import {
   CheckCircleIcon,
@@ -98,9 +98,11 @@ export function IconButton(props: {
   expanded?: boolean
   disabled?: boolean
   small?: boolean
+  ref?: Ref<HTMLButtonElement>
 }) {
   return (
     <button
+      ref={props.ref}
       type="button"
       className={`icon-button${props.small ? ' small' : ''}`}
       aria-label={props.label}

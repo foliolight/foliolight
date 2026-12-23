@@ -187,6 +187,7 @@ export function App() {
   const [library, setLibrary] = useState<string | null>(null)
   const [history, setHistory] = useState<{ items: Shown[]; at: number }>({ items: [], at: -1 })
   const [dialog, setDialog] = useState<'settings' | 'help' | null>(null)
+  const settingsButton = useRef<HTMLButtonElement>(null)
   const [viewsAt, setViewsAt] = useState(0)
   const [tab, setTab] = useState<Tab>('document')
   const [hashOpen, setHashOpen] = useState(false)
@@ -538,7 +539,7 @@ export function App() {
           <IconButton label="Help and keyboard shortcuts" onClick={() => setDialog('help')}>
             <BookOpenIcon aria-hidden />
           </IconButton>
-          <IconButton label="Settings" onClick={() => setDialog('settings')}>
+          <IconButton ref={settingsButton} label="Settings" onClick={() => setDialog('settings')}>
             <GearIcon aria-hidden />
           </IconButton>
         </header>
@@ -777,6 +778,10 @@ export function App() {
             onClose={() => {
               setDialog(null)
               setViewsAt((n) => n + 1)
+              // The button is only remembered while no other window was open.
+              requestAnimationFrame(() => {
+                if (document.activeElement === document.body) settingsButton.current?.focus()
+              })
             }}
           />
         )}

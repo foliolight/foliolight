@@ -77,6 +77,11 @@ impl Pack {
     }
 
     /// Its views, with the file each is in.
+    /// The published structures its formats are recognized by.
+    pub fn structures(&self) -> &[Value] {
+        &self.schemas
+    }
+
     pub fn view_files(&self) -> impl Iterator<Item = (&str, &Value)> {
         self.views.iter().map(|v| (v.0.as_str(), &v.1))
     }

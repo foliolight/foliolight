@@ -4,6 +4,7 @@
 //! Paths inside a library. The UI only ever sends paths relative to a library
 //! root, and they are checked here before anything touches the disk.
 
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,6 +81,21 @@ pub fn resolve(root: &Path, relative: &str, follow_links: bool) -> Result<PathBu
     } else {
         Err(PathError::Outside)
     }
+}
+
+/// The whole of a small file. The limit holds even when the file grows while
+/// it is read, and only a real file is read, never a device or a pipe.
+pub fn read_small(path: &Path, most: u64) -> io::Result<Vec<u8>> {
+    if !path.metadata()?.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut bytes = Vec::new();
+    let file = std::fs::File::open(path)?;
+    file.take(most.saturating_add(1)).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > most {
+        return Err(io::ErrorKind::FileTooLarge.into());
+    }
+    Ok(bytes)
 }
 
 #[cfg(test)]

@@ -47,7 +47,7 @@ fn words(values: &[Value]) -> String {
 /// Add what the app would make of the file to the answer of `detect`.
 pub fn suited(outcome: &mut Outcome, setup: &Setup, file: &Path, document: &Document, fit: bool) {
     let settings = &setup.settings;
-    let data = setup.folders.data.as_deref();
+    let data = setup.folders.readable();
     let found = match inspect::inspect(settings, data, file, document, fit) {
         Ok(found) => found,
         Err(failure) => {
@@ -201,7 +201,7 @@ fn line(problem: &Problem) -> String {
 pub fn validate(setup: &Setup, files: &[PathBuf], strict: bool) -> Outcome {
     let mut outcome = Outcome::new("schema validate");
     let settings = &setup.settings;
-    let data = setup.folders.data.as_deref();
+    let data = setup.folders.readable();
     let mut others = inspect::views_to_build_on(settings, data);
     // A file may build on another one that is being checked.
     let given = files.iter().filter_map(|path| {

@@ -470,7 +470,7 @@ fn a_signed_pack_is_checked_and_a_changed_one_refused() {
     let done = run(set.path(), &install);
     assert_eq!(done.exit, 0, "{}", done.err);
     assert!(
-        done.out.contains("Signature verified: Example Publisher."),
+        done.out.contains("Signature verified: example-publisher."),
         "{}",
         done.out
     );
@@ -510,15 +510,23 @@ fn a_policy_that_forbids_unsigned_packs_is_obeyed() {
         &["pack", "install", at, "--allow-unsigned"][..],
         &["trust", "pin", at],
     ] {
-        let done = Command::new(env!("CARGO_BIN_EXE_foliolight-cli"))
-            .env("ProgramData", set.path().join("shared"))
-            .arg("--config")
-            .arg(set.path())
-            .args(args)
-            .output()
-            .unwrap();
-        assert_eq!(done.status.code(), Some(6), "{args:?}");
+        assert_eq!(run_with_policy(set.path(), args), Some(6), "{args:?}");
     }
+    // Installed before the policy came.
+    copy(&example(DASHBOARD), &installed(set.path()));
+    let verify = |set: &Path| run_with_policy(set, &["pack", "verify"]);
+    assert_eq!(verify(set.path()), Some(6));
+}
+
+fn installed(set: &Path) -> PathBuf {
+    set.join("packs/example-publisher/vuln-report-dashboard/1.0.0")
+}
+
+fn run_with_policy(set: &Path, args: &[&str]) -> Option<i32> {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_foliolight-cli"));
+    command.env("ProgramData", set.join("shared"));
+    command.arg("--config").arg(set).args(args);
+    command.output().unwrap().status.code()
 }
 
 /// One system with two versions, and comments made on the first of them.

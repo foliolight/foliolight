@@ -7,6 +7,7 @@
 
 use crate::Limits;
 use crate::parsers::yaml;
+use crate::paths::read_small;
 use crate::trust::{self, TrustStore};
 use crate::yaml_write::to_yaml;
 use serde::{Deserialize, Serialize};
@@ -317,6 +318,18 @@ pub struct TrustPolicy {
     pub allow_unsigned: bool,
 }
 
+impl TrustPolicy {
+    /// For a policy that is there and cannot be understood. It may have said
+    /// no, or named keys that were withdrawn.
+    fn nothing() -> Self {
+        Self {
+            preseed: TrustStore::default(),
+            allow_user_keys: false,
+            allow_unsigned: false,
+        }
+    }
+}
+
 impl Default for TrustPolicy {
     fn default() -> Self {
         Self {
@@ -329,10 +342,17 @@ impl Default for TrustPolicy {
 
 /// The `trust` part of a policy. What cannot be read allows nothing.
 fn trust_policy(policy: &Value, folder: &Path, problems: &mut Vec<String>) -> TrustPolicy {
+    if policy.get("apiVersion").and_then(Value::as_str) != Some(POLICY_VERSION) {
+        return TrustPolicy::nothing();
+    }
     let mut found = TrustPolicy::default();
     let Some(given) = policy.get("trust") else {
         return found;
     };
+    if !given.is_object() {
+        problems.push("policy trust".to_owned());
+        return TrustPolicy::nothing();
+    }
     let mut allows = |name: &str| match given.get(name) {
         None => true,
         Some(Value::Bool(allowed)) => *allowed,
@@ -349,7 +369,10 @@ fn trust_policy(policy: &Value, folder: &Path, problems: &mut Vec<String>) -> Tr
         let path = path.filter(|p| p.is_file());
         match path.and_then(|p| trust::load(&p, MAX_BYTES).ok()) {
             Some(store) => found.preseed = store,
-            None => problems.push("policy trust.preseedFile".to_owned()),
+            None => {
+                problems.push("policy trust.preseedFile".to_owned());
+                return TrustPolicy::nothing();
+            }
         }
     }
     found
@@ -407,16 +430,16 @@ fn apply(base: &mut Value, name: &str, value: &Value) -> bool {
     good
 }
 
+/// `None` when there is no file. An empty one has the value null.
 fn read_yaml(path: &Path) -> io::Result<Option<Result<Value, ()>>> {
-    match std::fs::metadata(path) {
-        Ok(meta) if meta.len() > MAX_BYTES => return Ok(Some(Err(()))),
-        Ok(_) => {}
+    let bytes = match read_small(path, MAX_BYTES) {
+        Ok(bytes) => bytes,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) if e.kind() == io::ErrorKind::FileTooLarge => return Ok(Some(Err(()))),
         Err(e) => return Err(e),
-    }
-    let bytes = std::fs::read(path)?;
+    };
     if bytes.trim_ascii().is_empty() {
-        return Ok(None);
+        return Ok(Some(Ok(Value::Null)));
     }
     let parsed = yaml::parse(&bytes, &Limits::default());
     Ok(Some(parsed.map(|tree| tree.to_json()).map_err(|_| ())))
@@ -443,10 +466,7 @@ pub fn combine(user: Option<&Value>, policy: Option<&Value>) -> Loaded {
     }
     let mut locked = Vec::new();
     if let Some(policy) = policy {
-        if policy
-            .get("apiVersion")
-            .is_some_and(|v| v != POLICY_VERSION)
-        {
+        if policy.get("apiVersion").and_then(Value::as_str) != Some(POLICY_VERSION) {
             problems.push("policy".to_owned());
         }
         let fixed = policy.get("locked").and_then(Value::as_object);
@@ -484,15 +504,15 @@ pub fn load(folder: Option<&Path>, policy_folders: &[PathBuf]) -> Loaded {
     };
     let policy = policy.map(|p| p.map(Some));
     let policy_value = policy.as_ref().and_then(value);
-    let mut loaded = combine(value(&user).as_ref(), policy_value.as_ref());
+    // Empty settings are no settings. An empty policy is a mistake.
+    let settings = value(&user).filter(|v| !v.is_null());
+    let mut loaded = combine(settings.as_ref(), policy_value.as_ref());
     if matches!(user, Err(_) | Ok(Some(Err(())))) {
         loaded.problems.push(FILE.to_owned());
     }
     if policy.is_some() && policy_value.is_none() {
         loaded.problems.push(POLICY_FILE.to_owned());
-        // A policy that cannot be read may have said no.
-        loaded.trust.allow_user_keys = false;
-        loaded.trust.allow_unsigned = false;
+        loaded.trust = TrustPolicy::nothing();
     }
     if let (Some(folder), Some(policy)) = (policy_folder, &policy_value) {
         loaded.trust = trust_policy(policy, folder, &mut loaded.problems);
@@ -699,5 +719,37 @@ mod tests {
         let loaded = load(Some(dir.path()), &[dir.path().to_path_buf()]);
         assert_eq!(loaded.problems, [FILE, POLICY_FILE]);
         assert_eq!(loaded.config, Config::default());
+        assert_eq!(loaded.trust, TrustPolicy::nothing());
+    }
+
+    #[test]
+    fn a_policy_that_is_not_understood_allows_no_packs() {
+        let dir = tempfile::tempdir().unwrap();
+        let with = |text: &str| {
+            std::fs::write(dir.path().join(POLICY_FILE), text).unwrap();
+            load(None, &[dir.path().to_path_buf()])
+        };
+        let start = format!("apiVersion: {POLICY_VERSION}\n");
+        assert_eq!(with(&start).trust, TrustPolicy::default());
+        for text in [
+            "",
+            "  \n",
+            "- a",
+            "trust: {allowUnsignedPacks: true}",
+            "apiVersion: foliolight/policy/v9\ntrust: {allowUnsignedPacks: true}",
+            &format!("{start}trust: false"),
+            &format!("{start}trust: "),
+            &format!("{start}trust: [allowUnsignedPacks: true]"),
+            &format!("{start}trust: {{preseedFile: missing.yaml}}"),
+        ] {
+            let loaded = with(text);
+            assert_eq!(loaded.trust, TrustPolicy::nothing(), "{text}");
+            assert_eq!(loaded.problems.len(), 1, "{text}: {:?}", loaded.problems);
+        }
+        // Empty settings are the defaults, and no mistake.
+        std::fs::remove_file(dir.path().join(POLICY_FILE)).unwrap();
+        std::fs::write(dir.path().join(FILE), "").unwrap();
+        let loaded = load(Some(dir.path()), &[]);
+        assert!(loaded.problems.is_empty());
     }
 }

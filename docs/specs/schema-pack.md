@@ -32,7 +32,7 @@ example-publisher.oscal-ssp-compact/
 | --- | --- |
 | `.yaml`, `.yml`, `.json` | Manifest, view schemas, and published JSON Schema files used for the informational structure check (`*.schema.json`) |
 | `.md`, `.txt` | Documentation (rendered without raw HTML) |
-| `.png` | Documentation images (size-limited) |
+| `.png` | Documentation images. They count towards the size of the pack and are not shown in Foliolight |
 | `SHA256SUMS`, `SHA256SUMS.minisig` | Integrity and signature |
 
 Any other file, any symlink, any hidden file, or any path outside the pack folder causes the pack to be **rejected**.
@@ -43,7 +43,9 @@ Any other file, any symlink, any hidden file, or any path outside the pack folde
 | --- | --- |
 | Total pack size | 5 MB |
 | Number of files | 200 |
-| Single schema file | 1 MB |
+| Manifest, and each view | 1 MB |
+| Packs from outside, in all | 200 |
+| Time for shared folders | 10 seconds. Packs not checked by then are listed and not used |
 | Folder depth | 4 |
 
 ## 3. Manifest
@@ -103,8 +105,8 @@ Rules:
 | Trust level | Meaning | UI treatment |
 | --- | --- | --- |
 | Built-in | Ships inside Foliolight. | No badge |
-| Signed and trusted | `SHA256SUMS.minisig` verifies against a key in the user's or admin's trust store. | "Verified: Example Publisher" |
-| Hash-pinned | No trusted signature, but the hash of `SHA256SUMS` matches an entry in the trust store (useful for agency-vetted packs). | "Approved by your organization" |
+| Signed and trusted | `SHA256SUMS.minisig` verifies against a key in the user's or admin's trust store. | "Verified: example-publisher", the name the key is trusted for, not the name the pack gives itself |
+| Hash-pinned | No trusted signature, but the hash of `SHA256SUMS` matches an entry in the trust store (useful for agency-vetted packs). | "Approved by its hash" |
 | Unsigned | Hashes match `SHA256SUMS` but nothing vouches for the publisher. | Warning badge; installation requires `--allow-unsigned` or explicit confirmation |
 
 Any hash mismatch means the pack is **rejected**, regardless of trust level.
@@ -124,12 +126,15 @@ pinnedPacks:
   - id: example-publisher/oscal-ssp-compact
     version: 2.1.0
     sha256sums: 9b1d...e2       # SHA-256 of the SHA256SUMS file
+    keyId: "0123456789ABCDEF"   # the key its signature named, if it had one
 ```
 
 - The trust store lives in the config directory. An admin can preseed it in the policy location and lock it (see [app-config](app-config.md#5-admin-policy)).
 - A key vouches only for the publisher it was added for.
-- A key with `status: revoked` causes all packs signed with it to stop being used, with the reason shown. They cannot be installed, not even with `--allow-unsigned`. A key revoked by the user or by the administrator is revoked, whatever the other one says, and cannot be added again.
-- When policy sets `allowUserKeys: false`, keys and pins the user added do not count. A policy file that is there and cannot be read allows no user keys and no unsigned packs.
+- A key with `status: revoked` causes all packs signed with it to stop being used, with the reason shown. They cannot be installed, not even with `--allow-unsigned`. A key revoked by the user or by the administrator is revoked, whatever the other one says, and cannot be added again for any publisher. A pack whose signature names a revoked key is refused also when the signature is damaged, and an approval by hash ends when the key the pack was signed with is revoked, also when the signature was deleted.
+- A `trust.yaml` that cannot be read may name revoked keys, so no pack from outside is used until it is corrected.
+- `pack install --trust-key` trusts the key only if the pack is signed with it and was installed.
+- When policy sets `allowUserKeys: false`, keys and pins the user added do not count. A policy file that is there and is empty, cannot be read, has another `apiVersion`, or names a `preseedFile` that cannot be read allows no user keys and no unsigned packs.
 - Signatures use minisign (Ed25519) by default (ASSUMPTION A-17). Sigstore is a community open question.
 
 ### Bundled packs

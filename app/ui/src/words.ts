@@ -152,6 +152,7 @@ const FAILURES: Record<string, [string, string]> = {
   'no-pack': ['This pack is no longer there.', 'Look for it again.'],
   'trust-unreadable': ['The list of trusted keys has mistakes.', 'Correct trust.yaml in the settings folder.'],
   'trust-policy': ['Your organization decides which keys are trusted.', 'Ask the person who manages Foliolight for you.'],
+  'key-no-match': ['This pack is not signed with that key.', 'Ask the publisher which key they sign with.'],
   'key-unreadable': ['This is not a public key that Foliolight can use.', 'Ask the publisher for their minisign public key.'],
   'key-publisher': ['This is not a publisher name.', 'Use small letters, digits and hyphens.'],
   'key-revoked': ['This key was withdrawn.', 'Ask the publisher for a new one.'],

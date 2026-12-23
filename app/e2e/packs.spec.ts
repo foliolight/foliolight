@@ -26,6 +26,7 @@ async function done(page: Page) {
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('button', { name: 'Manage view packs…' })).toBeFocused()
   await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused()
 }
 
 test('a pack is added, used for the open file, and removed', async ({ app, page }) => {
@@ -48,7 +49,11 @@ test('a pack is added, used for the open file, and removed', async ({ app, page 
   await expect(page.getByRole('tab', { name: 'Document' })).toBeVisible()
   await packs(page)
   await page.getByRole('button', { name: 'Remove Example vulnerability dashboard 1.0.0' }).click()
-  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await page.getByRole('button', { name: /^Keep Example/ }).click()
+  await expect(page.getByRole('button', { name: 'Remove Example vulnerability dashboard 1.0.0' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: /^Keep Example/ })).toBeFocused()
+  await page.getByRole('button', { name: /^Remove Example.* now$/ }).click()
   await expect(page.getByText('Example vulnerability dashboard was removed.')).toBeVisible()
   await done(page)
   await expect(page.getByRole('tab', { name: 'Document' })).toHaveCount(0)

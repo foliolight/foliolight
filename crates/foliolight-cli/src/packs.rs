@@ -8,6 +8,7 @@ use crate::output::{Outcome, code};
 use clap::{Args, Subcommand};
 use foliolight_core::pack::{MANIFEST, Trust};
 use foliolight_core::pack_folder::{Checked, Reason, Refusal, SIGNATURE, SUMS, gather, sha256};
+use foliolight_core::paths::read_small;
 use foliolight_core::trust::read_key;
 use foliolight_service::Failure;
 use foliolight_service::packs::{self, describe};
@@ -93,6 +94,11 @@ fn fail(outcome: &mut Outcome, failure: &Failure, at: &str) {
         ),
         "no-pack" => (code::NOT_FOUND, "NO_PACK", "No such pack is installed."),
         "no-key" => (code::NOT_FOUND, "NO_KEY", "No such key is trusted."),
+        "key-no-match" => (
+            code::MISMATCH,
+            "KEY_MISMATCH",
+            "This pack is not signed with that key. Nothing was installed, and the key is not trusted.",
+        ),
         "key-unreadable" => (
             code::INVALID,
             "INVALID_KEY",
@@ -134,12 +140,15 @@ fn refuse(outcome: &mut Outcome, refusal: &Refusal, at: &str) {
 }
 
 fn why(checked: &Checked) -> String {
-    let publisher = &checked.pack.publisher;
     match checked.reason {
-        Reason::Signed => format!("Signature verified: {publisher}."),
+        // The name a key is trusted for, and not what the pack calls itself.
+        Reason::Signed => format!("Signature verified: {}.", checked.publisher()),
         Reason::Pinned => "Approved by its hash.".to_owned(),
         Reason::NoSignature => "Not signed. Nothing vouches for who made it.".to_owned(),
-        Reason::UnknownKey => "Signed, but not with a key that is trusted here.".to_owned(),
+        Reason::UnknownKey => {
+            "It has a signature, but not by a key that is trusted here for this publisher."
+                .to_owned()
+        }
         Reason::RevokedKey => "Signed with a key that is no longer trusted.".to_owned(),
     }
 }
@@ -159,20 +168,34 @@ pub fn run(setup: &Setup, command: &Pack) -> Outcome {
     }
 }
 
+/// Where packs and keys are changed.
 fn data(setup: &Setup) -> Option<&Path> {
     setup.folders.data.as_deref()
+}
+
+/// Look at a folder, or say in the outcome why it cannot be used.
+fn look(outcome: &mut Outcome, setup: &Setup, folder: &Path) -> Option<Checked> {
+    let shown = folder.display().to_string();
+    match packs::look(folder, &setup.settings, setup.folders.readable()) {
+        Ok(Ok(checked)) => return Some(checked),
+        Ok(Err(refusal)) => refuse(outcome, &refusal, &shown),
+        Err(failure) => fail(outcome, &failure, &shown),
+    }
+    None
 }
 
 fn validate(setup: &Setup, folder: &Path) -> Outcome {
     let mut outcome = Outcome::new("pack validate");
     let shown = folder.display().to_string();
-    match packs::look(folder, &setup.settings, data(setup)) {
-        Ok(checked) => {
-            outcome.line(format!("{}: no mistakes found", title(&checked)));
-            outcome.line(why(&checked));
-            outcome.data = describe(&checked);
-        }
-        Err(refusal) => refuse(&mut outcome, &refusal, &shown),
+    let Some(checked) = look(&mut outcome, setup, folder) else {
+        return outcome;
+    };
+    outcome.data = describe(&checked);
+    if checked.reason == Reason::RevokedKey {
+        outcome.fail(code::MISMATCH, "KEY_REVOKED", why(&checked), &shown);
+    } else {
+        outcome.line(format!("{}: no mistakes found", title(&checked)));
+        outcome.line(why(&checked));
     }
     outcome
 }
@@ -226,23 +249,24 @@ fn hash(folder: &Path) -> Outcome {
 fn install(setup: &Setup, args: &Install) -> Outcome {
     let mut outcome = Outcome::new("pack install");
     let shown = args.folder.display().to_string();
-    let checked = match packs::look(&args.folder, &setup.settings, data(setup)) {
-        Ok(checked) => checked,
-        Err(refusal) => {
-            refuse(&mut outcome, &refusal, &shown);
-            return outcome;
-        }
+    let Some(checked) = look(&mut outcome, setup, &args.folder) else {
+        return outcome;
     };
+    let mut key = None;
     if let Some(file) = &args.trust_key {
-        let publisher = checked.pack.id.split('/').next().unwrap_or_default();
-        if !add_key(setup, &mut outcome, file, publisher) {
+        key = key_in(&mut outcome, file);
+        if key.is_none() {
             return outcome;
         }
     }
     let sums = Some(checked.sums.as_str());
     let allow = args.allow_unsigned;
-    match packs::install(&args.folder, &setup.settings, data(setup), allow, sums) {
+    let (settings, key) = (&setup.settings, key.as_deref());
+    match packs::install(&args.folder, settings, data(setup), allow, sums, key) {
         Ok(done) => {
+            if let (Some(_), Some(id)) = (key, &done.signer) {
+                outcome.line(format!("Trusting key {id} for {}", done.publisher()));
+            }
             outcome.line(why(&done));
             outcome.line(format!("Installed {}", title(&done)));
             outcome.data = describe(&done);
@@ -269,7 +293,7 @@ fn list(setup: &Setup) -> Outcome {
         ));
     }
     let mut all: Vec<Value> = bundled;
-    for found in packs::find(&setup.settings, data(setup)) {
+    for found in packs::find(&setup.settings, setup.folders.readable()) {
         let place = found.path.display().to_string();
         let mut value = match &found.result {
             Ok(checked) => {
@@ -304,9 +328,13 @@ fn list(setup: &Setup) -> Outcome {
 
 fn verify(setup: &Setup, id: Option<&str>) -> Outcome {
     let mut outcome = Outcome::new("pack verify");
+    if let Err(failure) = packs::trusted(&setup.settings, setup.folders.readable()) {
+        fail(&mut outcome, &failure, "");
+        return outcome;
+    }
     let mut checked_all = Vec::new();
     let mut seen = 0;
-    for found in packs::find(&setup.settings, data(setup)) {
+    for found in packs::find(&setup.settings, setup.folders.readable()) {
         // A damaged pack may not say who it is, but its folder does.
         let is_it = |id: &str| match &found.result {
             Ok(checked) => checked.pack.id == id,
@@ -323,7 +351,12 @@ fn verify(setup: &Setup, id: Option<&str>) -> Outcome {
                 if checked.pack.trust != Trust::Unsigned {
                     outcome.line(format!("  {}", why(checked)));
                 } else if checked.reason != Reason::RevokedKey {
-                    outcome.warn("PACK_UNSIGNED", &why(checked), &place);
+                    if found.installed && !setup.settings.trust.allow_unsigned {
+                        let message = "Your organization allows only signed or approved packs.";
+                        outcome.fail(code::DENIED, "DENIED_BY_POLICY", message, &place);
+                    } else {
+                        outcome.warn("PACK_UNSIGNED", &why(checked), &place);
+                    }
                 }
                 if checked.reason == Reason::RevokedKey {
                     outcome.fail(code::MISMATCH, "KEY_REVOKED", why(checked), &place);
@@ -355,14 +388,13 @@ fn remove(setup: &Setup, id: &str, version: Option<&str>) -> Outcome {
     outcome
 }
 
-/// Whether the key is trusted now.
-fn add_key(setup: &Setup, outcome: &mut Outcome, file: &Path, publisher: &str) -> bool {
+/// The key in a file, or why there is none.
+fn key_in(outcome: &mut Outcome, file: &Path) -> Option<String> {
     let shown = file.display().to_string();
-    let small = file
-        .metadata()
-        .is_ok_and(|m| m.is_file() && m.len() < 10_000);
-    let text = small.then(|| std::fs::read_to_string(file).ok()).flatten();
-    let Some(key) = text.as_deref().and_then(read_key) else {
+    let text = read_small(file, 10_000).ok();
+    let text = text.and_then(|bytes| String::from_utf8(bytes).ok());
+    let key = text.as_deref().and_then(read_key);
+    if key.is_none() {
         if file.exists() {
             fail(outcome, &Failure::new("key-unreadable"), &shown);
         } else {
@@ -373,18 +405,21 @@ fn add_key(setup: &Setup, outcome: &mut Outcome, file: &Path, publisher: &str) -
                 &shown,
             );
         }
-        return false;
+    }
+    key
+}
+
+fn add_key(setup: &Setup, outcome: &mut Outcome, file: &Path, publisher: &str) {
+    let shown = file.display().to_string();
+    let Some(key) = key_in(outcome, file) else {
+        return;
     };
     match packs::add_key(&key, publisher, &setup.settings, data(setup)) {
         Ok(id) => {
             outcome.line(format!("Trusting key {id} for {publisher}"));
             outcome.data = json!({"keyId": id, "publisher": publisher});
-            true
         }
-        Err(failure) => {
-            fail(outcome, &failure, &shown);
-            false
-        }
+        Err(failure) => fail(outcome, &failure, &shown),
     }
 }
 

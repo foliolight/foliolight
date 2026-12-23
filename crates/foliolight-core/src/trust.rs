@@ -4,6 +4,7 @@
 //! Who may vouch for a pack: publishers' keys, and packs approved by hash.
 
 use crate::pack::read_value;
+use crate::paths::read_small;
 use crate::yaml_write::to_yaml;
 use minisign_verify::{PublicKey, Signature};
 use serde::{Deserialize, Serialize};
@@ -34,12 +35,26 @@ pub struct Key {
     pub status: KeyStatus,
 }
 
+impl Key {
+    /// The same key for the same publisher, whatever became of it.
+    pub fn is(&self, other: &Self) -> bool {
+        self.publisher == other.publisher
+            && self.key_id == other.key_id
+            && self.public_key == other.public_key
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Pinned {
     pub id: String,
     pub version: String,
     /// The SHA-256 of the pack's list of hashes.
     pub sha256sums: String,
+    /// The key its signature named when it was approved. If that key is
+    /// withdrawn the approval ends, also when the signature was deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,13 +78,25 @@ pub enum Verdict {
     Unreadable,
 }
 
-/// The ID minisign prints for a key: eight bytes, last one first.
+/// The ID minisign prints for a key.
 pub fn key_id(public_key: &str) -> Option<String> {
     PublicKey::from_base64(public_key).ok()?;
+    id_in(public_key)
+}
+
+/// The ID of the key a signature says it was made with.
+pub fn signer(signature: &str) -> Option<String> {
+    Signature::decode(signature).ok()?;
+    id_in(signature.lines().nth(1)?.trim())
+}
+
+/// Keys and signatures both begin with two bytes for the kind and eight for
+/// the ID, last one first.
+fn id_in(text: &str) -> Option<String> {
     let mut bits = 0u32;
     let mut count = 0;
     let mut bytes = Vec::new();
-    for c in public_key.bytes().take(16) {
+    for c in text.bytes().take(16) {
         let value = match c {
             b'A'..=b'Z' => c - b'A',
             b'a'..=b'z' => c - b'a' + 26,
@@ -104,12 +131,11 @@ pub fn read_key(text: &str) -> Option<String> {
 /// When there is something that cannot be read as a trust store.
 #[allow(clippy::result_unit_err)]
 pub fn load(path: &Path, most: u64) -> Result<TrustStore, ()> {
-    match path.metadata() {
+    let bytes = match read_small(path, most) {
+        Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(TrustStore::default()),
-        Ok(meta) if meta.is_file() && meta.len() <= most => {}
-        _ => return Err(()),
-    }
-    let bytes = std::fs::read(path).map_err(|_| ())?;
+        Err(_) => return Err(()),
+    };
     let value = read_value(FILE, &bytes).map_err(|_| ())?;
     TrustStore::read(&value).ok_or(())
 }
@@ -140,7 +166,7 @@ impl TrustStore {
     #[must_use]
     pub fn and(mut self, other: Self) -> Self {
         for key in other.keys {
-            let same = |k: &&mut Key| k.key_id == key.key_id && k.publisher == key.publisher;
+            let same = |k: &&mut Key| k.is(&key);
             match self.keys.iter_mut().find(same) {
                 Some(known) if key.status == KeyStatus::Revoked => known.status = key.status,
                 Some(_) => {}
@@ -155,32 +181,39 @@ impl TrustStore {
         self
     }
 
-    pub fn is_pinned(&self, id: &str, version: &str, sums: &str) -> bool {
+    /// The approval of this exact pack.
+    pub fn pin(&self, id: &str, version: &str, sums: &str) -> Option<&Pinned> {
         self.pinned_packs
             .iter()
-            .any(|p| p.id == id && p.version == version && p.sha256sums.eq_ignore_ascii_case(sums))
+            .find(|p| p.id == id && p.version == version && p.sha256sums.eq_ignore_ascii_case(sums))
+    }
+
+    /// Whether a key was withdrawn, for any publisher.
+    pub fn is_revoked(&self, key_id: &str) -> bool {
+        let mut keys = self.keys.iter();
+        keys.any(|k| k.key_id == key_id && k.status == KeyStatus::Revoked)
     }
 
     /// Whether `signature` over `content` is by a key trusted for `publisher`.
     pub fn verify(&self, publisher: &str, content: &[u8], signature: &str) -> Verdict {
-        let Ok(signature) = Signature::decode(signature) else {
+        let (Ok(decoded), Some(signer)) = (Signature::decode(signature), signer(signature)) else {
             return Verdict::Unreadable;
         };
+        // Also when it does not fit the key. Damaging a signature must not
+        // turn a withdrawn key into one that is only unknown.
+        if self.is_revoked(&signer) {
+            return Verdict::Revoked;
+        }
         let mut verdict = Verdict::UnknownKey;
-        for key in &self.keys {
-            let Ok(public) = PublicKey::from_base64(&key.public_key) else {
-                continue;
-            };
-            let found = public.verify(content, &signature, false);
-            let revoked = key.status == KeyStatus::Revoked;
-            match found {
-                Ok(()) if revoked => return Verdict::Revoked,
-                Ok(()) if key.publisher == publisher => verdict = Verdict::Trusted,
-                Ok(()) => {}
-                Err(minisign_verify::Error::UnexpectedKeyId) => {}
+        // Two keys can have the same ID, so all of them are tried.
+        for key in self.keys.iter().filter(|k| k.key_id == signer) {
+            let fits = PublicKey::from_base64(&key.public_key)
+                .is_ok_and(|public| public.verify(content, &decoded, false).is_ok());
+            match (fits, key.publisher == publisher) {
+                (true, true) => return Verdict::Trusted,
                 // The signature names this key, and does not fit it.
-                Err(_) if !revoked && key.publisher == publisher => return Verdict::Broken,
-                Err(_) => {}
+                (false, true) => verdict = Verdict::Broken,
+                _ => {}
             }
         }
         verdict

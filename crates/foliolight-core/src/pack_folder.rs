@@ -5,9 +5,10 @@
 //! used: names, kinds and sizes of files, their hashes, and who signed them.
 
 use crate::condition::Mistake;
+use crate::detect::SchemaSet;
 use crate::pack::{self, Files, MANIFEST, Pack, Trust};
 use crate::paths::segments;
-use crate::trust::{TrustStore, Verdict};
+use crate::trust::{self, TrustStore, Verdict};
 use crate::view;
 use semver::{Version, VersionReq};
 use serde_json::Value;
@@ -46,6 +47,16 @@ pub struct Checked {
     /// The SHA-256 of its list of hashes, which names this exact pack.
     pub sums: String,
     pub files: BTreeMap<String, Vec<u8>>,
+    /// The key its signature says it was made with, trusted or not.
+    pub signer: Option<String>,
+}
+
+impl Checked {
+    /// The part of its id that keys are trusted for. The name of the
+    /// publisher is only what the pack says.
+    pub fn publisher(&self) -> &str {
+        self.pack.id.split('/').next().unwrap_or("")
+    }
 }
 
 /// Why a pack was turned away.
@@ -258,17 +269,30 @@ pub fn check(
     let files = gather(folder)?;
     let sums = compare(&files)?;
     let borrowed: Files<'_> = files.iter().map(|(n, b)| (n.clone(), &b[..])).collect();
+    let mut pack = pack::read(&borrowed, Trust::Unsigned).map_err(Refusal::Invalid)?;
+    let views: BTreeSet<&str> = pack.view_files().map(|(name, _)| name).collect();
     for (name, bytes) in &borrowed {
         // Published structures can be larger than a view.
-        let is_view = name.contains(".view.") || name == MANIFEST;
+        let is_view = views.contains(name.as_str()) || name == MANIFEST;
         if is_view && bytes.len() as u64 > MAX_VIEW {
             return Err(invalid(name, "This file can be at most 1 MB."));
         }
     }
-    let mut pack = pack::read(&borrowed, Trust::Unsigned).map_err(Refusal::Invalid)?;
     let manifest = borrowed.get(MANIFEST).copied().unwrap_or_default();
     let manifest = pack::read_value(MANIFEST, manifest).map_err(|m| Refusal::Invalid(vec![m]))?;
     let mut mistakes = check_manifest(&manifest, app);
+    let mut structures = SchemaSet::default();
+    for structure in pack.structures() {
+        structures.add(structure.clone());
+    }
+    for (i, format) in pack.formats.iter().enumerate() {
+        let known = structures.format(&format.schema_id, &format.id, &format.name);
+        if known.is_none() {
+            let at = format!("{MANIFEST}/formats/{i}/file");
+            let message = "Foliolight cannot recognize files by this. It has to be a .json file that lists its top-level fields.";
+            mistakes.push(mistake(&at, message));
+        }
+    }
     let own: Vec<&Value> = pack.views().chain(others.iter().copied()).collect();
     let mut ids = BTreeSet::new();
     for (file, value) in pack.view_files() {
@@ -290,6 +314,7 @@ pub fn check(
     let publisher = pack.id.split('/').next().unwrap_or("");
     let signature = files.get(SIGNATURE);
     let signature = signature.map(|s| String::from_utf8_lossy(s));
+    let signer = signature.as_deref().and_then(trust::signer);
     let verdict = signature.map(|s| store.verify(publisher, list, &s));
     let reason = match verdict {
         Some(Verdict::Broken) => {
@@ -303,9 +328,16 @@ pub fn check(
         Some(Verdict::Trusted) => Reason::Signed,
         // A withdrawn key outweighs an approval made before it.
         Some(Verdict::Revoked) => Reason::RevokedKey,
-        _ if store.is_pinned(&pack.id, &pack.version.to_string(), &sums) => Reason::Pinned,
-        Some(Verdict::UnknownKey) => Reason::UnknownKey,
-        None => Reason::NoSignature,
+        Some(Verdict::UnknownKey) | None => {
+            match store.pin(&pack.id, &pack.version.to_string(), &sums) {
+                Some(pin) if pin.key_id.as_ref().is_some_and(|k| store.is_revoked(k)) => {
+                    Reason::RevokedKey
+                }
+                Some(_) => Reason::Pinned,
+                None if signer.is_some() => Reason::UnknownKey,
+                None => Reason::NoSignature,
+            }
+        }
     };
     pack.trust = match reason {
         Reason::Signed => Trust::Signed,
@@ -317,5 +349,6 @@ pub fn check(
         reason,
         sums,
         files,
+        signer,
     })
 }

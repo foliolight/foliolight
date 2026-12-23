@@ -6,7 +6,7 @@
 #![allow(clippy::unwrap_used)]
 
 use foliolight_core::config::{self, Loaded};
-use foliolight_core::pack_folder::{SIGNATURE, SUMS, sha256};
+use foliolight_core::pack_folder::{Reason, SIGNATURE, SUMS, sha256};
 use foliolight_service::{Folders, Host, Service, packs, shelf};
 use minisign::{KeyAlgorithm, KeyPair};
 use serde_json::{Value, json};
@@ -130,8 +130,14 @@ impl App {
 
     fn install(&self, folder: &Path, allow: bool) -> Result<Value, String> {
         self.choose(folder);
-        self.ask("packLook", json!({}))?;
-        self.ask("packInstall", json!({"allowUnsigned": allow}))
+        let shown = self.ask("packLook", json!({}))?;
+        self.agree(&shown, allow)
+    }
+
+    /// Install the pack that was shown.
+    fn agree(&self, shown: &Value, allow: bool) -> Result<Value, String> {
+        let args = json!({"allowUnsigned": allow, "sha256sums": shown["sha256sums"]});
+        self.ask("packInstall", args)
     }
 
     fn listed(&self) -> Vec<String> {
@@ -192,15 +198,98 @@ fn a_pack_changed_after_it_was_shown_is_not_installed() {
     let from = app.dir.path().join("a");
     pack(&from, "scans", "1.0.0", "scan");
     app.choose(&from);
-    app.ask("packLook", json!({})).unwrap();
+    let shown = app.ask("packLook", json!({})).unwrap();
     pack(&from, "scans", "1.0.0", "other");
-    let args = json!({"allowUnsigned": true});
-    assert_eq!(
-        app.ask("packInstall", args.clone()).unwrap_err(),
-        "pack-changed"
-    );
+    assert_eq!(app.agree(&shown, true).unwrap_err(), "pack-changed");
     // And what was shown is used up.
-    assert_eq!(app.ask("packInstall", args).unwrap_err(), "no-pack");
+    assert_eq!(app.agree(&shown, true).unwrap_err(), "pack-changed");
+    // Looking at another pack does not turn an old yes into one for it.
+    let other = app.ask("packLook", json!({})).unwrap();
+    assert_eq!(app.agree(&shown, true).unwrap_err(), "pack-changed");
+    app.ask("packLook", json!({})).unwrap();
+    app.agree(&other, true).unwrap();
+}
+
+#[test]
+fn a_signature_added_later_is_kept_with_the_installed_copy() {
+    let app = start(None);
+    let from = app.dir.path().join("a");
+    pack(&from, "scans", "1.0.0", "scan");
+    app.install(&from, true).unwrap();
+    let key = sign(&from);
+    let (data, set) = (app.data(), app.settings());
+    packs::add_key(&key, "example-publisher", &set, Some(&data)).unwrap();
+    app.install(&from, false).unwrap();
+    let answer = app.ask("packs", json!({})).unwrap();
+    assert_eq!(answer["packs"][0]["trust"], "signed");
+    assert_eq!(answer["packs"][0]["namespace"], "example-publisher");
+}
+
+#[test]
+fn an_approved_pack_ends_with_its_key_even_without_the_signature() {
+    let app = start(None);
+    let from = app.dir.path().join("a");
+    pack(&from, "scans", "1.0.0", "scan");
+    let key = sign(&from);
+    let (data, set) = (app.data(), app.settings());
+    let data = Some(data.as_path());
+    let approved = packs::pin(&from, &set, data).unwrap();
+    assert_eq!(approved.reason, Reason::Pinned);
+    app.install(&from, false).unwrap();
+    let id = packs::add_key(&key, "example-publisher", &set, data).unwrap();
+    packs::revoke_key(&id, &set, data).unwrap();
+    // Once more leaves no second entry.
+    packs::revoke_key(&id, &set, data).unwrap();
+    assert_eq!(packs::own_trust(data).unwrap().keys.len(), 1);
+    fs::remove_file(from.join("SHA256SUMS.minisig")).unwrap();
+    assert_eq!(app.install(&from, true).unwrap_err(), "pack-revoked");
+    let refused = packs::pin(&from, &set, data).unwrap_err();
+    assert_eq!(refused.code, "pack-revoked");
+    let other = packs::add_key(&key, "another", &set, data).unwrap_err();
+    assert_eq!(other.code, "key-revoked");
+}
+
+#[test]
+fn no_pack_is_used_when_the_list_of_keys_cannot_be_read() {
+    let app = start(None);
+    let from = app.dir.path().join("a");
+    pack(&from, "scans", "1.0.0", "scan");
+    app.install(&from, true).unwrap();
+    fs::write(app.data().join("trust.yaml"), "keys: [").unwrap();
+    assert!(!app.has_view("example-publisher/scan"));
+    assert_eq!(app.listed(), ["Example scans 1.0.0 not used"]);
+    assert_eq!(app.install(&from, true).unwrap_err(), "trust-unreadable");
+}
+
+#[test]
+fn a_key_is_trusted_only_when_the_pack_is_signed_with_it() {
+    let app = start(None);
+    let (a, b) = (app.dir.path().join("a"), app.dir.path().join("b"));
+    pack(&a, "one", "1.0.0", "one");
+    pack(&b, "two", "1.0.0", "two");
+    let (key, other) = (sign(&a), sign(&b));
+    let (data, set) = (app.data(), app.settings());
+    let data = Some(data.as_path());
+    let install = |from, key: &str| packs::install(from, &set, data, true, None, Some(key));
+    assert_eq!(install(&a, &other).unwrap_err().code, "key-no-match");
+    assert!(packs::own_trust(data).unwrap().keys.is_empty());
+    assert!(app.listed().is_empty());
+    install(&a, &key).unwrap();
+    assert_eq!(packs::own_trust(data).unwrap().keys.len(), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn removing_a_pack_never_follows_a_link() {
+    let app = start(None);
+    let away = app.dir.path().join("away");
+    fs::create_dir_all(away.join("1.0.0")).unwrap();
+    let publisher = app.data().join("packs/example-publisher");
+    fs::create_dir_all(&publisher).unwrap();
+    std::os::unix::fs::symlink(&away, publisher.join("scans")).unwrap();
+    let which = json!({"id": "example-publisher/scans", "version": "1.0.0"});
+    assert_eq!(app.ask("packRemove", which).unwrap_err(), "no-pack");
+    assert!(away.join("1.0.0").exists());
 }
 
 #[test]
@@ -280,12 +369,13 @@ fn a_shared_folder_offers_packs_but_does_not_decide() {
     let expected = ["Example plain 1.0.0 not used", "Example signed 1.0.0 used"];
     assert_eq!(app.listed(), expected);
     assert!(!app.has_view("example-publisher/plain"));
-    let which = json!({"pack": {"id": "example-publisher/plain", "version": "1.0.0"}});
-    app.ask("packLook", which).unwrap();
-    app.ask("packInstall", json!({"allowUnsigned": true}))
-        .unwrap();
+    let answer = app.ask("packs", json!({})).unwrap();
+    let which = json!({"pack": {"sha256sums": answer["packs"][0]["sha256sums"]}});
+    let shown = app.ask("packLook", which).unwrap();
+    app.agree(&shown, true).unwrap();
     assert!(app.has_view("example-publisher/plain"));
-    app.ask("packFolderRemove", json!({"index": 0})).unwrap();
+    app.ask("packFolderRemove", json!({"path": shared}))
+        .unwrap();
     assert_eq!(app.listed(), ["Example plain 1.0.0 used"]);
 }
 
@@ -323,7 +413,7 @@ pinnedPacks:
     );
     let set = app.settings();
     assert!(set.problems.is_empty(), "{:?}", set.problems);
-    let done = packs::install(&from, &set, Some(&app.data()), false, None).unwrap();
+    let done = packs::install(&from, &set, Some(&app.data()), false, None, None).unwrap();
     assert_eq!(done.pack.trust, foliolight_core::pack::Trust::Pinned);
     assert!(app.has_view("example-publisher/scan"));
 }

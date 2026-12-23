@@ -22,7 +22,13 @@ pub struct Folders {
 impl Folders {
     /// Settings and policy. Policy counts even with nowhere to save settings.
     pub fn load(&self) -> Loaded {
-        load(self.data.as_deref().or(self.fixed.as_deref()), &self.policy)
+        load(self.readable(), &self.policy)
+    }
+
+    /// Where to read packs, keys and own views from. In a portable folder
+    /// that cannot be written to they still count.
+    pub fn readable(&self) -> Option<&Path> {
+        self.data.as_deref().or(self.fixed.as_deref())
     }
 }
 

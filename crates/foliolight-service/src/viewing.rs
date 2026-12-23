@@ -424,7 +424,7 @@ impl Service {
             (state.settings.clone(), state.shelf_changes)
         };
         // Not while holding the lock: packs may be on a slow network share.
-        let shelf = Arc::new(shelf::build(&settings, self.folders.data.as_deref()));
+        let shelf = Arc::new(shelf::build(&settings, self.folders.readable()));
         let mut state = self.state();
         if state.shelf_changes == changes {
             state.shelf = Some(Arc::clone(&shelf));

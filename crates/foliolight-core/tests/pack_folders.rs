@@ -261,6 +261,16 @@ fn a_signature_counts_only_with_a_trusted_key_of_that_publisher() {
     assert_eq!(with(&other), (Trust::Unsigned, Reason::UnknownKey));
     let mut withdrawn = trusting(&pair, "example-publisher", KeyStatus::Revoked);
     assert_eq!(with(&withdrawn), (Trust::Unsigned, Reason::RevokedKey));
+    // Nor does damage to the signature turn it into one that is only unknown.
+    let at = dir.path().join("SHA256SUMS.minisig");
+    let text = fs::read_to_string(&at).unwrap();
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    // Past the ID of the key, in the signature itself.
+    let new = if &lines[1][40..41] == "A" { "B" } else { "A" };
+    lines[1].replace_range(40..41, new);
+    fs::write(&at, lines.join("\n")).unwrap();
+    assert_eq!(with(&withdrawn), (Trust::Unsigned, Reason::RevokedKey));
+    fs::write(&at, text).unwrap();
     // An approval by hash does not bring a withdrawn key back.
     withdrawn.pinned_packs = own_pin(dir.path());
     assert_eq!(with(&withdrawn), (Trust::Unsigned, Reason::RevokedKey));
@@ -271,6 +281,7 @@ fn own_pin(folder: &Path) -> Vec<Pinned> {
         id: "example-publisher/scans".into(),
         version: "1.2.0".into(),
         sha256sums: sha256(&fs::read(folder.join(SUMS)).unwrap()),
+        key_id: None,
     }]
 }
 
@@ -331,6 +342,32 @@ fn a_trust_store_comes_back_as_saved_and_mistakes_add_no_trust() {
     assert_eq!(read_key(&file), Some(store.keys[0].public_key.clone()));
     assert_eq!(read_key("not a key"), None);
     // A key withdrawn by the administrator stays withdrawn.
-    let both = store.and(trusting(&pair, "example-publisher", KeyStatus::Revoked));
-    assert_eq!(both.keys[0].status, KeyStatus::Revoked);
+    let withdrawn = trusting(&pair, "example-publisher", KeyStatus::Revoked);
+    let both = withdrawn.clone().and(store.clone());
+    assert_eq!(both, withdrawn);
+    assert_eq!(store.and(withdrawn.clone()), withdrawn);
+}
+
+#[test]
+fn a_view_is_limited_whatever_its_name_and_a_format_has_to_work() {
+    let dir = tempfile::tempdir().unwrap();
+    good(dir.path());
+    let manifest = MANIFEST.replace("schemas/scan.view.yaml", "schemas/scan.yaml");
+    write(dir.path(), "pack.yaml", &manifest);
+    fs::remove_file(dir.path().join("schemas/scan.view.yaml")).unwrap();
+    let large = format!("{VIEW}\n# {}\n", "x".repeat(1024 * 1024));
+    write(dir.path(), "schemas/scan.yaml", &large);
+    list(dir.path(), &["pack.yaml", "schemas/scan.yaml"]);
+    assert!(refused(dir.path()).contains("1 MB"));
+
+    let dir = tempfile::tempdir().unwrap();
+    good(dir.path());
+    let format = "formats:\n  - {id: scans, name: Scans, file: scans.yaml}\n";
+    write(dir.path(), "pack.yaml", &format!("{MANIFEST}{format}"));
+    write(dir.path(), "scans.yaml", "$id: https://example.com/scans\n");
+    list(
+        dir.path(),
+        &["pack.yaml", "schemas/scan.view.yaml", "scans.yaml"],
+    );
+    assert!(refused(dir.path()).contains("formats/0/file"));
 }
