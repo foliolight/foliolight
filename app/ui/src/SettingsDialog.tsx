@@ -6,6 +6,7 @@ import { asProblem, call } from './api'
 import { ArrowCounterClockwiseIcon, LockIcon, MinusIcon, PlusIcon, TrashIcon } from './icons'
 import { Dialog, IconButton, Status } from './parts'
 import type { About, Library, Theme } from './types'
+import { useAnswer } from './useAnswer'
 import { failureText } from './words'
 
 const THEMES: [Theme, string][] = [
@@ -63,6 +64,63 @@ function LibraryRow(props: { library: Library; run: (command: string, args: obje
         </button>
       )}
     </li>
+  )
+}
+
+interface OwnView {
+  id: string
+  file: string
+  name: string
+  problem: string | null
+}
+
+/** The views made on this computer. */
+function OwnViews({ run }: { run: (command: string, args: object) => Promise<void> }) {
+  const [again, setAgain] = useState(0)
+  const [asking, setAsking] = useState<string | null>(null)
+  const { value } = useAnswer<OwnView[]>('ownViews', { again })
+  if (!value || value.length === 0) return null
+  const remove = async (view: string) => {
+    await run('removeView', { view })
+    setAsking(null)
+    setAgain((n) => n + 1)
+  }
+  return (
+    <fieldset>
+      <legend>Your views</legend>
+      <ul className="libraries">
+        {value.map((view) => (
+          <li key={view.file}>
+            <p>{view.name || view.file}</p>
+            <p className="quiet path">{view.id || view.file}</p>
+            {view.problem && <Status tone="warning">{`This view cannot be used: ${view.problem}`}</Status>}
+            {asking === view.file ? (
+              <div className="actions">
+                <p>Delete this view? Folders that use it go back to having none.</p>
+                <button type="button" className="button danger" onClick={() => void remove(view.id)}>
+                  Delete
+                </button>
+                <button type="button" className="button" onClick={() => setAsking(null)}>
+                  Keep
+                </button>
+              </div>
+            ) : (
+              view.id && (
+                <button
+                  type="button"
+                  className="button small"
+                  aria-label={`Delete the view ${view.name}`}
+                  onClick={() => setAsking(view.file)}
+                >
+                  <TrashIcon aria-hidden />
+                  Delete
+                </button>
+              )
+            )}
+          </li>
+        ))}
+      </ul>
+    </fieldset>
   )
 }
 
@@ -230,6 +288,7 @@ export function SettingsDialog(props: {
           </ul>
         </fieldset>
       )}
+      <OwnViews run={run} />
       <p className="quiet">{`Foliolight ${about.version}${about.portable ? ', portable' : ''}`}</p>
     </Dialog>
   )

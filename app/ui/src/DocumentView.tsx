@@ -275,10 +275,11 @@ export function DocumentView(props: {
 export function RecordPanel(props: {
   session: number
   chosen: Chosen
-  onShowSource: (line: number) => void
-  onShowOutline: (address: string) => void
+  /** Null while a view is being built, when only the document shows. */
+  onShowSource: ((line: number) => void) | null
+  onShowOutline: ((address: string) => void) | null
 }) {
-  const { session, chosen } = props
+  const { session, chosen, onShowSource, onShowOutline } = props
   const answer = useAnswer<RecordAnswer>('record', { session, ...chosen })
   const record = answer.value
   if (answer.problem) {
@@ -294,12 +295,16 @@ export function RecordPanel(props: {
     <div className="details" aria-busy={answer.old}>
       <h3>{title}</h3>
       <div className="actions">
-        <button type="button" className="button small" onClick={() => props.onShowOutline(record.address)}>
-          Show in outline
-        </button>
-        <button type="button" className="button small" onClick={() => props.onShowSource(record.line)}>
-          Show in source
-        </button>
+        {onShowOutline && (
+          <button type="button" className="button small" onClick={() => onShowOutline(record.address)}>
+            Show in outline
+          </button>
+        )}
+        {onShowSource && (
+          <button type="button" className="button small" onClick={() => onShowSource(record.line)}>
+            Show in source
+          </button>
+        )}
       </div>
       <FieldList fields={record.fields} />
     </div>

@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { Attachment } from './Attachment'
+import type { Building } from './Builder'
 import { DetailsPanel } from './DetailsPanel'
 import { RecordPanel, type Chosen } from './DocumentView'
 import { HelpDialog } from './HelpDialog'
@@ -120,6 +121,8 @@ function OpenDocument(props: {
   onChoose: (chosen: Chosen | null) => void
   outlinePlace: { address: string; ask: number } | null
   onBound: () => void
+  building: Building | null
+  onBuilding: (building: Building | null) => void
 }) {
   const [asked, setAsked] = useState({ download: false, again: 0 })
   const opened = useSession(props.place, asked.download, asked.again)
@@ -153,6 +156,9 @@ export function App() {
   const [pending, setPending] = useState<{ library: string; found: Pending } | null>(null)
   const [reviewing, setReviewing] = useState(false)
   const [review, setReview] = useState<{ library: string; job: number } | null>(null)
+  const [building, setBuilding] = useState<Building | null>(null)
+  // The file opened next is a sample for a new view.
+  const buildNext = useRef(false)
   const findRef = useRef<HTMLInputElement>(null)
   const filterRef = useRef<HTMLInputElement>(null)
   const goToRef = useRef<HTMLInputElement>(null)
@@ -219,6 +225,8 @@ export function App() {
     setSourceLine(null)
     setStatus(null)
     setHashOpen(false)
+    setBuilding(buildNext.current ? { from: null, add: false } : null)
+    buildNext.current = false
   }, [shown])
 
   const chooseLibrary = useCallback(async () => {
@@ -263,7 +271,7 @@ export function App() {
   const session = status?.session ?? null
   const links = useMemo<Links | null>(
     () =>
-      session === null
+      session === null || building
         ? null
         : {
             session,
@@ -274,12 +282,15 @@ export function App() {
             },
             showFile: (library, path) => show({ library, path, attachment: !isDocument(path) }),
           },
-    [session, show],
+    [building, session, show],
   )
 
+  // Another file would throw away the view being made, so there is no way to
+  // one until the builder is closed. It also needs the room.
+  const busy = building !== null
   const libraryFits = layout === 'three-pane' || layout === 'two-pane'
-  const sideFits = layout === 'three-pane'
-  const libraryOpen = !!current && (libraryFits ? panels.library : drawer === 'library')
+  const sideFits = layout === 'three-pane' && !busy
+  const libraryOpen = !!current && !busy && (libraryFits ? panels.library : drawer === 'library')
   const inReview = reviewing && !!current
   const sideOpen = !inReview && !!shown && !shown.attachment && (sideFits ? panels.side : drawer === 'side')
   const job = review && review.library === currentId ? review.job : null
@@ -340,6 +351,11 @@ export function App() {
       if (document.querySelector('dialog[open]')) return
       const ctrl = event.ctrlKey || event.metaKey
       const key = event.key.toLowerCase()
+      if (busy && key !== 'f6' && key !== 'escape') {
+        // F5 would load the window again, and with it an empty builder.
+        if (key === 'f5' || (event.altKey && key.startsWith('arrow'))) event.preventDefault()
+        return
+      }
       const is = (k: string, shift = false) => ctrl && !event.altKey && key === k && event.shiftKey === shift
       if (is('o')) void chooseLibrary()
       else if (is('f')) focus(findRef)
@@ -370,7 +386,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [chooseLibrary, drawer, go, libraryOpen, toggle])
+  }, [busy, chooseLibrary, drawer, go, libraryOpen, toggle])
 
   const libraryMin = pixels(15, textScale)
   const sideMin = pixels(17.5, textScale)
@@ -386,13 +402,13 @@ export function App() {
     <LinksContext value={links}>
       <div className="shell" data-layout={layout}>
         <header className="toolbar" data-part>
-          {current && (
+          {current && !busy && (
             <IconButton label="Library" pressed={libraryOpen} onClick={() => toggle('library')}>
               <SidebarSimpleIcon aria-hidden />
             </IconButton>
           )}
           <span className="wordmark">Foliolight</span>
-          {current && (
+          {current && !busy && (
             <>
               <select
                 aria-label="Library"
@@ -410,7 +426,7 @@ export function App() {
               </IconButton>
             </>
           )}
-          {history.items.length > 0 && (
+          {history.items.length > 0 && !busy && (
             <>
               <IconButton label="Back" disabled={history.at <= 0} onClick={() => go(-1)}>
                 <ArrowLeftIcon aria-hidden />
@@ -494,6 +510,13 @@ export function App() {
                   show({ library: current.id, path, attachment: false })
                   setTab('outline')
                 }}
+                onBuild={(path) => {
+                  const place = { library: current.id, path, attachment: false }
+                  // Opening the file that is open already changes nothing.
+                  if (shown?.library === place.library && shown.path === path) setBuilding({ from: null, add: false })
+                  else buildNext.current = true
+                  show(place)
+                }}
               />
             )}
             {!inReview && shown?.attachment && <Attachment key={`${shown.library}/${shown.path}`} place={shown} />}
@@ -523,6 +546,8 @@ export function App() {
                 chosen={chosen}
                 onChoose={choose}
                 outlinePlace={outlinePlace}
+                building={building}
+                onBuilding={setBuilding}
               />
             )}
             {!inReview && !shown && (
@@ -589,11 +614,15 @@ export function App() {
                 <RecordPanel
                   session={status.session}
                   chosen={chosen}
-                  onShowSource={(line) => {
-                    showSource(line)
-                    setDrawer(null)
-                  }}
-                  onShowOutline={(address) => links?.showAddress(address)}
+                  onShowSource={
+                    busy
+                      ? null
+                      : (line) => {
+                          showSource(line)
+                          setDrawer(null)
+                        }
+                  }
+                  onShowOutline={links && ((address) => links.showAddress(address))}
                 />
               ) : (
                 <DetailsPanel

@@ -146,7 +146,7 @@ Fixed           ####################### 500   Not stated    #              7
 - Every tile, bar, slice, and number in a chart table can be selected. It opens the page that lists those records, filtered to match. Each filter shows as a chip with its own remove button, and **Show all records** clears them. On a tab that lists only some records, the button is **Clear filters** and returns to those.
 - **Show all as tables** turns every chart into a table, and the choice is remembered. Each chart also has its own button to switch, and an **Export** button that writes the numbers shown (see [export](export.md)). Ctrl+Shift+E exports the table or chart that has the focus.
 - A chart whose field the file does not have says "Not stated in any of N records".
-- Editing charts and **Chart this column** come with the view builder and are not built yet.
+- Charts are edited in the [view builder](#5-schema-builder). **Chart this column** is not built yet.
 
 Chart accessibility:
 
@@ -256,6 +256,16 @@ STRUCTURE (inferred)                      | PREVIEW
 | 5 Save | Name and ID, validation results with plain-language messages, save to user schemas, or export as a file for a pack. A "Show YAML" toggle shows the exact file. |
 
 Sensible defaults: if the user clicks Next through every step, the result is still a usable view.
+
+As built:
+
+- The builder takes the place of the document. The library and the ways to other files are hidden until it is closed, so a click cannot throw away work. Closing with changes asks first. Undo and redo cover every change.
+- The sample is the open file. The first step offers a draft from the file, a copy of a view made for it, or any other view. One's own view is changed in place.
+- Changes show in the preview after a short pause. While a view has a mistake, the last good preview stays, and the mistake is named with the labels on screen.
+- With little room, or large text, the preview and the editing side take turns.
+- What the editor cannot show, such as a rule with "any" or "not", is kept as it is and can be changed in the file.
+- Not built: links to other documents (8A), anchors for comments (Phase 5), and typing a new match or fit rule. Rules the draft found can be taken away.
+- Views made on this computer are listed in Settings, where they can be deleted.
 
 ## 6. Comments panel
 

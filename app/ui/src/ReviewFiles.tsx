@@ -93,6 +93,7 @@ function Row(props: {
   busy: boolean
   onDecide: (view: string | null) => void
   onOpen: (path: string) => void
+  onBuild: (path: string) => void
 }) {
   const { row, busy } = props
   const Heading = props.heading
@@ -178,6 +179,16 @@ function Row(props: {
                   Open a file
                 </button>
               )}
+              {row.status !== 'matches' && row.reason !== 'unreadable' && (
+                <button
+                  type="button"
+                  className="button small"
+                  aria-label={`Build a view from ${where}`}
+                  onClick={() => props.onBuild(row.path)}
+                >
+                  Build a view
+                </button>
+              )}
               <button
                 type="button"
                 className="button small"
@@ -208,6 +219,7 @@ export function ReviewFiles(props: {
   /** Leave a review with nothing left to decide. */
   onDone: () => void
   onOpen: (path: string) => void
+  onBuild: (path: string) => void
 }) {
   const { library, onJob, onChanged } = props
   const [state, setState] = useState<ReviewState | null>(null)
@@ -393,6 +405,7 @@ export function ReviewFiles(props: {
                   busy={running}
                   onDecide={(view) => void act('reviewDecide', { row: row.id, view })}
                   onOpen={props.onOpen}
+                  onBuild={props.onBuild}
                 />
               ))}
           </ul>

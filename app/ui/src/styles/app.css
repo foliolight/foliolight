@@ -2263,3 +2263,317 @@ button.bar-fill {
   margin: var(--space-2) var(--space-3);
   white-space: normal;
 }
+
+/* Building a view */
+
+.builder {
+  container: builder / inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.builder-head,
+.builder-foot {
+  align-items: center;
+  border-block: 1px solid var(--border-subtle);
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+}
+
+.builder-head {
+  justify-content: space-between;
+}
+
+.builder-tools {
+  align-items: center;
+  display: flex;
+  gap: var(--space-1);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  list-style: none;
+  padding: 0;
+}
+
+.steps button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  min-height: max(var(--control-height-sm), var(--target-min));
+  padding: 0 var(--space-3);
+}
+
+.steps button:hover {
+  background: var(--bg-surface-hover);
+}
+
+.steps button[aria-current='step'] {
+  background: var(--accent-selection-bg);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.builder-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  min-height: 0;
+}
+
+.builder-edit {
+  align-content: start;
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+.builder-edit h2 {
+  font-size: var(--font-size-lg);
+}
+
+.builder-edit h3 {
+  font-size: var(--font-size-md);
+}
+
+.builder-edit h4 {
+  font-size: var(--font-size-sm);
+}
+
+.builder-preview {
+  background: var(--bg-surface);
+  border-inline-start: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: auto;
+}
+
+.preview-note {
+  border-bottom: 1px solid var(--border-subtle);
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+}
+
+.builder-state {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.side-switch {
+  display: none;
+}
+
+/* In em, so larger text counts as a narrower window. */
+@container builder (max-width: 66em) {
+  .side-switch {
+    display: inline-flex;
+  }
+
+  .builder-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .builder-preview {
+    border-inline-start: 0;
+  }
+
+  [data-side='edit'] .builder-preview,
+  [data-side='preview'] .builder-edit {
+    display: none;
+  }
+}
+
+/* With little room everything scrolls together, and the buttons stay. */
+@container viewer (max-width: 66em) {
+  .builder {
+    flex: 1 0 auto;
+  }
+
+  .builder-edit,
+  .builder-preview {
+    overflow: visible;
+  }
+
+  .builder-foot {
+    background: var(--bg-surface);
+    bottom: 0;
+    position: sticky;
+    z-index: 1;
+  }
+}
+
+.notices[hidden] {
+  display: none;
+}
+
+.builder .field {
+  display: grid;
+  flex: 1 1 calc(9rem * var(--text-scale));
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.builder .field > select,
+.builder .field > input {
+  width: 100%;
+}
+
+.builder .check {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-height: var(--target-min);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.builder .check input {
+  flex: none;
+}
+
+.checks,
+.fields-row,
+.test,
+.row-head,
+.part-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.fields-row {
+  align-items: end;
+}
+
+.checks .check {
+  flex: 0 1 auto;
+}
+
+.row-head > input,
+.test > input {
+  flex: 1 1 calc(8rem * var(--text-scale));
+}
+
+.test > select {
+  flex: 1 1 calc(7rem * var(--text-scale));
+}
+
+.parts,
+.field-places,
+.rows,
+.cards-list,
+.rules {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+  padding: 0;
+}
+
+.parts .parts {
+  margin-top: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.cards-list > li {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--space-3);
+}
+
+.cards-list > li.fields-row {
+  display: flex;
+}
+
+.rows > li,
+.field-place {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.field-place .grow,
+.rows .grow {
+  flex: 1 1 calc(7rem * var(--text-scale));
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rows > li > input {
+  flex: 1 1 calc(7rem * var(--text-scale));
+}
+
+.part-more {
+  background: var(--bg-surface-subtle);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+}
+
+.builder-page,
+.tests {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+
+.builder-page > *,
+.tests > .test {
+  width: 100%;
+}
+
+.builder-page > .button,
+.cards-list > li > .button,
+.part-more > .button {
+  justify-self: start;
+  width: auto;
+}
+
+.moves {
+  display: inline-flex;
+}
+
+.icon-button[aria-disabled='true'] {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.yaml {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+
+.yaml pre {
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  max-height: 24rem;
+  overflow: auto;
+  padding: var(--space-3);
+  width: 100%;
+}

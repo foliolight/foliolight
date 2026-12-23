@@ -2,7 +2,7 @@
 
 Status: Draft v0.1. Responds to [issue #6](https://github.com/foliolight/foliolight/issues/6) and owner direction of 2026-11-20.
 
-Built so far: matching and suggestions, views saved for a folder, the fit check and its notices, and the structure check. The view builder is not built yet, so nothing here that opens it is offered, and **Review files** (3A) is being built.
+Built so far: matching and suggestions, views saved for a folder, the fit check and its notices, and the structure check. **Review files** (3A) and the ways into the view builder are built too.
 
 ## 1. Goals
 
@@ -29,7 +29,7 @@ flowchart TD
   Bound -->|No| Suggest{"Does an installed view match?"}
   Suggest -->|"One or more"| Offer["Suggest the best match"]
   Offer -->|"Reviewer accepts"| ShowView
-  Offer -->|"Reviewer declines or skips"| Builder["Open the view builder with a draft"]
+  Offer -->|"Reviewer declines or skips"| Builder["Outline, with a quiet offer to build a view"]
   Suggest -->|None| Builder
   ShowView --> Structure["Structure check runs in the background"]
   Diff --> Structure
@@ -51,7 +51,7 @@ When a file is opened in a document-type folder that has no view yet:
    ```
 
    "Use this view for this folder" saves a binding for the folder (Section 6) so every file in it opens the same way.
-3. **Build.** If nothing matches, or the reviewer chooses "Build my own view" or closes the suggestion without choosing, the [view builder](ui.md#5-schema-builder) opens with a draft inferred from the file, already showing a preview. The reviewer can save it for this folder, or skip and just look at the Outline.
+3. **Build.** If nothing matches, the file opens in Outline with a quiet notice that offers **Build a view**. The builder never opens by itself, because most people who open a file want to read it. "Build a view", or "Build my own view" in a suggestion, opens the [view builder](ui.md#5-schema-builder) with a draft inferred from the file, already showing a preview. The reviewer can save it for this folder.
 
 ## 3A. Reviewing a new system's files
 

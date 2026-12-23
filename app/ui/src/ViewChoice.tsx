@@ -20,6 +20,8 @@ export function ViewSelect(props: {
   active: string | null
   onChoose: (view: string | null) => void
   onBind: (view: string | null) => void
+  /** Build a view, or change the one shown. Null while the file is read. */
+  onBuild: (() => void) | null
 }) {
   const { views, active } = props
   const id = useId()
@@ -43,6 +45,11 @@ export function ViewSelect(props: {
           Stop using for this folder
         </button>
       )}
+      {props.onBuild && (
+        <button type="button" className="button small" onClick={props.onBuild}>
+          {active === null ? 'Build a view' : 'Change this view'}
+        </button>
+      )}
     </div>
   )
 }
@@ -51,6 +58,7 @@ export function ViewSelect(props: {
 export function Suggestion(props: {
   views: ViewsAnswer
   onUse: (view: string, forFolder: boolean) => void
+  onBuild: (() => void) | null
   onDismiss: () => void
 }) {
   const { recognition, matching, all, canBind } = props.views
@@ -77,6 +85,11 @@ export function Suggestion(props: {
           >
             {canBind ? 'Just this file' : 'Use this view'}
           </button>
+          {props.onBuild && (
+            <button type="button" className="button" onClick={props.onBuild}>
+              Build my own view
+            </button>
+          )}
         </>
       }
     >
@@ -118,6 +131,7 @@ export function FitNotice(props: {
   name: string
   fit: Fit
   dismissed: string[]
+  onAdd: (() => void) | null
   onLater: () => void
   onNever: () => void
 }) {
@@ -130,6 +144,11 @@ export function FitNotice(props: {
       title={fresh.length > 0 ? 'This file has fields this view does not show' : 'Some fields are not stated in this file'}
       actions={
         <>
+          {fresh.length > 0 && props.onAdd && (
+            <button type="button" className="button small" onClick={props.onAdd}>
+              Add the new fields to this view
+            </button>
+          )}
           <button type="button" className="button small" onClick={props.onLater}>
             Not now
           </button>

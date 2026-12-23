@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { asProblem, call, type Problem } from './api'
+import { Builder, type Building } from './Builder'
 import { DocumentView, type Chosen } from './DocumentView'
 import { FindBar } from './FindBar'
 import { HashBadge } from './HashBadge'
@@ -76,6 +77,9 @@ export function Viewer(props: {
   outlinePlace: { address: string; ask: number } | null
   /** A view was saved for this folder, or forgotten. */
   onBound: () => void
+  /** A view is being made or changed with this file as the sample. */
+  building: Building | null
+  onBuilding: (building: Building | null) => void
 }) {
   const { opened, place, setTab, settings } = props
   const { status, problem } = opened
@@ -99,7 +103,7 @@ export function Viewer(props: {
   const wanted = picked === undefined ? usual : picked
   const answer = useAnswer<ViewAnswer>(
     'view',
-    readable && session !== null && wanted ? { session, view: wanted } : null,
+    readable && session !== null && wanted ? { session, view: wanted, again } : null,
   )
   const view = wanted && answer.value?.about.id === wanted ? answer.value : null
   // A folder's view that does not fit is not forced on a file.
@@ -180,10 +184,30 @@ export function Viewer(props: {
   const recognized = views.value?.recognition
   const format = recognized?.result === 'not-recognized' ? undefined : recognized?.formats[0]?.id
   const { dismissedFields } = settings.openChecks
+  const build = (from: string | null, add = false) => {
+    props.onChoose(null)
+    props.onBuilding({ from, add })
+  }
+  // Focus goes to the tab of what shows, once that is known.
+  const [returning, setReturning] = useState<{ view: string | null } | null>(null)
+  const arrived =
+    !settling && (!returning?.view || active?.about.id === returning.view || !!bindProblem || !!answer.problem)
+  useEffect(() => {
+    if (!returning || props.building || !arrived) return
+    setReturning(null)
+    tabs.current?.querySelector<HTMLElement>('[aria-selected=true]')?.focus()
+  }, [arrived, props.building, returning])
+  const canBuild = !!status?.finished && !!views.value
+  const built = (view: string | null) => {
+    props.onChoose(null)
+    props.onBuilding(null)
+    setReturning({ view })
+  }
 
   const crumbs = [...(props.libraryName ? [props.libraryName] : []), ...place.path.split('/')]
   const name = crumbs.pop() ?? ''
   const failure = status?.failure
+  const isBuilding = props.building !== null && readable
   return (
     <>
       <div className="file-head">
@@ -204,7 +228,27 @@ export function Viewer(props: {
         </IconButton>
       </div>
 
-      {readable && status && (
+      {props.building && canBuild && session !== null && views.value && (
+        <Builder
+          session={session}
+          start={props.building}
+          views={views.value}
+          textScale={props.textScale}
+          settings={settings}
+          onSetting={props.onSetting}
+          chosen={props.chosen}
+          onChoose={props.onChoose}
+          onClose={() => built(null)}
+          onSaved={(saved, forFolder) => {
+            built(saved)
+            setAgain((n) => n + 1)
+            if (forFolder) void bind(saved)
+            else choose(saved)
+          }}
+        />
+      )}
+
+      {readable && !isBuilding && status && (
         <div className="view-bar">
           <div ref={tabs} className="tabs" role="tablist" aria-label="How to show this file">
             {shownTabs.map(([id, label, Icon], i) => (
@@ -240,9 +284,15 @@ export function Viewer(props: {
           />
         </div>
       )}
-      {readable && session !== null && views.value && (
+      {readable && !isBuilding && session !== null && views.value && (
         <div className="view-tools">
-          <ViewSelect views={views.value} active={active?.about.id ?? null} onChoose={choose} onBind={(v) => void bind(v)} />
+          <ViewSelect
+            views={views.value}
+            active={active?.about.id ?? null}
+            onChoose={choose}
+            onBind={(v) => void bind(v)}
+            onBuild={canBuild ? () => build(active?.about.id ?? null) : null}
+          />
           {format && status?.finished && (
             <StructureCheck
               key={`${session} ${format}`}
@@ -255,7 +305,7 @@ export function Viewer(props: {
         </div>
       )}
 
-      <div className="notices" aria-live="polite" aria-relevant="additions">
+      <div className="notices" hidden={isBuilding && canBuild} aria-live="polite" aria-relevant="additions">
         {status?.changedOnDisk && (
           <Notice
             tone="warning"
@@ -340,9 +390,28 @@ export function Viewer(props: {
           <Suggestion
             views={views.value}
             onUse={(v, forFolder) => (forFolder ? void bind(v) : choose(v))}
+            onBuild={canBuild ? () => build(null) : null}
             onDismiss={() => notNow('suggestion')}
           />
         )}
+        {canBuild &&
+          !bound &&
+          picked === undefined &&
+          views.value?.matching.length === 0 &&
+          !later.includes('build') && (
+            <Notice
+              tone="neutral"
+              title="No view is made for this kind of file"
+              onDismiss={() => notNow('build')}
+              actions={
+                <button type="button" className="button" onClick={() => build(null)}>
+                  Build a view
+                </button>
+              }
+            >
+              <p>Outline shows everything in it. A view can show it as tables, text and charts.</p>
+            </Notice>
+          )}
         {bound && !bound.installed && picked === undefined && (
           <Notice tone="warning" title="The view this folder uses is not on this computer">
             <p>{`It is called ${bound.view}. Choose another view, or use Outline.`}</p>
@@ -365,6 +434,11 @@ export function Viewer(props: {
                 <button type="button" className="button" onClick={() => choose(misfit.about.id)}>
                   Show it anyway
                 </button>
+                {canBuild && (
+                  <button type="button" className="button" onClick={() => build(null)}>
+                    Build a view for this file
+                  </button>
+                )}
               </>
             }
           >
@@ -383,6 +457,7 @@ export function Viewer(props: {
             dismissed={dismissedFields
               .filter((d) => d.startsWith(`${active.about.id}#`))
               .map((d) => d.slice(active.about.id.length + 1))}
+            onAdd={canBuild ? () => build(active.about.id, true) : null}
             onLater={() => notNow('fit')}
             onNever={() =>
               props.onSetting('openChecks.dismissedFields', [
@@ -406,7 +481,7 @@ export function Viewer(props: {
         )}
       </div>
 
-      {readable && status && outline && (
+      {readable && !isBuilding && status && outline && (
         <div className="view" id="view" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {/* Kept while hidden, so a search or an open page is still there. */}
           {active && (
