@@ -10,7 +10,7 @@ A schema pack lets an industry partner, agency, or community member publish read
 
 ## 2. Layout
 
-A pack is a folder. Zip distribution is planned with archive support in Phase 7; until then, partners publish a zip that users extract and Foliolight installs from the folder.
+A pack is a folder. Partners can publish it as a zip, which users extract first. Foliolight installs from the folder.
 
 ```
 example-publisher.oscal-ssp-compact/

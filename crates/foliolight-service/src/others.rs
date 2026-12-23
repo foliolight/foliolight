@@ -138,9 +138,9 @@ impl Service {
             .map(|(i, e)| candidate(e, several && i < MAX_DATES))
             .collect();
         let chosen = if asked.same_period {
-            let folder = session.relative.rsplit_once('/').map_or("", |p| p.0);
+            let folder = session.on_disk().rsplit_once('/').map_or("", |p| p.0);
             let list = library::list(&place.root, folder, &place.rules, &mut || Flow::Continue)?;
-            let own = list.entries.iter().find(|e| e.path == session.relative);
+            let own = list.entries.iter().find(|e| e.path == session.on_disk());
             let until = own.and_then(|e| date_of(&candidate(e, true)));
             let dated = candidates.iter().enumerate();
             dated

@@ -212,12 +212,14 @@ impl Service {
             "compareHash" => {
                 let session = self.session(&args)?;
                 let text = read::<Text>(args)?.text;
-                hashes::compare(&text, &session.path, session.sha256().as_deref())
+                hashes::compare(&text, session.sha256().as_deref(), &|bits| {
+                    session.digest(bits)
+                })
             }
             "folderHashes" => {
                 let session = self.session(&args)?;
                 match session.sha256() {
-                    Some(sha256) => Ok(json!(hashes::folder_list(&session.path, &sha256)?)),
+                    Some(sha256) => Ok(json!(session.listed(&sha256)?)),
                     None => Ok(json!({"result": "waiting"})),
                 }
             }
@@ -231,10 +233,15 @@ impl Service {
             }
             "otherTypes" | "otherFile" | "otherItem" => self.other_call(command, args),
             "openOutside" => self.open_outside(&read(args)?),
+            "inArchive" => {
+                let args: InLibrary = read(args)?;
+                let location = self.place(&args.library)?.locate(&args.path)?;
+                Ok(location.inside.is_some().into())
+            }
             "reveal" => {
                 let args: InLibrary = read(args)?;
-                let path = self.place(&args.library)?.resolve(&args.path)?;
-                self.host.reveal(&path)?;
+                let location = self.place(&args.library)?.locate(&args.path)?;
+                self.host.reveal(&location.file)?;
                 Ok(Value::Null)
             }
             "draft" | "draftShow" | "draftFields" | "draftSave" | "draftExport" | "ownViews"
@@ -443,8 +450,8 @@ impl Service {
 
     fn open(&self, args: Open) -> Answer<Value> {
         let place = self.place(&args.library)?;
-        let path = place.resolve(&args.path)?;
-        let meta = std::fs::metadata(&path)?;
+        let location = place.locate(&args.path)?;
+        let meta = std::fs::metadata(&location.file)?;
         if !meta.is_file() {
             return Err(Failure::new("not-a-file"));
         }
@@ -453,7 +460,7 @@ impl Service {
         }
         let limits = self.state().settings.config.limits();
         let id = self.next.fetch_add(1, Relaxed);
-        let session = Session::start(id, args.library, args.path, path, limits)?;
+        let session = Session::start(id, args.library, args.path, location, limits)?;
         let status = session.status();
         self.state().sessions.insert(id, session);
         Ok(status)
@@ -530,8 +537,21 @@ impl Service {
     }
 
     fn image(&self, args: &InLibrary) -> Answer<Value> {
-        let path = self.place(&args.library)?.resolve(&args.path)?;
+        let location = self.place(&args.library)?.locate(&args.path)?;
         let most = u64::from(self.state().settings.config.limits.max_attachment_mb) * 1024 * 1024;
+        if location.inside.is_some() {
+            let limits = foliolight_core::Limits {
+                max_file_bytes: most,
+                ..foliolight_core::Limits::default()
+            };
+            return match location.unpacked(&limits) {
+                Err(failure) if failure.code == "too-large" => {
+                    Err(Failure::new("attachment-too-large"))
+                }
+                bytes => images::show(&bytes?.unwrap_or_default(), None),
+            };
+        }
+        let path = location.file;
         let meta = std::fs::metadata(&path)?;
         if !meta.is_file() {
             return Err(Failure::new("not-a-file"));
@@ -553,7 +573,8 @@ impl Service {
             Link::Fragment(id) => json!({"kind": "fragment", "id": id}),
             Link::Inert => json!({"kind": "text"}),
             Link::Local(path) => {
-                let resolved = self.place(&session.library)?.resolve(&path);
+                let place = self.place(&session.library)?;
+                let resolved = place.locate(&path).and_then(|l| l.exists());
                 json!({
                     "kind": "local",
                     "library": session.library,
@@ -567,7 +588,12 @@ impl Service {
     /// Hand a file to its default application. The first answer says what
     /// will happen, so the window can ask the user first.
     fn open_outside(&self, args: &OpenOutside) -> Answer<Value> {
-        let path = self.place(&args.library)?.resolve(&args.path)?;
+        let location = self.place(&args.library)?.locate(&args.path)?;
+        if location.inside.is_some() {
+            // It would have to be written to disk first.
+            return Err(Failure::new("inside-archive"));
+        }
+        let path = location.file;
         if !std::fs::metadata(&path)?.is_file() {
             return Err(Failure::new("not-a-file"));
         }

@@ -4,6 +4,7 @@
 //! What must hold for any bytes at all. Each function is one fuzz target.
 //! Besides never crashing, the parts of the core must agree with each other.
 
+use foliolight_core::archive::Archive;
 use foliolight_core::comments::Store;
 use foliolight_core::document::{Document, Format, Node};
 use foliolight_core::fpath::Path as FPath;
@@ -11,9 +12,11 @@ use foliolight_core::launch::{Link, classify, classify_link};
 use foliolight_core::pack::{self, Trust};
 use foliolight_core::parsers::node::{Flow, Kind};
 use foliolight_core::parsers::root_scan::Budget;
+use foliolight_core::paths::segments;
 use foliolight_core::source::{Source, Stamp};
 use foliolight_core::{Limits, dates, detect, oscal, view, yaml_write};
 use std::collections::BTreeMap;
+use std::io::Cursor;
 use std::time::Duration;
 
 /// Work done for one input, so that a large one is not a slow one.
@@ -229,6 +232,32 @@ pub fn comments(bytes: &[u8]) {
         let text = read.to_yaml();
         let again = Store::read(text.as_bytes()).expect("what was written");
         assert_eq!(text, again.to_yaml());
+    }
+}
+
+/// Whatever an archive says, only safe names come out, and only so much of each.
+pub fn archive(bytes: &[u8]) {
+    let Ok(mut archive) = Archive::read_from(Cursor::new(bytes)) else {
+        return;
+    };
+    let limits = Limits {
+        max_file_bytes: 1024 * 1024,
+        ..Limits::default()
+    };
+    let mut look = vec![String::new()];
+    let mut seen = 0;
+    while let Some(at) = look.pop() {
+        for item in archive.list(&at) {
+            segments(&item.path).expect("a safe name");
+            seen += 1;
+            if item.is_folder {
+                look.push(item.path);
+            } else if seen < 50
+                && let Ok(content) = archive.read(&item.path, &limits)
+            {
+                assert!(content.len() as u64 <= limits.max_file_bytes);
+            }
+        }
     }
 }
 

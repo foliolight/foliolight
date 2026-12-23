@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use foliolight_core::ReadError;
+use foliolight_core::archive::ArchiveError;
 use foliolight_core::library::ListError;
 use foliolight_core::paths::PathError;
 use serde::Serialize;
@@ -62,6 +63,21 @@ impl From<PathError> for Failure {
             PathError::Link => "path-link",
             PathError::Outside => "path-outside",
             PathError::Missing => "path-missing",
+        })
+    }
+}
+
+impl From<ArchiveError> for Failure {
+    fn from(error: ArchiveError) -> Self {
+        Self::new(match error {
+            ArchiveError::Damaged => "archive-damaged",
+            ArchiveError::TooManyFiles => "archive-too-many",
+            ArchiveError::TooLarge => "too-large",
+            ArchiveError::Locked => "archive-locked",
+            ArchiveError::Method => "archive-method",
+            ArchiveError::Missing => "path-missing",
+            ArchiveError::Denied => "denied",
+            ArchiveError::Unreadable => "io",
         })
     }
 }

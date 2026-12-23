@@ -538,13 +538,14 @@ impl Service {
             // Every CSV file can be shown as a table, also without a view.
             "plain": session.plain().map(|_| PLAIN),
             // A file opened on its own has no folder to remember a view for.
-            "canBind": !session.library.starts_with(LOOSE),
+            // An archive is a file, so it is no folder either.
+            "canBind": !session.library.starts_with(LOOSE) && session.location.inside.is_none(),
         }))
     }
 
     /// Remember a view for the folder of this file, in the app only.
     fn bind(&self, session: &Session, args: Bind) -> Answer<Value> {
-        if session.library.starts_with(LOOSE) {
+        if session.library.starts_with(LOOSE) || session.location.inside.is_some() {
             return Err(Failure::new("setting-refused"));
         }
         if let Some(view) = &args.view {

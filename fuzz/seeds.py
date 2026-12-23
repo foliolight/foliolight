@@ -19,7 +19,7 @@ TEXTS = [
 
 def main(out: Path) -> None:
     shutil.rmtree(out, ignore_errors=True)
-    kept: dict[str, list[bytes]] = {k: [] for k in ("json", "xml", "yaml", "csv", "view", "pack", "comments")}
+    kept: dict[str, list[bytes]] = {k: [] for k in ("json", "xml", "yaml", "csv", "view", "pack", "comments", "archive")}
     for folder in ("fixtures", "packs"):
         for path in sorted((ROOT / folder).rglob("*")):
             if "generated" in path.parts or not path.is_file() or path.stat().st_size > MOST:
@@ -28,6 +28,8 @@ def main(out: Path) -> None:
             data = path.read_bytes()
             if kind in ("json", "xml", "yaml", "csv"):
                 kept[kind].append(data)
+            if kind in ("zip", "xlsx", "docx"):
+                kept["archive"].append(data)
             if ".view." in path.name:
                 kept["view"].append(data)
             if b"foliolight/comments" in data or path.name.startswith("sidecar"):

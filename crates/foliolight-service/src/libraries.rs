@@ -4,13 +4,15 @@
 //! Libraries the user added, their rules, and which file is the newest.
 
 use crate::failure::{Answer, Failure};
+use crate::plain_path;
+use foliolight_core::archive::Archive;
 use foliolight_core::config::{Binding, Config, FollowLinks, Library, write_whole};
 use foliolight_core::dates::Millis;
 use foliolight_core::header::{OSCAL_DATE, document_date};
-use foliolight_core::library::{self, Entry, EntryKind, Problem, RULES_FILE, Rules};
+use foliolight_core::library::{self, Entry, EntryKind, Problem, RULES_FILE, Rules, is_cloud_only};
 use foliolight_core::parsers::node::Flow;
 use foliolight_core::paths::read_small;
-use foliolight_core::versions::{Basis, Candidate, order};
+use foliolight_core::versions::{Basis, Candidate, natural_key, order};
 use foliolight_core::yaml_write::to_yaml;
 use foliolight_core::{Limits, parsers::yaml, paths};
 use serde_json::{Value, json};
@@ -77,6 +79,25 @@ impl Place {
         )?)
     }
 
+    /// Where a path leads, also when it goes through a zip archive.
+    pub fn locate(&self, relative: &str) -> Answer<Location> {
+        for (end, _) in relative.match_indices('/') {
+            let (archive, inside) = (&relative[..end], &relative[end + 1..]);
+            // A folder can have such a name too.
+            if is_archive(archive) && self.resolve(archive)?.is_file() {
+                paths::segments(inside)?;
+                return Ok(Location {
+                    file: self.resolve(archive)?,
+                    inside: Some(inside.to_owned()),
+                });
+            }
+        }
+        Ok(Location {
+            file: self.resolve(relative)?,
+            inside: None,
+        })
+    }
+
     /// The system folder a path is in, and the path below it.
     pub fn split<'p>(&self, relative: &'p str) -> (String, &'p str) {
         let mut slashes = relative.match_indices('/').map(|(i, _)| i);
@@ -85,6 +106,99 @@ impl Place {
             None => (relative.to_owned(), ""),
         }
     }
+}
+
+/// A file on disk, or one inside the archive that is on disk.
+#[derive(Debug, Clone)]
+pub struct Location {
+    pub file: PathBuf,
+    pub inside: Option<String>,
+}
+
+impl Location {
+    /// How to write it for a person, such as in an export.
+    pub fn shown(&self) -> PathBuf {
+        let file = plain_path(self.file.clone());
+        match &self.inside {
+            Some(inside) => file.join(inside),
+            None => file,
+        }
+    }
+
+    /// Whether a file inside the archive is there. A file on disk always is.
+    pub fn exists(&self) -> Answer<()> {
+        match &self.inside {
+            Some(inside) if Archive::open(&self.file)?.size_of(inside).is_none() => {
+                Err(Failure::new("path-missing"))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The content of a file inside an archive, expanded in memory.
+    pub fn unpacked(&self, limits: &Limits) -> Answer<Option<Vec<u8>>> {
+        let Some(inside) = &self.inside else {
+            return Ok(None);
+        };
+        Ok(Some(Archive::open(&self.file)?.read(inside, limits)?))
+    }
+}
+
+pub fn is_archive(name: &str) -> bool {
+    name.to_lowercase().ends_with(".zip")
+}
+
+/// List a folder inside an archive, or its top. There is no newest file here,
+/// because telling that would mean expanding every one.
+fn list_archive(place: &Place, relative: &str, location: &Location) -> Answer<Value> {
+    if is_cloud_only(&std::fs::metadata(&location.file)?) {
+        return Err(Failure::new("cloud-only"));
+    }
+    let archive = Archive::open(&location.file)?;
+    let folder = location.inside.as_deref().unwrap_or_default();
+    let mut items = archive.list(folder);
+    if items.is_empty() && !folder.is_empty() {
+        return Err(Failure::new("path-missing"));
+    }
+    items.sort_by_cached_key(|i| (!i.is_folder, natural_key(&i.name), i.name.clone()));
+    let more = items.len() > place.rules.max_entries;
+    let (_, below) = place.split(relative);
+    let entries = items.into_iter().take(place.rules.max_entries).map(|item| {
+        let mut types: Vec<&str> = below.split('/').filter(|n| !n.is_empty()).collect();
+        if item.is_folder {
+            types.push(&item.name);
+        }
+        let document_type = place.rules.document_type(&types);
+        let kind = if item.is_folder {
+            EntryKind::Folder
+        } else if place.rules.is_primary(&item.name) && !item.name.to_lowercase().ends_with(".gz") {
+            EntryKind::Document
+        } else {
+            EntryKind::Attachment
+        };
+        json!({
+            "name": item.name,
+            "displayName": item.name,
+            "path": format!("{relative}/{}", item.name),
+            "kind": self::kind(kind),
+            "type": document_type,
+            "typeLabel": document_type.map(|t| place.rules.type_label(t)),
+            "size": item.size,
+            "modified": null,
+            "cloudOnly": false,
+            "tooLarge": false,
+            "version": null,
+            "inArchive": true,
+        })
+    });
+    let entries: Vec<Value> = entries.collect();
+    Ok(json!({
+        "path": relative,
+        "entries": entries,
+        "more": more,
+        "unreadable": if folder.is_empty() { archive.left_out } else { 0 },
+        "orderDiffersFromDisk": false,
+    }))
 }
 
 fn read_rules(path: &Path) -> Result<Option<Value>, String> {
@@ -158,6 +272,10 @@ pub fn list(
     pins: &BTreeMap<String, String>,
     dates: &Dates,
 ) -> Answer<Value> {
+    let location = place.locate(relative)?;
+    if location.inside.is_some() || (is_archive(relative) && location.file.is_file()) {
+        return list_archive(place, relative, &location);
+    }
     let listing = library::list(&place.root, relative, &place.rules, &mut || Flow::Continue)?;
     let limits = config.limits();
     let mut order_of: HashMap<usize, Value> = HashMap::new();
@@ -219,7 +337,12 @@ pub fn list(
                 "name": e.name,
                 "displayName": e.display_name,
                 "path": e.path,
-                "kind": kind(e.kind),
+                // An archive opens like a folder, unless that would download it.
+                "kind": if e.kind == EntryKind::Attachment && is_archive(&e.name) && !e.cloud_only {
+                    "archive"
+                } else {
+                    kind(e.kind)
+                },
                 "type": e.document_type,
                 "typeLabel": e.document_type.as_deref().map(|t| place.rules.type_label(t)),
                 "size": e.size,

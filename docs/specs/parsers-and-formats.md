@@ -154,7 +154,7 @@ YAML is interpreted with the YAML 1.2 core schema, so values like `no` and `on` 
 | CycloneDX (JSON, XML) | 7 | Built in: components, licenses, vulnerabilities, services, dependencies. Components inside other components are listed with the outer one and not counted. |
 | SPDX 2 (JSON, YAML) | 7 | Built in: packages, files, relationships, licenses. SPDX 3 opens in the outline. The tag-value form (`.spdx`) is not read. |
 | Markdown | 7 | Safe rendering, no raw HTML |
-| Zip archives (read-only) | 7 | Read in memory without extraction; strict limits on entry count, total expanded size, compression ratio, and path names |
+| Zip archives (read-only) | 7 | Opens like a folder in the library. See [library convention](library-convention.md#4a-archives) |
 | PDF, DOCX, VSDX, draw.io | Not planned in-app | Open in the default application through the safe launcher |
 
 ## 9A. CSV as a machine-readable input

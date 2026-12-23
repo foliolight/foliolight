@@ -15,7 +15,7 @@ Status: Draft v0.1.
 | --- | --- | --- |
 | Unit | `cargo test` | Parsers, FPath, detection, mapping rules, version strategies, anchors, fingerprints, launcher validation, config and policy precedence |
 | Property-based | `proptest` | Parser round trips, FPath evaluation invariants, canonicalization stability, path validation (generated hostile paths) |
-| Fuzzing | `cargo-fuzz` (libFuzzer), run with `scripts/fuzz` | One target per parser, and for FPath, views, packs, comments, and links and dates. The targets in `fuzz/src/lib.rs` also check agreement: JSON with a second reader, pages before and after indexing, and a drafted view with the file it came from. Started from the fixtures. Every finding becomes an ordinary test. OSS-Fuzz application after 1.0 if eligible |
+| Fuzzing | `cargo-fuzz` (libFuzzer), run with `scripts/fuzz` | One target per parser, and for FPath, views, packs, comments, archives, and links and dates. The targets in `fuzz/src/lib.rs` also check agreement: JSON with a second reader, pages before and after indexing, and a drafted view with the file it came from. Started from the fixtures. Every finding becomes an ordinary test. OSS-Fuzz application after 1.0 if eligible |
 | CLI golden tests | Snapshot tests on `--json` output | Every command and exit code |
 | UI component | Vitest and Testing Library, with axe-core | Components and states, including empty, loading, error, read-only |
 | End-to-end | WebdriverIO with `tauri-driver` on Windows | Core user journeys on the built app |
@@ -109,7 +109,7 @@ Committed under `fixtures/malicious/`, each with an expected outcome (reject wit
 | Structure-check schema with remote and `file:` `$ref` values | Not followed; check reported as partial; no network or file access |
 | Cross-document link identifiers containing `..\`, UNC paths, or another CSP's name | Treated as plain identifiers; no path built from them; nothing outside the CSP opened |
 | Pasted hash with extra text, wrong length, or MD5 length | Clear "doesn't look like a hash" or "too weak" message; never a false Match |
-| Archive cases (Phase 7): zip bomb, nested zip, `..` entries, absolute paths, huge entry counts | Rejected per limits |
+| Archives: zip bomb, nested zip, `..` entries, absolute paths, huge or false entry counts | Unsafe entries left out and counted, nested archives not opened, the rest refused per limits |
 
 ## 5. Key user journeys (end-to-end)
 

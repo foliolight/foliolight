@@ -68,7 +68,7 @@ The web view is treated as if it could be compromised by rendered content. It th
 | T-06 | Malformed input crashes the parser | Memory-safe Rust, no `unsafe` without review, fuzzing every parser (`cargo-fuzz`) in CI, hostile corpus regression tests. |
 | T-07 | Regex denial of service in mapping rules or schemas | Rust `regex` crate guarantees linear-time matching; pattern length limits. |
 | T-08 | Duplicate keys create ambiguity (one tool shows one value, Foliolight another) | Last value kept, warning shown, all locations listed so reviewers notice. |
-| T-09 | Zip bombs and path traversal in archives (Phase 7) | Read in memory without extraction; limits on entry count, total expanded size, per-entry size, and compression ratio; entry names with `..`, absolute paths, drive letters, or device names rejected; nested archives not opened. |
+| T-09 | Zip bombs and path traversal in archives | Never extracted to disk. One file at a time is expanded, in memory, under the same size limit and compression ratio limit as a `.gz` file, so there is no total to exceed. At most 10,000 files, checked before the list is read. Files with `..`, absolute paths, drive letters, device names, links, or a repeated name are left out, and the library says how many. Nested archives are not opened. |
 | T-10 | Hostile image files exploit image decoders | Images are decoded by the web view's image decoders (patched with Edge), inside the renderer process. Magic bytes must match the declared media type. Size limits on decoded attachments. |
 
 ### 6.2 Embedded and linked content

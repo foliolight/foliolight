@@ -14,6 +14,8 @@ export function Attachment({ place }: { place: Place }) {
   const { library, path } = place
   const name = path.split('/').at(-1) ?? path
   const showable = isPicture(name)
+  // Another application cannot reach into an archive.
+  const [packed, setPacked] = useState<boolean | null>(null)
   const [picture, setPicture] = useState<Picture | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [ask, setAsk] = useState<{ ask: string; extension: string; path: string } | null>(null)
@@ -27,6 +29,16 @@ export function Attachment({ place }: { place: Place }) {
       gone.current = true
     }
   }, [])
+
+  useEffect(() => {
+    let stop = false
+    call<boolean>('inArchive', { library, path })
+      .then((found) => !stop && setPacked(found))
+      .catch((error) => !stop && setProblem(asProblem(error)))
+    return () => {
+      stop = true
+    }
+  }, [library, path])
 
   useEffect(() => {
     if (!showable) return
@@ -57,7 +69,7 @@ export function Attachment({ place }: { place: Place }) {
     }
   }
 
-  const button = (
+  const button = packed === false && (
     <button type="button" className="button" onClick={() => void open(false)}>
       <ArrowSquareOutIcon aria-hidden />
       Open in another application
@@ -77,7 +89,11 @@ export function Attachment({ place }: { place: Place }) {
         )}
         {!showable && (
           <Notice tone="info" title="Foliolight does not show this kind of file" actions={button}>
-            <p>You can open it in the application your computer uses for it.</p>
+            {packed ? (
+              <p>It is inside an archive. Extract the archive first, then open the file from the folder.</p>
+            ) : (
+              <p>You can open it in the application your computer uses for it.</p>
+            )}
           </Notice>
         )}
         <p role="status" className="quiet">

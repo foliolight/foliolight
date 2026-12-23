@@ -139,7 +139,7 @@ export function HashBadge(props: {
               <XIcon aria-hidden />
             </IconButton>
           </div>
-          <p className="quiet">{`${fileSize(status.size)}, last changed ${day(status.modified)}`}</p>
+          <p className="quiet">{status.inArchive ? `${fileSize(status.size)}, in an archive` : `${fileSize(status.size)}, last changed ${day(status.modified)}`}</p>
           {sha256 ? (
             <>
               <p>SHA-256</p>

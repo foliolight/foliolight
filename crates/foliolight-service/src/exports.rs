@@ -499,7 +499,7 @@ impl Service {
             ("Source file".to_owned(), one_line(source)),
             (
                 "Source path".into(),
-                one_line(&plain_path(session.path.clone()).to_string_lossy()),
+                one_line(&session.location.shown().to_string_lossy()),
             ),
         ];
         if !loose {
@@ -594,7 +594,11 @@ impl Service {
             let state = self.state();
             let libraries = &state.settings.config.libraries;
             let roots: Vec<PathBuf> = libraries.iter().map(|l| l.path.clone()).collect();
-            let open: Vec<PathBuf> = state.sessions.values().map(|s| s.path.clone()).collect();
+            let open: Vec<PathBuf> = state
+                .sessions
+                .values()
+                .map(|s| s.location.file.clone())
+                .collect();
             (roots, open)
         };
         // Not while holding the lock: a network share may be slow.

@@ -8,6 +8,7 @@ import {
   BuildingsIcon,
   CloudIcon,
   DotsThreeIcon,
+  FileArchiveIcon,
   FileCsvIcon,
   FileIcon,
   FileTextIcon,
@@ -32,16 +33,17 @@ interface Row {
   siblings: number
 }
 
-const isFolder = (entry: Entry) => entry.kind === 'system' || entry.kind === 'folder'
+const isFolder = (entry: Entry) => ['system', 'folder', 'archive'].includes(entry.kind)
 
 const PICTURE = /\.(png|jpe?g|gif|webp|svg|bmp)$/i
 export const isPicture = (name: string) => PICTURE.test(name)
 /** A file Foliolight reads as a document. */
-export const isDocument = (name: string) => /\.(json|json\.gz|xml|ya?ml|[ct]sv)$/i.test(name)
+export const isDocument = (name: string) => /\.((json|xml|ya?ml|[ct]sv)(\.gz)?|sarif)$/i.test(name)
 
 function EntryIcon({ entry }: { entry: Entry }) {
   if (entry.kind === 'system') return <BuildingsIcon aria-hidden />
   if (entry.kind === 'folder') return <FolderIcon aria-hidden />
+  if (entry.kind === 'archive') return <FileArchiveIcon aria-hidden />
   if (entry.kind === 'link') return <LinkBreakIcon aria-hidden />
   if (entry.cloudOnly) return <CloudIcon aria-hidden />
   if (entry.tooLarge) return <ProhibitIcon aria-hidden />
@@ -51,19 +53,33 @@ function EntryIcon({ entry }: { entry: Entry }) {
   return <FileTextIcon aria-hidden />
 }
 
+/** The size of a file and its date. A file in an archive has no date worth showing. */
+function about(entry: Entry): string {
+  const size = fileSize(entry.size)
+  return entry.inArchive ? size : `${size}, ${day(entry.version?.date ?? entry.modified)}`
+}
+
+/** One line about the selected row. */
+function footText(entry: Entry): string {
+  if (entry.kind === 'archive') return `Archive, ${about(entry)}`
+  if (!isFolder(entry)) return about(entry)
+  if (entry.typeLabel) return entry.typeLabel
+  if (entry.kind === 'system') return 'System folder'
+  return entry.inArchive ? 'Folder in an archive' : 'Folder of a type Foliolight does not know'
+}
+
 function EntryRow({ entry }: { entry: Entry }) {
   const { version } = entry
   const notes: string[] = []
   if (entry.kind === 'link') notes.push('Link, not followed')
   else if (entry.cloudOnly) notes.push('In the cloud')
   else if (entry.tooLarge) notes.push('Over the size limit')
-  else if (entry.kind === 'folder' && !entry.type) notes.push('Type not known')
+  else if (entry.kind === 'folder' && !entry.type && !entry.inArchive) notes.push('Type not known')
   else if (entry.kind === 'folder' && entry.typeLabel && entry.type !== entry.name) {
     notes.push(entry.type ?? '')
   }
-  const details = isFolder(entry)
-    ? (entry.typeLabel ?? entry.name)
-    : `${entry.name}, ${fileSize(entry.size)}, ${day(version?.date ?? entry.modified)}`
+  const details =
+    isFolder(entry) && entry.kind !== 'archive' ? (entry.typeLabel ?? entry.name) : `${entry.name}, ${about(entry)}`
   return (
     <>
       <EntryIcon entry={entry} />
@@ -119,7 +135,9 @@ function useListings(library: string) {
     void load('')
   }, [load])
 
-  return { listings, load, refresh }
+  const isKnown = useCallback((path: string) => asked.current.has(path), [])
+
+  return { listings, load, refresh, isKnown }
 }
 
 export function LibraryPanel(props: {
@@ -136,7 +154,7 @@ export function LibraryPanel(props: {
   onRefreshed: () => void
 }) {
   const { library, open: opened } = props
-  const { listings, load, refresh } = useListings(library)
+  const { listings, load, refresh, isKnown } = useListings(library)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const [active, setActive] = useState('')
   const [filter, setFilter] = useState('')
@@ -148,7 +166,8 @@ export function LibraryPanel(props: {
 
   const wanted = filter.trim().toLowerCase()
 
-  // Filtering looks through every folder, a few at a time.
+  // Filtering looks through every folder, a few at a time. An archive is only
+  // looked through once it was opened, because each one must be read for it.
   useEffect(() => {
     if (!wanted) return
     const stop = new AbortController()
@@ -159,13 +178,13 @@ export function LibraryPanel(props: {
         const path = queue.shift() ?? ''
         const known = await load(path)
         if ('entries' in known) {
-          queue.push(...known.entries.filter(isFolder).map((e) => e.path))
+          queue.push(...known.entries.filter((e) => isFolder(e) && (e.kind !== 'archive' || isKnown(e.path))).map((e) => e.path))
         }
       }
     }
     void look()
     return () => stop.abort()
-  }, [wanted, load])
+  }, [wanted, load, isKnown])
 
   // When a file is opened from elsewhere, show where it is.
   useEffect(() => {
@@ -236,7 +255,8 @@ export function LibraryPanel(props: {
   }
 
   const menuItems = (entry: Entry): MenuItem[] => {
-    const where = props.platform === 'macos' ? 'Show in Finder' : 'Show in File Explorer'
+    const what = entry.inArchive ? 'Show the archive in' : 'Show in'
+    const where = `${what} ${props.platform === 'macos' ? 'Finder' : 'File Explorer'}`
     const items: MenuItem[] = []
     if (entry.kind === 'document') items.push({ label: 'Open', run: () => props.onOpen(entry) })
     if (entry.version) {
@@ -246,7 +266,7 @@ export function LibraryPanel(props: {
         run: () => void change('pin', { path: entry.path, pinned }),
       })
     }
-    if (entry.kind === 'folder') {
+    if (entry.kind === 'folder' && !entry.inArchive) {
       items.push({ label: 'Set what this folder holds...', run: () => setMapping(entry) })
     }
     items.push(
@@ -355,12 +375,7 @@ export function LibraryPanel(props: {
       )}
       {selected && (
         <div className="panel-foot">
-          <p>
-            {isFolder(selected)
-              ? (selected.typeLabel ??
-                (selected.kind === 'system' ? 'System folder' : 'Folder of a type Foliolight does not know'))
-              : `${fileSize(selected.size)}, ${day(selected.version?.date ?? selected.modified)}`}
-          </p>
+          <p>{footText(selected)}</p>
           {newest && (
             <p className="quiet">
               {`Newest first, by ${orderText(newest)}${newest.version?.estimated ? ' (estimated)' : ''}.`}

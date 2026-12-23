@@ -58,6 +58,30 @@ const FAILURES: Record<string, [string, string]> = {
     'You do not have permission to read this.',
     'Ask the person who manages the folder for access.',
   ],
+  'archive-damaged': [
+    'This is not a zip archive that Foliolight can read. It may be damaged.',
+    'Download it again, or extract it with another application.',
+  ],
+  'archive-too-many': [
+    'This archive has more files than Foliolight opens.',
+    'Extract it, then add the folder to the library.',
+  ],
+  'archive-locked': [
+    'This file is protected with a password.',
+    'Extract the archive with its password, then open the file from the folder.',
+  ],
+  'archive-method': [
+    'This archive was packed in a way Foliolight does not read.',
+    'Extract it with another application, then open the file from the folder.',
+  ],
+  'inside-archive': [
+    'This file is inside an archive, so another application cannot open it from here.',
+    'Extract the archive first, then open the file from the folder.',
+  ],
+  'comments-archive': [
+    'Comments are kept beside a file, and Foliolight never changes an archive.',
+    'Extract the archive to add comments to the files in it.',
+  ],
   'other-format': [
     'These two files are in different formats, such as JSON and XML.',
     'Choose another file in the same format. JSON and YAML can be compared with each other.',

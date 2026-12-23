@@ -308,7 +308,7 @@ Under `@media (forced-colors: active)`:
 | Document file | `FileText` | `regular` | Library tree level 3 |
 | Structured source file | `FileCode` | `regular` | Source/raw files |
 | CSV file | `FileCsv` | `regular` | CSV files |
-| Compressed JSON (`.json.gz`) | `FileArchive` | `regular` | Read-only compressed JSON |
+| Archive (`.zip`) | `FileArchive` | `regular` | An archive, which opens like a folder |
 | Image attachment | `Image` | `regular` | Back-matter / library images |
 | Current / pinned version | `PushPin` | `fill` | Library current file marker (with text "Current") |
 | Skipped link / outside library | `LinkBreak` | `regular` | Library skipped symlink row |

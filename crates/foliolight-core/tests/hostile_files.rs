@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Every file in the hostile corpus either opens as inert text or is refused
-//! for the stated reason. Archives, packs, comment files and exports have
+//! for the stated reason. Packs, comment files and exports have
 //! their own tests beside the code that reads them.
 
 #![allow(clippy::unwrap_used)]
 
+use foliolight_core::archive::{Archive, ArchiveError};
 use foliolight_core::document::{Document, Notice};
 use foliolight_core::parsers::node::Flow;
+use foliolight_core::paths::segments;
 use foliolight_core::{Limits, Reason};
 use std::io::Write;
 use std::path::Path;
@@ -65,7 +67,6 @@ fn the_corpus_is_refused_or_read_as_stated() {
     assert!(checked >= 14, "only {checked} files were checked");
 }
 
-/// Files too large to keep in the repository.
 /// The pass that says a file was read to its end must see what a page would.
 #[test]
 fn an_entity_in_an_attribute_is_refused_while_reading() {
@@ -81,6 +82,31 @@ fn an_entity_in_an_attribute_is_refused_while_reading() {
     assert!(read(&path).is_ok());
 }
 
+#[test]
+fn hostile_archives_give_nothing_unsafe() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/malicious");
+    let archive = Archive::open(&folder.join("archive-path-traversal.zip")).unwrap();
+    assert!(archive.left_out > 0);
+    let mut look = vec![String::new()];
+    while let Some(at) = look.pop() {
+        for item in archive.list(&at) {
+            assert!(segments(&item.path).is_ok(), "{}", item.path);
+            if item.is_folder {
+                look.push(item.path);
+            }
+        }
+    }
+    // An archive inside is a file like any other, and nothing opens it.
+    let mut nested = Archive::open(&folder.join("archive-nested.zip")).unwrap();
+    let inner = nested.list("");
+    assert!(inner.iter().all(|i| !i.is_folder));
+    assert!(nested.read(&inner[0].path, &Limits::default()).is_ok());
+    let deeper = format!("{}/a.json", inner[0].path);
+    let refused = nested.read(&deeper, &Limits::default());
+    assert_eq!(refused.unwrap_err(), ArchiveError::Missing);
+}
+
+/// Files too large to keep in the repository.
 #[test]
 fn very_large_hostile_files_are_refused_quickly() {
     let folder = tempfile::tempdir().unwrap();

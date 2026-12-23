@@ -8,19 +8,23 @@ use crate::builder::{DRAFT, PLAIN, on_its_own};
 use crate::comments::Resolutions;
 use crate::comparing::Comparisons;
 use crate::failure::{Answer, Failure};
+use crate::hashes;
+use crate::libraries::Location;
 use crate::lookup::Lookups;
 use crate::tables::Records;
 use foliolight_core::Limits;
 use foliolight_core::dataset::Definition;
-use foliolight_core::document::{Document, Format, Node, NodeRef, Notice, Shared};
+use foliolight_core::document::{
+    Document, Format, Node, NodeRef, Notice, Shared, extension_format,
+};
 use foliolight_core::oscal::{self, Oscal};
 use foliolight_core::pack::Shelf;
 use foliolight_core::parsers::node::{Flow, Kind};
-use foliolight_core::source::{Stamp, hash_file, stamp};
+use foliolight_core::source::{Source, Stamp, hash_file, stamp};
 use foliolight_core::view::{self, Dataset};
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
@@ -46,7 +50,9 @@ pub struct Session {
     pub library: String,
     /// Path inside the library.
     pub relative: String,
-    pub path: PathBuf,
+    pub location: Location,
+    /// Set for a file inside an archive, whose content is kept in memory.
+    unpacked: OnceLock<Source>,
     pub opened: Stamp,
     state: Mutex<State>,
     changed: Condvar,
@@ -77,15 +83,16 @@ impl Session {
         id: u64,
         library: String,
         relative: String,
-        path: PathBuf,
+        location: Location,
         limits: Limits,
     ) -> Answer<Arc<Self>> {
         let session = Arc::new(Self {
             id,
             library,
             relative,
-            opened: stamp(&path)?,
-            path,
+            opened: stamp(&location.file)?,
+            location,
+            unpacked: OnceLock::new(),
             state: Mutex::default(),
             changed: Condvar::new(),
             progress: AtomicU64::new(0),
@@ -127,7 +134,7 @@ impl Session {
                 Flow::Continue
             }
         };
-        match Document::open(&self.path, limits, &mut progress) {
+        match self.read(limits, &mut progress) {
             Ok(Some(document)) => {
                 let document = Arc::new(document);
                 // A damaged file still opens, so an error here is not one.
@@ -141,14 +148,64 @@ impl Session {
                 }
             }
             Ok(None) => {}
-            Err(error) => self.update(|s| s.failure = Some(error.into())),
+            Err(failure) => self.update(|s| s.failure = Some(failure)),
         }
         // The file as it is on disk, so it compares with published hashes.
-        let hash = hash_file(&self.path, &|| self.is_cancelled());
+        let stop = || self.is_cancelled();
+        let hash = match (&self.location.inside, self.unpacked.get()) {
+            (None, _) => hash_file(&self.location.file, &stop),
+            (_, Some(source)) => source.sha256(&stop),
+            // It could not be expanded, so there is nothing to compare.
+            (_, None) => Ok(None),
+        };
         self.update(|s| {
             s.sha256 = hash.ok().flatten();
             s.finished = true;
         });
+    }
+
+    fn read(
+        &self,
+        limits: &Limits,
+        progress: &mut dyn FnMut(u64) -> Flow,
+    ) -> Answer<Option<Document>> {
+        let Some(inside) = &self.location.inside else {
+            return Ok(Document::open(&self.location.file, limits, progress)?);
+        };
+        let bytes = self.location.unpacked(limits)?.unwrap_or_default();
+        let source = self.unpacked.get_or_init(|| Source::from_bytes(bytes));
+        let format = extension_format(Path::new(inside));
+        let source = source.clone();
+        Ok(Document::from_source(
+            source,
+            self.opened,
+            format,
+            limits,
+            progress,
+        )?)
+    }
+
+    /// The path in the library of the file that is on disk.
+    pub fn on_disk(&self) -> &str {
+        let inside = self.location.inside.as_ref();
+        let end = inside.map_or(0, |i| i.len() + 1);
+        &self.relative[..self.relative.len() - end]
+    }
+
+    /// A hash of the file, or of the content of a file inside an archive.
+    pub fn digest(&self, bits: usize) -> Answer<String> {
+        Ok(match self.unpacked.get() {
+            Some(source) => hashes::hash_all(source.reader(), bits)?,
+            None => hashes::hash(&self.location.file, bits)?,
+        })
+    }
+
+    /// What a hash list beside the file says about it.
+    pub fn listed(&self, sha256: &str) -> Answer<Option<Value>> {
+        match &self.location.inside {
+            Some(inside) => hashes::archive_list(&self.location.file, inside, sha256),
+            None => Ok(hashes::folder_list(&self.location.file, sha256)?),
+        }
     }
 
     fn is_cancelled(&self) -> bool {
@@ -247,7 +304,8 @@ impl Session {
     }
 
     pub fn status(&self) -> Value {
-        let on_disk = stamp(&self.path).ok();
+        let on_disk = stamp(&self.location.file).ok();
+        let in_archive = self.location.inside.is_some();
         let state = lock(&self.state);
         let document = state.document.as_ref();
         let phase = if state.failure.is_some() {
@@ -271,9 +329,11 @@ impl Session {
             "session": self.id,
             "library": self.library,
             "path": self.relative,
-            "name": self.path.file_name().map(|n| n.to_string_lossy()),
-            "size": self.opened.size,
-            "modified": self.opened.modified,
+            "name": self.location.shown().file_name().map(|n| n.to_string_lossy()),
+            "size": self.unpacked.get().map_or(self.opened.size, Source::len),
+            // The date of an archive is not the date of a file in it.
+            "modified": self.opened.modified.filter(|_| !in_archive),
+            "inArchive": in_archive,
             "phase": phase,
             "read": self.progress.load(Relaxed),
             "length": document.map(|d| d.len()),

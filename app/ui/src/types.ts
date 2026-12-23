@@ -48,7 +48,8 @@ export interface Entry {
   name: string
   displayName: string | null
   path: string
-  kind: 'system' | 'folder' | 'document' | 'attachment' | 'link'
+  kind: 'system' | 'folder' | 'document' | 'attachment' | 'link' | 'archive'
+  inArchive?: boolean
   type: string | null
   typeLabel: string | null
   size: number
@@ -101,6 +102,7 @@ export interface Status {
   sha256: string | null
   finished: boolean
   changedOnDisk: boolean
+  inArchive: boolean
 }
 
 export type NodeKind =

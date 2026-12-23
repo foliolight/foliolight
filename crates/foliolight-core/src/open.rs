@@ -25,20 +25,27 @@ pub fn open_document(path: &Path, limits: &Limits) -> io::Result<Box<dyn Read + 
     if !gzip {
         return Ok(Box::new(file));
     }
-    Ok(Box::new(Capped {
-        inner: MultiGzDecoder::new(BufReader::new(file)),
-        produced: 0,
-        limit: limits
-            .max_file_bytes
-            .min(RATIO_FLOOR.max(size.saturating_mul(MAX_RATIO))),
-    }))
+    let expanded = MultiGzDecoder::new(BufReader::new(file));
+    Ok(Box::new(Capped::new(expanded, size, limits)))
 }
 
 /// Stops with an error once more than `limit` bytes have come out.
-struct Capped<R> {
+pub(crate) struct Capped<R> {
     inner: R,
     produced: u64,
     limit: u64,
+}
+
+impl<R> Capped<R> {
+    /// `packed` is the size of what `inner` expands.
+    pub(crate) fn new(inner: R, packed: u64, limits: &Limits) -> Self {
+        let far = RATIO_FLOOR.max(packed.saturating_mul(MAX_RATIO));
+        Self {
+            inner,
+            produced: 0,
+            limit: limits.max_file_bytes.min(far),
+        }
+    }
 }
 
 impl<R: Read> Read for Capped<R> {

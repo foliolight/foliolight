@@ -268,7 +268,11 @@ impl Service {
         let path = folder.join(name);
         let (libraries, open) = {
             let state = self.state();
-            let open: Vec<PathBuf> = state.sessions.values().map(|s| s.path.clone()).collect();
+            let open: Vec<PathBuf> = state
+                .sessions
+                .values()
+                .map(|s| s.location.file.clone())
+                .collect();
             (state.settings.config.libraries.clone(), open)
         };
         let mut roots = libraries.iter().filter_map(|l| l.path.canonicalize().ok());

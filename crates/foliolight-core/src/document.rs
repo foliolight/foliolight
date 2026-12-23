@@ -169,7 +169,8 @@ fn read_error(error: &std::io::Error) -> ReadError {
     }
 }
 
-fn extension_format(path: &Path) -> Option<Format> {
+/// The format a file name promises.
+pub fn extension_format(path: &Path) -> Option<Format> {
     let name = path.file_name()?.to_string_lossy().to_lowercase();
     let name = name.strip_suffix(".gz").unwrap_or(&name);
     match name.rsplit_once('.')?.1 {

@@ -266,6 +266,10 @@ pub(crate) fn key_paths(view: &View) -> Vec<(FPath, FPath)> {
 impl Service {
     pub(crate) fn comment_call(&self, command: &str, args: Value) -> Answer<Value> {
         let session = self.session(&args)?;
+        if session.location.inside.is_some() {
+            // Comments are kept beside a file, and nothing is written in archives.
+            return Err(Failure::new("comments-archive"));
+        }
         if command == "commentExport" {
             return self.share(&session, &read(args)?);
         }

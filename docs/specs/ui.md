@@ -74,6 +74,7 @@ v Cobalt Example Systems
 - Rows show only listing metadata. Listing never reads file contents. New systems are the exception: their files are checked in the background and shown in the [Review files screen](opening-files.md#3a-reviewing-a-new-systems-files).
 - Version ordering marked "estimated" when the strategy fell back (see [library-convention](library-convention.md#5-version-and-current-file-rules)).
 - Context menu (also Shift+F10): Open, Pin as the current version, Show in File Explorer, Copy path, Set what this folder holds, Choose view for this folder.
+- A `.zip` file opens like a folder. See [archives](library-convention.md#4a-archives).
 - When the files in a folder are ordered by the date inside each file and that disagrees with the dates on disk, the folder shows a small note explaining which order is used.
 - Status markers (`*`, `!`, `@`, `~`) always come with text, so meaning never depends on a symbol or color alone.
 

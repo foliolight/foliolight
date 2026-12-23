@@ -46,7 +46,7 @@ These decisions were made by the project owner during planning.
 | Comments storage | One sidecar file per document-type folder, next to the source files. Comments anchor to stable identifiers so they survive across file versions. | See [comments-store spec](specs/comments-store.md). |
 | Unwritable folders | Commenting is disabled for that folder, with a clear explanation. | No silent fallback location. |
 | Concurrent reviewers | Assume one reviewer per library at a time. | External-modification detection still included. |
-| Archives (.zip) | Deferred until after the beta. | Planned for Phase 7. |
+| Archives (.zip) | Deferred until after the beta. | Built in Phase 7: read-only, and nothing is extracted. |
 | Schema format | Accept YAML and JSON. The schema builder writes canonical YAML (safe subset). | |
 | Update model | Download and verify. The app never executes the download; the user replaces files manually. | |
 | OSCAL coverage | All six model families: SSP, SAR, POA&M, SAP, Catalog/Profile, Component Definition. | Delivered in priority order. |

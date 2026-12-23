@@ -4,6 +4,8 @@
 //! Comparing a file with a hash the user pasted, or a list in its folder.
 
 use crate::failure::Answer;
+use foliolight_core::Limits;
+use foliolight_core::archive::Archive;
 use foliolight_core::paths::segments;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256, Sha384, Sha512};
@@ -57,12 +59,11 @@ pub fn read(text: &str) -> Pasted {
     Pasted::NotAHash
 }
 
-fn digest<D: Digest>(path: &Path) -> io::Result<String> {
-    let mut file = File::open(path)?;
+fn digest<D: Digest>(mut content: impl Read) -> io::Result<String> {
     let mut hasher = D::new();
     let mut chunk = vec![0; 256 * 1024];
     loop {
-        let n = file.read(&mut chunk)?;
+        let n = content.read(&mut chunk)?;
         if n == 0 {
             break;
         }
@@ -74,10 +75,14 @@ fn digest<D: Digest>(path: &Path) -> io::Result<String> {
 
 /// Hash a file with SHA-256, SHA-384 or SHA-512, by its size in bits.
 pub fn hash(path: &Path, bits: usize) -> io::Result<String> {
+    hash_all(File::open(path)?, bits)
+}
+
+pub fn hash_all(content: impl Read, bits: usize) -> io::Result<String> {
     match bits {
-        384 => digest::<Sha384>(path),
-        512 => digest::<Sha512>(path),
-        _ => digest::<Sha256>(path),
+        384 => digest::<Sha384>(content),
+        512 => digest::<Sha512>(content),
+        _ => digest::<Sha256>(content),
     }
 }
 
@@ -97,7 +102,12 @@ pub fn entries(list: &[u8]) -> Vec<(String, String)> {
     names.map(|(h, n)| (n.to_owned(), h.to_owned())).collect()
 }
 
-pub fn compare(text: &str, path: &Path, sha256: Option<&str>) -> Answer<Value> {
+/// `other` gives a hash of another size, which is not known beforehand.
+pub fn compare(
+    text: &str,
+    sha256: Option<&str>,
+    other: &dyn Fn(usize) -> Answer<String>,
+) -> Answer<Value> {
     Ok(match read(text) {
         Pasted::NotAHash => json!({"result": "not-a-hash"}),
         Pasted::Weak(name) => json!({"result": "weak", "algorithm": name}),
@@ -107,7 +117,7 @@ pub fn compare(text: &str, path: &Path, sha256: Option<&str>) -> Answer<Value> {
                     Some(known) => known.to_owned(),
                     None => return Ok(json!({"result": "waiting"})),
                 },
-                bits => hash(path, bits)?,
+                bits => other(bits)?,
             };
             let result = if actual == hex { "match" } else { "different" };
             json!({"result": result, "algorithm": format!("SHA-{bits}")})
@@ -124,23 +134,52 @@ pub fn folder_list(path: &Path, sha256: &str) -> io::Result<Option<Value>> {
     for entry in std::fs::read_dir(folder)?.take(5000) {
         let entry = entry?;
         let list = entry.file_name().to_string_lossy().into_owned();
-        let lower = list.to_lowercase();
-        let known = LISTS.contains(&lower.as_str()) || lower.ends_with(".sha256");
         // Links are not followed, and a huge "list" is not one.
         let usable = |m: std::fs::Metadata| m.is_file() && m.len() <= MAX_LIST;
-        if !known || !entry.metadata().is_ok_and(usable) {
+        if !is_list(&list) || !entry.metadata().is_ok_and(usable) {
             continue;
         }
-        let text = String::from_utf8_lossy(&std::fs::read(entry.path())?).into_owned();
-        if let Some(listed) = listed_hash(&text, &name) {
-            let same = listed.eq_ignore_ascii_case(sha256);
-            return Ok(Some(json!({
-                "list": list,
-                "result": if same { "match" } else { "different" },
-            })));
+        if let Some(found) = judge(&list, &std::fs::read(entry.path())?, &name, sha256) {
+            return Ok(Some(found));
         }
     }
     Ok(None)
+}
+
+/// The same for a file inside an archive and a list beside it there.
+pub fn archive_list(archive: &Path, inside: &str, sha256: &str) -> Answer<Option<Value>> {
+    let mut archive = Archive::open(archive)?;
+    let (folder, name) = inside.rsplit_once('/').unwrap_or(("", inside));
+    let limits = Limits {
+        max_file_bytes: MAX_LIST,
+        ..Limits::default()
+    };
+    for item in archive.list(folder) {
+        if item.is_folder || !is_list(&item.name) {
+            continue;
+        }
+        if let Ok(list) = archive.read(&item.path, &limits)
+            && let Some(found) = judge(&item.name, &list, name, sha256)
+        {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
+}
+
+fn is_list(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    LISTS.contains(&lower.as_str()) || lower.ends_with(".sha256")
+}
+
+fn judge(list: &str, content: &[u8], name: &str, sha256: &str) -> Option<Value> {
+    let content = String::from_utf8_lossy(content);
+    let listed = listed_hash(&content, name)?;
+    let same = listed.eq_ignore_ascii_case(sha256);
+    Some(json!({
+        "list": list,
+        "result": if same { "match" } else { "different" },
+    }))
 }
 
 /// The hash and file name on one line of a list.
@@ -195,7 +234,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("a b.json");
         std::fs::write(&path, "abc").unwrap();
-        let result = |text: &str| compare(text, &path, Some(ABC)).unwrap()["result"].clone();
+        let result = |text: &str| {
+            compare(text, Some(ABC), &|bits| Ok(hash(&path, bits)?)).unwrap()["result"].clone()
+        };
         assert_eq!(result(ABC), "match");
         assert_eq!(result(&ABC.replace('b', "c")), "different");
         let long = "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a\

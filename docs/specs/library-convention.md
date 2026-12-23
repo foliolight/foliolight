@@ -103,6 +103,18 @@ versioning:
 - The first matching rule in file order wins. `foliolight-cli library verify` reports folders matched by more than one rule as warnings.
 - Nested folders inside a document-type folder inherit its type. A file is listed under the nearest mapped ancestor.
 
+## 4A. Archives
+
+A `.zip` file opens like a folder. Its files have ordinary paths, such as `SSP/package.zip/inner/ssp.json`, so links between them, views chosen for the folder, and comparing files work as they do outside.
+
+- Nothing is extracted to disk. The file you open is expanded in memory, within the limits for a single file.
+- An archive is only read when someone opens it. Filtering the library looks in archives that were opened, not in the others.
+- The hash shown is the hash of the file, not of the archive. A hash list in the archive is used for the files beside it.
+- Files in an archive have no "Current" mark, and their dates are not shown.
+- Comments and view choices are not saved in an archive, because Foliolight never changes one. Files in it cannot be opened in another application. Extract the archive to do either.
+- An archive in an archive, a file protected with a password, and a file with an unsafe name are not opened. See T-09 in the [threat model](../security/threat-model.md).
+- Limits: 10,000 files in one archive.
+
 ## 5. Version and current-file rules
 
 ### Why the default is the date inside the document
