@@ -140,6 +140,11 @@ const FAILURES: Record<string, [string, string]> = {
   ],
   'view-id': ['This view cannot be saved under that id.', 'Use small letters, digits and dashes, like my-team/scan-report.'],
   'view-not-saved': ['The view could not be saved.', 'Check that you can write to the Foliolight settings folder, then try again.'],
+  'view-in-library': [
+    'Foliolight does not write views into a library.',
+    'Choose a folder outside your libraries.',
+  ],
+  'view-mistakes': ['The view still has something to correct.', 'See the list of what to correct, then save again.'],
   'view-exists': ['There is already a view with this id.', 'Choose another id, or change the view you have.'],
   'no-review': ['That review has been replaced by another.', 'Open the review again.'],
   'review-running': ['The files are still being checked.', 'Wait until checking finishes, or cancel it.'],

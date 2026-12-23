@@ -463,6 +463,9 @@ impl Service {
         view: &View,
         dataset: &Dataset,
     ) -> Answer<Arc<crate::tables::Records>> {
+        if view.id.starts_with(crate::builder::DRAFT) {
+            return session.draft_records(&view.datasets, &dataset.definition);
+        }
         let key = format!("{}@{} {}", view.id, view.version, dataset.id);
         session.records(key, &dataset.definition)
     }
@@ -546,7 +549,7 @@ impl Service {
     /// The layout of a view, with what the file says about itself.
     fn view(&self, session: &Session, id: &str) -> Answer<Value> {
         let document = session.document()?;
-        let shelf = self.shelf();
+        let shelf = self.shelf_for(session, id);
         let installed = shelf.get(id).ok_or_else(|| Failure::with("no-view", id))?;
         let view = &installed.view;
         let summary = view.summary.iter().map(|shown| {
@@ -579,7 +582,7 @@ impl Service {
     }
 
     fn rows(&self, session: &Session, asked: &RowsAsked) -> Answer<Value> {
-        let shelf = self.shelf();
+        let shelf = self.shelf_for(session, &asked.view);
         let view = find_view(&shelf, &asked.view)?;
         let dataset = find_dataset(view, &asked.dataset)?;
         let records = self.records(session, view, dataset)?;
@@ -600,7 +603,7 @@ impl Service {
 
     /// The values of one field with how many records have each.
     fn values(&self, session: &Session, asked: &ValuesAsked) -> Answer<Value> {
-        let shelf = self.shelf();
+        let shelf = self.shelf_for(session, &asked.view);
         let view = find_view(&shelf, &asked.view)?;
         let dataset = find_dataset(view, &asked.dataset)?;
         let table = match self.table(session, view, dataset)? {
@@ -625,7 +628,7 @@ impl Service {
     }
 
     fn dashboard(&self, session: &Session, asked: &OfSection) -> Answer<Value> {
-        let shelf = self.shelf();
+        let shelf = self.shelf_for(session, &asked.view);
         let view = find_view(&shelf, &asked.view)?;
         let section = find_section(view, &asked.section)?;
         let (Body::Dashboard { widgets, .. }, Some(dataset)) = (&section.body, &section.dataset)
@@ -647,7 +650,7 @@ impl Service {
     /// One record in full, read again from the file.
     fn record(&self, session: &Session, asked: &RecordAsked) -> Answer<Value> {
         let document = session.document()?;
-        let shelf = self.shelf();
+        let shelf = self.shelf_for(session, &asked.view);
         let view = find_view(&shelf, &asked.view)?;
         let section = find_section(view, &asked.section)?;
         let (Body::Table(body), Some(dataset)) = (&section.body, &section.dataset) else {
@@ -710,7 +713,7 @@ impl Service {
     /// The content of a section that is not about a dataset.
     fn section(&self, session: &Session, asked: &OfSection) -> Answer<Value> {
         let document = session.document()?;
-        let shelf = self.shelf();
+        let shelf = self.shelf_for(session, &asked.view);
         let view = find_view(&shelf, &asked.view)?;
         let section = find_section(view, &asked.section)?;
         let most = self.most_embedded();

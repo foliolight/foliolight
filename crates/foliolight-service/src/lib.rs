@@ -5,6 +5,7 @@
 //! JSON in, JSON out. The app and the test bridge both call it, so tests of
 //! the interface exercise the real code.
 
+mod builder;
 mod exports;
 mod failure;
 pub mod folders;
@@ -222,6 +223,8 @@ impl Service {
                 self.host.reveal(&path)?;
                 Ok(Value::Null)
             }
+            "draft" | "draftShow" | "draftFields" | "draftSave" | "draftExport" | "ownViews"
+            | "removeView" => self.builder_call(command, args),
             "views" | "bindView" | "view" | "rows" | "values" | "dashboard" | "record"
             | "section" | "structure" => self.view_call(command, args),
             "reviewPending" | "reviewStart" | "reviewStatus" | "reviewCancel" | "reviewDecide"

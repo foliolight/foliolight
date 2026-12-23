@@ -4,6 +4,7 @@
 //! An open file. Opening, checking to the end and hashing run on their own
 //! thread, so the first page never waits for them.
 
+use crate::builder::DRAFT;
 use crate::failure::{Answer, Failure};
 use crate::lookup::Lookups;
 use crate::tables::Records;
@@ -11,8 +12,10 @@ use foliolight_core::Limits;
 use foliolight_core::dataset::Definition;
 use foliolight_core::document::{Document, Format, Node, NodeRef, Notice, Shared};
 use foliolight_core::oscal::{self, Oscal};
+use foliolight_core::pack::Shelf;
 use foliolight_core::parsers::node::{Flow, Kind};
 use foliolight_core::source::{Stamp, hash_file, stamp};
+use foliolight_core::view::Dataset;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -51,6 +54,8 @@ pub struct Session {
     search: AtomicU64,
     /// Records read for views, by view and dataset.
     records: Mutex<HashMap<String, Arc<Records>>>,
+    /// The view being made for this file.
+    draft: Mutex<Option<Arc<Shelf>>>,
     /// Identifiers already searched for.
     pub lookups: Mutex<Lookups>,
 }
@@ -79,6 +84,7 @@ impl Session {
             cancelled: AtomicBool::new(false),
             search: AtomicU64::new(0),
             records: Mutex::default(),
+            draft: Mutex::default(),
             lookups: Mutex::default(),
         });
         let worker = Arc::clone(&session);
@@ -160,6 +166,30 @@ impl Session {
         let started = Records::start(document, definition.clone())?;
         records.insert(key, Arc::clone(&started));
         Ok(started)
+    }
+
+    pub fn draft(&self) -> Option<Arc<Shelf>> {
+        lock(&self.draft).clone()
+    }
+
+    pub fn set_draft(&self, shelf: Arc<Shelf>) {
+        *lock(&self.draft) = Some(shelf);
+    }
+
+    /// The records for a draft. They are read again only when the draft reads
+    /// them another way, not when a label changes. Those that the draft no
+    /// longer uses are let go.
+    pub fn draft_records(&self, all: &[Dataset], wanted: &Definition) -> Answer<Arc<Records>> {
+        let key = |definition: &Definition| format!("{DRAFT}{definition:?}");
+        let used: Vec<String> = all.iter().map(|d| key(&d.definition)).collect();
+        lock(&self.records).retain(|name, records| {
+            let keep = !name.starts_with(DRAFT) || used.contains(name);
+            if !keep {
+                records.stop();
+            }
+            keep
+        });
+        self.records(key(wanted), wanted)
     }
 
     pub fn document(&self) -> Answer<Shared> {
