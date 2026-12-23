@@ -15,6 +15,8 @@ mod images;
 pub mod inspect;
 mod libraries;
 mod lookup;
+mod pack_calls;
+pub mod packs;
 mod review;
 mod session;
 pub mod shelf;
@@ -59,6 +61,10 @@ struct State {
     agreed: HashSet<String>,
     save_problem: bool,
     shelf: Option<Arc<Shelf>>,
+    /// Counts what makes the shelf out of date, also while it is being built.
+    shelf_changes: u64,
+    /// A pack that was shown and may be installed.
+    candidate: Option<pack_calls::Candidate>,
     /// Exports being written, and the last ones finished.
     exports: HashMap<u64, Arc<exports::Job>>,
     /// An export the user still has to agree to.
@@ -67,6 +73,13 @@ struct State {
     export_folder: Option<PathBuf>,
     /// The check of new files under way or last finished.
     review: Option<Arc<review::Job>>,
+}
+
+impl State {
+    fn forget_shelf(&mut self) {
+        self.shelf = None;
+        self.shelf_changes += 1;
+    }
 }
 
 pub struct Service {
@@ -133,6 +146,8 @@ impl Service {
                 agreed: HashSet::new(),
                 save_problem: false,
                 shelf: None,
+                shelf_changes: 0,
+                candidate: None,
                 exports: HashMap::new(),
                 pending: None,
                 export_folder: None,
@@ -225,6 +240,8 @@ impl Service {
             }
             "draft" | "draftShow" | "draftFields" | "draftSave" | "draftExport" | "ownViews"
             | "removeView" => self.builder_call(command, args),
+            "packs" | "packLook" | "packInstall" | "packRemove" | "packFolderAdd"
+            | "packFolderRemove" => self.pack_call(command, args),
             "views" | "bindView" | "view" | "rows" | "values" | "dashboard" | "record"
             | "section" | "structure" => self.view_call(command, args),
             "reviewPending" | "reviewStart" | "reviewStatus" | "reviewCancel" | "reviewDecide"
@@ -234,6 +251,10 @@ impl Service {
             }
             _ => Err(Failure::with("unknown-command", command)),
         }
+    }
+
+    pub(crate) fn forget_shelf(&self) {
+        self.state().forget_shelf();
     }
 
     fn describe(&self) -> Value {
@@ -255,7 +276,7 @@ impl Service {
     /// apply until the app closes, and `state` says so.
     fn store(&self, state: &mut State, config: config::Config) {
         state.settings.config = config;
-        state.shelf = None;
+        state.forget_shelf();
         // Files opened on their own are not in the settings, so keep those.
         state.places.retain(|id, _| id.starts_with(LOOSE));
         if let Some(data) = &self.folders.data {

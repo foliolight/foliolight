@@ -6,7 +6,7 @@
 
 use crate::libraries::{self, Place};
 use crate::{Answer, shelf, viewing};
-use foliolight_core::config::Config;
+use foliolight_core::config::{Config, Loaded};
 use foliolight_core::document::Document;
 use foliolight_core::parsers::node::Flow;
 use foliolight_core::structure::Effort;
@@ -35,15 +35,15 @@ fn bound(config: &Config, file: &Path) -> Option<(String, Option<String>)> {
 /// one would be used. With `fit`, also what that view does not find in the
 /// file, and how the file compares with the published format.
 pub fn inspect(
-    config: &Config,
+    settings: &Loaded,
     data: Option<&Path>,
     file: &Path,
     document: &Document,
     fit: bool,
 ) -> Answer<Value> {
     document.build_index(&mut |_| Flow::Continue)?;
-    let shelf = shelf::build(config, data);
-    let (saved, document_type) = bound(config, file).unwrap_or_default();
+    let shelf = shelf::build(settings, data);
+    let (saved, document_type) = bound(&settings.config, file).unwrap_or_default();
     let name = file.file_name().unwrap_or_default().to_string_lossy();
     let (findings, matching) = viewing::suit(&shelf, document, &name, document_type.as_deref())?;
     let saved = shelf.get(&saved);
@@ -92,9 +92,8 @@ pub fn inspect(
 }
 
 /// Every view another view may build on.
-pub fn views_to_build_on(config: &Config, data: Option<&Path>) -> Vec<Value> {
-    let mut packs = shelf::bundled();
-    packs.retain(|p| config.is_pack_enabled(&p.id));
+pub fn views_to_build_on(settings: &Loaded, data: Option<&Path>) -> Vec<Value> {
+    let packs = shelf::packs(settings, data);
     let mut views: Vec<Value> = packs.iter().flat_map(|p| p.views()).cloned().collect();
     views.extend(
         data.map(shelf::own)

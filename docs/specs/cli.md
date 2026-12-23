@@ -2,7 +2,7 @@
 
 Status: Draft v0.1.
 
-Built so far: `detect` (with `--fit`), `schema validate`, `hash`, `library list`, `library verify`, and `doctor`, with `--config`, `--json`, `--quiet`, `--version`, and `--help`. The other commands and options are added in their phases (see [PLAN](../PLAN.md)). A command that is not built yet is a usage error, never a silent success.
+Built so far: `detect` (with `--fit`), `schema infer`, `schema validate`, `pack`, `trust`, `hash`, `library list`, `library verify`, and `doctor`, with `--config`, `--json`, `--quiet`, `--version`, and `--help`. The other commands and options are added in their phases (see [PLAN](../PLAN.md)). A command that is not built yet is a usage error, never a silent success.
 
 ## 1. Overview
 
@@ -173,6 +173,7 @@ vendor.view.yaml: valid (1 warning)
 
 ```
 foliolight-cli pack validate <pack-folder>
+foliolight-cli pack hash <pack-folder>
 foliolight-cli pack install <pack-folder> [--trust-key <key.pub>] [--allow-unsigned]
 foliolight-cli pack list
 foliolight-cli pack verify [<pack-id>]
@@ -183,12 +184,15 @@ foliolight-cli trust pin <pack-folder>
 ```
 
 - `install` validates, verifies hashes and signature, and copies the pack. Unsigned packs require `--allow-unsigned` and may be blocked by policy (exit 6).
+- `hash` writes `SHA256SUMS` for a pack you are making.
+- `--trust-key` trusts the key for the publisher named by the pack, as `trust add-key` does. Take the key from the publisher's own site, not from the folder the pack came in.
+- An unsigned pack without the flag, a changed file, and a revoked key exit with 4. A pack with mistakes exits with 3.
 - `verify` rechecks installed packs and drop-folder packs against their hashes and the trust store.
 
 ```
 > foliolight-cli pack install packs\example-publisher.oscal-ssp-compact
-Validated 2 schemas. Signature verified (key 0123456789ABCDEF, Example Publisher).
-Installed example-publisher/oscal-ssp-compact 2.1.0 (trust: signed)
+Signature verified: Example Publisher.
+Installed example-publisher/oscal-ssp-compact 2.1.0
 ```
 
 ### comments

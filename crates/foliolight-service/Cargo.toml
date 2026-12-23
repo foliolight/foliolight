@@ -14,9 +14,11 @@ publish.workspace = true
 foliolight-core = { path = "../foliolight-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
+semver = "1.0.28"
 sha2 = "0.11.3"
 
 [dev-dependencies]
+minisign = "0.11.0"
 csv = "1.4.0"
 tempfile = "3.27"
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2"] }

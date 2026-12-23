@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: example-publisher/vuln-report
+  name: Example vulnerability report
+  version: 1.0.0
+  description: Counts by severity and status, and a table of every finding.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - rootKey: exampleVulnerabilityReport
+display:
+  summary:
+    - { path: /exampleVulnerabilityReport/system, label: System }
+    - { path: /exampleVulnerabilityReport/reportedOn, label: Reported on, format: date }
+datasets:
+  - id: findings
+    label: Findings
+    source: /exampleVulnerabilityReport/findings/*
+    key: id
+    fields:
+      id: { path: id, label: ID }
+      title: { path: title, label: Title }
+      severity: { path: severity, label: Severity }
+      status: { path: status, label: Status }
+      due: { path: dueOn, label: Due, type: date }
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: summary
+        label: Findings
+        layout: dashboard
+        dataset: findings
+        columns: 2
+        widgets:
+          - { type: tile, label: Findings }
+          - { type: tile, label: Open, ofTotal: true, filter: { field: status, equals: open } }
+          - { type: bar, label: Severity, groupBy: severity, order: [high, moderate, low] }
+          - { type: bar, label: Status, groupBy: status, order: [open, closed] }
+  - id: findings
+    label: Findings
+    sections:
+      - id: table
+        label: Findings
+        layout: table
+        dataset: findings
+        columns:
+          - { field: id, width: narrow }
+          - { field: title, width: wide }
+          - { field: severity, format: badge, width: narrow, badges: { high: danger, moderate: warning, low: neutral } }
+          - { field: status, width: narrow }
+          - { field: due, format: date, width: narrow }
+        filters:
+          - { field: severity }
+          - { field: status }

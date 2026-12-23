@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: example-publisher/change-notice
+  name: Example change notice
+  version: 1.0.0
+  description: What changes, when, and for which services.
+  license: Apache-2.0
+match:
+  formats: [json]
+  any:
+    # The file names its format, or has the fields of it.
+    - jsonSchemaId: https://example.com/schemas/change-notice-1.0.json
+    - structure: change-notice
+display:
+  summary:
+    - { path: /noticeId, label: Notice }
+    - { path: /plannedOn, label: Planned on, format: date }
+sections:
+  - id: change
+    label: Change
+    source: /
+    layout: fields
+    fields:
+      - { path: summary, label: Summary }
+      - { path: reason, label: Reason }
+  - id: services
+    label: Services
+    source: /services/*
+    layout: table
+    columns:
+      - { path: name, label: Service }
+      - { path: effect, label: Effect }

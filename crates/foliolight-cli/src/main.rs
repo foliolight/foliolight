@@ -6,6 +6,7 @@
 
 mod commands;
 mod output;
+mod packs;
 mod views;
 
 use clap::{Args, Parser, Subcommand};
@@ -54,6 +55,12 @@ enum Command {
     /// Work with view files
     #[command(subcommand)]
     Schema(Schema),
+    /// Work with view packs
+    #[command(subcommand)]
+    Pack(packs::Pack),
+    /// Say whose packs to trust
+    #[command(subcommand)]
+    Trust(packs::TrustCommand),
     /// Print or compare the hashes of files
     Hash(commands::Hash),
     /// Work with the libraries in the settings
@@ -117,6 +124,8 @@ fn main() -> ExitCode {
         Command::Schema(Schema::Validate { files, strict }) => {
             views::validate(&setup, files, *strict)
         }
+        Command::Pack(command) => packs::run(&setup, command),
+        Command::Trust(command) => packs::trust(&setup, command),
         Command::Hash(args) => commands::hash(args),
         Command::Library(Library::List) => commands::list_libraries(&setup),
         Command::Library(Library::Verify { id }) => commands::verify(&setup, id.as_deref()),

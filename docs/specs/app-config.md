@@ -133,7 +133,7 @@ locked:
 trust:
   preseedFile: trust.yaml            # relative to the policy file
   allowUserKeys: false               # users cannot add their own pack keys
-  allowUnsignedPacks: false
+  allowUnsignedPacks: false          # not even after a yes; if either cannot be read, it means false
 ```
 
 A key can also name a group, such as `links.launch`, with the settings to lock listed under it. Each one listed is locked. Policy applies in every mode, including a portable folder that cannot be written to.

@@ -7,6 +7,7 @@
 
 use crate::Limits;
 use crate::parsers::yaml;
+use crate::trust::{self, TrustStore};
 use crate::yaml_write::to_yaml;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -302,6 +303,53 @@ pub struct Loaded {
     pub problems: Vec<String>,
     /// Setting names an administrator has fixed.
     pub locked: Vec<String>,
+    pub trust: TrustPolicy,
+}
+
+/// What an administrator says about packs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrustPolicy {
+    pub preseed: TrustStore,
+    pub allow_user_keys: bool,
+    pub allow_unsigned: bool,
+}
+
+impl Default for TrustPolicy {
+    fn default() -> Self {
+        Self {
+            preseed: TrustStore::default(),
+            allow_user_keys: true,
+            allow_unsigned: true,
+        }
+    }
+}
+
+/// The `trust` part of a policy. What cannot be read allows nothing.
+fn trust_policy(policy: &Value, folder: &Path, problems: &mut Vec<String>) -> TrustPolicy {
+    let mut found = TrustPolicy::default();
+    let Some(given) = policy.get("trust") else {
+        return found;
+    };
+    let mut allows = |name: &str| match given.get(name) {
+        None => true,
+        Some(Value::Bool(allowed)) => *allowed,
+        Some(_) => {
+            problems.push(format!("policy trust.{name}"));
+            false
+        }
+    };
+    found.allow_user_keys = allows("allowUserKeys");
+    found.allow_unsigned = allows("allowUnsignedPacks");
+    if let Some(file) = given.get("preseedFile") {
+        let path = file.as_str().map(|f| folder.join(f));
+        // A file that is named and missing is a mistake, not an empty list.
+        let path = path.filter(|p| p.is_file());
+        match path.and_then(|p| trust::load(&p, MAX_BYTES).ok()) {
+            Some(store) => found.preseed = store,
+            None => problems.push("policy trust.preseedFile".to_owned()),
+        }
+    }
+    found
 }
 
 fn parts(name: &str) -> Vec<&str> {
@@ -416,6 +464,7 @@ pub fn combine(user: Option<&Value>, policy: Option<&Value>) -> Loaded {
         config: serde_json::from_value(value).unwrap_or_default(),
         problems,
         locked,
+        trust: TrustPolicy::default(),
     }
 }
 
@@ -424,7 +473,8 @@ pub fn load(folder: Option<&Path>, policy_folders: &[PathBuf]) -> Loaded {
     let user = folder.map_or(Ok(None), |f| read_yaml(&f.join(FILE)));
     let policy = policy_folders
         .iter()
-        .find_map(|f| read_yaml(&f.join(POLICY_FILE)).transpose());
+        .find_map(|f| Some((f, read_yaml(&f.join(POLICY_FILE)).transpose()?)));
+    let (policy_folder, policy) = policy.unzip();
     let value = |read: &io::Result<Option<Result<Value, ()>>>| match read {
         Ok(Some(Ok(value))) => Some(value.clone()),
         _ => None,
@@ -437,6 +487,12 @@ pub fn load(folder: Option<&Path>, policy_folders: &[PathBuf]) -> Loaded {
     }
     if policy.is_some() && policy_value.is_none() {
         loaded.problems.push(POLICY_FILE.to_owned());
+        // A policy that cannot be read may have said no.
+        loaded.trust.allow_user_keys = false;
+        loaded.trust.allow_unsigned = false;
+    }
+    if let (Some(folder), Some(policy)) = (policy_folder, &policy_value) {
+        loaded.trust = trust_policy(policy, folder, &mut loaded.problems);
     }
     loaded
 }

@@ -116,6 +116,7 @@ function OpenDocument(props: {
   onStatus: (status: Status | null) => void
   onSelect: (address: string, node: Node | null) => void
   settings: Settings
+  viewsAt: number
   onSetting: (name: string, value: unknown) => void
   chosen: Chosen | null
   onChoose: (chosen: Chosen | null) => void
@@ -143,6 +144,7 @@ export function App() {
   const [library, setLibrary] = useState<string | null>(null)
   const [history, setHistory] = useState<{ items: Shown[]; at: number }>({ items: [], at: -1 })
   const [dialog, setDialog] = useState<'settings' | 'help' | null>(null)
+  const [viewsAt, setViewsAt] = useState(0)
   const [tab, setTab] = useState<Tab>('document')
   const [hashOpen, setHashOpen] = useState(false)
   const [status, setStatus] = useState<Status | null>(null)
@@ -542,7 +544,8 @@ export function App() {
                 onStatus={setStatus}
                 onSelect={select}
                 settings={about.settings}
-                onSetting={changeSetting}
+                viewsAt={viewsAt}
+              onSetting={changeSetting}
                 chosen={chosen}
                 onChoose={choose}
                 outlinePlace={outlinePlace}
@@ -647,7 +650,14 @@ export function App() {
         </footer>
 
         {dialog === 'settings' && (
-          <SettingsDialog about={about} onChange={setAbout} onClose={() => setDialog(null)} />
+          <SettingsDialog
+            about={about}
+            onChange={setAbout}
+            onClose={() => {
+              setDialog(null)
+              setViewsAt((n) => n + 1)
+            }}
+          />
         )}
         {dialog === 'help' && <HelpDialog mac={mac} onClose={() => setDialog(null)} />}
       </div>

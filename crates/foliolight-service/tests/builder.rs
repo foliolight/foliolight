@@ -138,6 +138,11 @@ fn a_draft_is_shown_changed_and_saved() {
     assert!(!app.views().exists());
 
     draft["view"]["sections"][0]["columns"][0]["field"] = json!("id");
+    // `con` is a device on Windows, never a file.
+    let mut device = draft["view"].clone();
+    device["metadata"]["id"] = json!("con/x");
+    let save = json!({"view": device});
+    assert_eq!(app.try_ask("draftSave", save), Err("view-id".into()));
     let saved = app.ask("draftSave", json!({"view": draft["view"]}));
     assert_eq!(saved["id"], "local/scan-1");
     let views = app.ask("views", json!({}));

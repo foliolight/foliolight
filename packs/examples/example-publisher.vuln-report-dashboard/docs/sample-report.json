@@ -1,0 +1,12 @@
+{
+  "exampleVulnerabilityReport": {
+    "system": "Aster Example Cloud",
+    "reportedOn": "2026-10-14",
+    "findings": [
+      {"id": "EX-1", "title": "Library needs an update", "severity": "high", "status": "open", "dueOn": "2026-11-01"},
+      {"id": "EX-2", "title": "Old cipher is still offered", "severity": "moderate", "status": "open", "dueOn": "2026-12-15"},
+      {"id": "EX-3", "title": "Banner shows a version", "severity": "low", "status": "closed", "dueOn": "2026-09-30"},
+      {"id": "EX-4", "title": "Certificate expires soon", "severity": "moderate", "status": "closed", "dueOn": "2026-10-10"}
+    ]
+  }
+}

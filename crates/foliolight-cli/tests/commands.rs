@@ -388,3 +388,135 @@ fn a_view_is_drafted_from_a_sample() {
     assert_eq!(run(set.path(), &args).exit, 2);
     assert!(!id.exists());
 }
+
+fn example(name: &str) -> PathBuf {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/examples");
+    path.canonicalize().unwrap().join(name)
+}
+
+fn copy(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+const DASHBOARD: &str = "example-publisher.vuln-report-dashboard";
+
+#[test]
+fn the_example_packs_install_and_show_their_samples() {
+    let set = tempfile::tempdir().unwrap();
+    let samples = [
+        (DASHBOARD, "docs/sample-report.json", "vuln-report"),
+        (
+            "example-publisher.program-json-artifacts",
+            "docs/sample-notice.json",
+            "change-notice",
+        ),
+    ];
+    for (name, sample, view) in samples {
+        let folder = example(name);
+        let folder = folder.to_str().unwrap();
+        let (exit, hashed) = run_json(set.path(), &["pack", "hash", folder]);
+        assert_eq!((exit, &hashed["data"]["changed"]), (0, &json!(false)));
+        let sample = example(name).join(sample);
+        let detect = ["detect", "--fit", sample.to_str().unwrap()];
+        let before = run_json(set.path(), &detect).1["data"].to_string();
+        assert!(!before.contains(view), "{before}");
+        assert_eq!(run(set.path(), &["pack", "install", folder]).exit, 4);
+        let install = ["pack", "install", folder, "--allow-unsigned"];
+        assert_eq!(run(set.path(), &install).exit, 0);
+        let after = run(set.path(), &detect).out;
+        let used = format!("example-publisher/{view} 1.0.0 (would be used)");
+        assert!(after.contains(&used), "{after}");
+        assert!(after.contains("the view fits"), "{after}");
+    }
+    let (exit, checked) = run_json(set.path(), &["pack", "verify"]);
+    assert_eq!(exit, 0);
+    assert_eq!(checked["data"]["packs"].as_array().unwrap().len(), 2);
+    assert_eq!(checked["warnings"].as_array().unwrap().len(), 2);
+    let id = "example-publisher/vuln-report-dashboard";
+    assert_eq!(run(set.path(), &["pack", "remove", id]).exit, 0);
+    assert_eq!(run(set.path(), &["pack", "remove", id]).exit, 5);
+    assert_eq!(run(set.path(), &["pack", "remove", "../../x"]).exit, 5);
+}
+
+#[test]
+fn a_signed_pack_is_checked_and_a_changed_one_refused() {
+    let set = tempfile::tempdir().unwrap();
+    let from = tempfile::tempdir().unwrap();
+    let folder = from.path().join("pack");
+    copy(&example(DASHBOARD), &folder);
+    // A key made for this run and thrown away.
+    let pair =
+        minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519).unwrap();
+    let sums = std::fs::File::open(folder.join("SHA256SUMS")).unwrap();
+    let made = minisign::sign(Some(&pair.pk), &pair.sk, sums, None, Some("test key")).unwrap();
+    std::fs::write(folder.join("SHA256SUMS.minisig"), made.to_string()).unwrap();
+    let key = from.path().join("key.pub");
+    std::fs::write(&key, pair.pk.to_box().unwrap().to_string()).unwrap();
+    let at = folder.to_str().unwrap();
+    let key = key.to_str().unwrap();
+
+    let (exit, found) = run_json(set.path(), &["pack", "validate", at]);
+    assert_eq!((exit, &found["data"]["reason"]), (0, &json!("unknown-key")));
+    let install = ["pack", "install", at, "--trust-key", key];
+    let done = run(set.path(), &install);
+    assert_eq!(done.exit, 0, "{}", done.err);
+    assert!(
+        done.out.contains("Signature verified: Example Publisher."),
+        "{}",
+        done.out
+    );
+
+    // Take the key back: the pack is still there and no longer used.
+    let store = std::fs::read_to_string(set.path().join("trust.yaml")).unwrap();
+    let id = store
+        .split("keyId: ")
+        .nth(1)
+        .unwrap()
+        .lines()
+        .next()
+        .unwrap();
+    let id = id.trim_matches(['"', '\'']);
+    assert_eq!(run(set.path(), &["trust", "revoke-key", id]).exit, 0);
+    assert_eq!(run(set.path(), &["pack", "verify"]).exit, 4);
+    assert_eq!(run(set.path(), &["trust", "revoke-key", "0123"]).exit, 5);
+
+    std::fs::write(folder.join("docs/README.md"), "changed").unwrap();
+    let ran = run(set.path(), &["pack", "validate", at]);
+    assert_eq!(ran.exit, 4);
+    assert!(ran.err.contains("docs/README.md"), "{}", ran.err);
+    std::fs::write(folder.join("run.js"), "1").unwrap();
+    assert_eq!(run(set.path(), &["pack", "validate", at]).exit, 3);
+}
+
+#[test]
+fn a_policy_that_forbids_unsigned_packs_is_obeyed() {
+    let set = tempfile::tempdir().unwrap();
+    let policy = set.path().join("shared/Foliolight");
+    std::fs::create_dir_all(&policy).unwrap();
+    let text = "apiVersion: foliolight/policy/v1\ntrust: {allowUnsignedPacks: false, allowUserKeys: false}\n";
+    std::fs::write(policy.join("foliolight-policy.yaml"), text).unwrap();
+    let at = example(DASHBOARD);
+    let at = at.to_str().unwrap();
+    for args in [
+        &["pack", "install", at, "--allow-unsigned"][..],
+        &["trust", "pin", at],
+    ] {
+        let done = Command::new(env!("CARGO_BIN_EXE_foliolight-cli"))
+            .env("ProgramData", set.path().join("shared"))
+            .arg("--config")
+            .arg(set.path())
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(done.status.code(), Some(6), "{args:?}");
+    }
+}

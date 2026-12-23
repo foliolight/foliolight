@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/schema-pack/v1
+kind: SchemaPack
+metadata:
+  id: example-publisher/program-json-artifacts
+  name: Example program files
+  version: 1.0.0
+  description: Views for JSON files that name the published format they follow.
+  license: Apache-2.0
+  publisher:
+    name: Example Publisher
+    url: https://example.com
+requires:
+  foliolight: ">=0.1.0, <2.0.0"
+  viewSchemaApi: foliolight/view-schema/v1
+# With a published schema, Foliolight can say where a file differs from it.
+formats:
+  - id: change-notice
+    name: Example change notice
+    file: structure/change-notice-1.0.schema.json
+schemas:
+  - path: schemas/change-notice.view.yaml

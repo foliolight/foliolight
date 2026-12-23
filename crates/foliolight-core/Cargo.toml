@@ -15,6 +15,7 @@ csv = "1.4.0"
 flate2 = "1.1.11"
 globset = "0.4.22"
 jsonschema = { version = "0.67.0", default-features = false }
+minisign-verify = { version = "0.3.2", default-features = false }
 quick-xml = "0.43"
 regex = "1.13"
 saphyr-parser = "0.4.1"
@@ -28,4 +29,5 @@ zip = { version = "9.10.1", default-features = false, features = ["deflate-flate
 workspace = true
 
 [dev-dependencies]
+minisign = "0.11.0"
 tempfile = "3.27"

@@ -16,7 +16,7 @@ use foliolight_core::dataset::{Cell, Field, Group, GroupKind, Grouping, Measure,
 use foliolight_core::detect::{Difference, Findings, Recognition};
 use foliolight_core::document::{Document, Format};
 use foliolight_core::fpath::Path as FPath;
-use foliolight_core::pack::{Installed, Shelf, Trust};
+use foliolight_core::pack::{Installed, Shelf};
 use foliolight_core::parsers::node::{Flow, Kind};
 use foliolight_core::parsers::root_scan::Budget;
 use foliolight_core::structure::Effort;
@@ -158,12 +158,7 @@ fn describe_view(installed: &Installed) -> Value {
         "version": installed.view.version,
         "pack": installed.pack,
         "own": installed.pack.is_none(),
-        "trust": match installed.trust {
-            Trust::BuiltIn => "built-in",
-            Trust::Signed => "signed",
-            Trust::Pinned => "pinned",
-            Trust::Unsigned => "unsigned",
-        },
+        "trust": shelf::trust_word(installed.trust),
     })
 }
 
@@ -421,13 +416,19 @@ impl Service {
 
     /// Every view in use. Built when first needed and again after a change.
     pub(crate) fn shelf(&self) -> Arc<Shelf> {
+        let (settings, changes) = {
+            let state = self.state();
+            if let Some(shelf) = &state.shelf {
+                return Arc::clone(shelf);
+            }
+            (state.settings.clone(), state.shelf_changes)
+        };
+        // Not while holding the lock: packs may be on a slow network share.
+        let shelf = Arc::new(shelf::build(&settings, self.folders.data.as_deref()));
         let mut state = self.state();
-        if let Some(shelf) = &state.shelf {
-            return Arc::clone(shelf);
+        if state.shelf_changes == changes {
+            state.shelf = Some(Arc::clone(&shelf));
         }
-        let data = self.folders.data.as_deref();
-        let shelf = Arc::new(shelf::build(&state.settings.config, data));
-        state.shelf = Some(Arc::clone(&shelf));
         shelf
     }
 

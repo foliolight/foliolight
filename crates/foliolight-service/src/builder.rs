@@ -117,8 +117,8 @@ impl Service {
 
     /// Every view as written.
     fn written(&self) -> Vec<Value> {
-        let config = self.state().settings.config.clone();
-        inspect::views_to_build_on(&config, self.folders.data.as_deref())
+        let settings = self.state().settings.clone();
+        inspect::views_to_build_on(&settings, self.folders.data.as_deref())
     }
 
     fn draft(&self, session: &Session, asked: &Start) -> Answer<Value> {
@@ -224,10 +224,10 @@ impl Service {
             return Err(Failure::with("view-mistakes", message));
         };
         let (text, extends) = self.text(&asked.view, asked.base.as_deref(), &Comments::new());
-        let config = self.state().settings.config.clone();
+        let settings = self.state().settings.clone();
         let data = self.folders.data.as_deref();
-        let path = shelf::save_own(&config, data, &view.id, &text, asked.replace)?;
-        self.state().shelf = None;
+        let path = shelf::save_own(&settings, data, &view.id, &text, asked.replace)?;
+        self.forget_shelf();
         Ok(json!({"id": view.id, "path": path, "extends": extends}))
     }
 

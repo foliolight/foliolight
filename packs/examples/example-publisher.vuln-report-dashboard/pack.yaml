@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/schema-pack/v1
+kind: SchemaPack
+metadata:
+  id: example-publisher/vuln-report-dashboard
+  name: Example vulnerability dashboard
+  version: 1.0.0
+  description: A dashboard and a table for an invented vulnerability report.
+  license: Apache-2.0
+  publisher:
+    name: Example Publisher
+    url: https://example.com
+requires:
+  foliolight: ">=0.1.0, <2.0.0"
+  viewSchemaApi: foliolight/view-schema/v1
+schemas:
+  - path: schemas/vuln-report.view.yaml

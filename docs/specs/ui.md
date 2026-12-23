@@ -267,6 +267,17 @@ As built:
 - Not built: links to other documents (8A), anchors for comments (Phase 5), and typing a new match or fit rule. Rules the draft found can be taken away.
 - Views made on this computer are listed in Settings, where they can be deleted.
 
+## 5A. View packs
+
+Settings, **Manage view packs…** opens one dialog with everything about packs (see [schema-pack](schema-pack.md)):
+
+- **Part of Foliolight**: the bundled packs, each with what it is and is not, and a checkbox to turn it off.
+- **From others**: each pack with its publisher, its views, who vouches for it, the notes of the publisher, and why it is not in use if it is not. A pack that was changed or has mistakes is listed with its folder and the first reason.
+- **Shared folders** that are looked in for packs.
+- **Add a pack from a folder…** shows the pack first and asks before copying it. For a pack nothing vouches for the button says **Install anyway**, and focus starts on the name of the pack, not on that button.
+
+Trust is always an icon and words: "Verified: Example Publisher", "Approved by its hash", "Not signed. Nothing shows who made it". Keys are added and withdrawn on the command line only, because adding one is a decision for later packs too.
+
 ## 6. Comments panel
 
 ```

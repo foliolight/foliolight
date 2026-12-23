@@ -4,8 +4,10 @@
 //! Every view in use: from the packs inside the program and the user's own.
 
 use crate::failure::{Answer, Failure};
-use foliolight_core::config::{Config, write_whole};
+use crate::packs;
+use foliolight_core::config::{Loaded, write_whole};
 use foliolight_core::pack::{self, Files, Pack, Shelf, Trust};
+use foliolight_core::paths::segments;
 use foliolight_core::view::{humanize, is_id};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -55,10 +57,26 @@ pub fn own(data: &Path) -> Vec<(String, Value)> {
     found
 }
 
-pub fn build(config: &Config, data: Option<&Path>) -> Shelf {
+/// Every pack in use.
+pub fn packs(settings: &Loaded, data: Option<&Path>) -> Vec<Pack> {
     let mut packs = bundled();
-    packs.retain(|p| config.is_pack_enabled(&p.id));
-    Shelf::new(&packs, &data.map(own).unwrap_or_default())
+    packs.retain(|p| settings.config.is_pack_enabled(&p.id));
+    packs.extend(packs::active(settings, data));
+    packs
+}
+
+pub fn build(settings: &Loaded, data: Option<&Path>) -> Shelf {
+    let own = data.map(own).unwrap_or_default();
+    Shelf::new(&packs(settings, data), &own)
+}
+
+pub fn trust_word(trust: Trust) -> &'static str {
+    match trust {
+        Trust::BuiltIn => "built-in",
+        Trust::Signed => "signed",
+        Trust::Pinned => "pinned",
+        Trust::Unsigned => "unsigned",
+    }
 }
 
 /// A field name as words, for one the view does not name.
@@ -78,7 +96,7 @@ pub fn own_file(data: &Path, id: &str) -> Option<PathBuf> {
 
 /// Add a view to the user's own, or replace the one with this id.
 pub fn save_own(
-    config: &Config,
+    settings: &Loaded,
     data: Option<&Path>,
     id: &str,
     text: &str,
@@ -86,13 +104,17 @@ pub fn save_own(
 ) -> Answer<PathBuf> {
     let data = data.ok_or_else(|| Failure::new("settings-not-saved"))?;
     // The id becomes a file name, so it is checked here and not only before.
-    if !is_id(id) || id.starts_with("builtin:") {
+    if !is_id(id) || id.starts_with("builtin:") || segments(&id.replace('/', ".")).is_err() {
         return Err(Failure::with("view-id", id));
     }
     let failed = |e: std::io::Error| Failure::with("view-not-saved", e.to_string());
     let folder = data.join(OWN);
     let before = own_file(data, id);
-    let from_pack = build(config, None).get(id).is_some();
+    let packs = packs(settings, Some(data));
+    let from_pack = packs
+        .iter()
+        .flat_map(Pack::views)
+        .any(|v| id_of(v) == Some(id));
     if from_pack || before.is_some() && !replace {
         return Err(Failure::with("view-exists", id));
     }

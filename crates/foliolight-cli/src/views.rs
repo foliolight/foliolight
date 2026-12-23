@@ -46,9 +46,9 @@ fn words(values: &[Value]) -> String {
 
 /// Add what the app would make of the file to the answer of `detect`.
 pub fn suited(outcome: &mut Outcome, setup: &Setup, file: &Path, document: &Document, fit: bool) {
-    let config = &setup.settings.config;
+    let settings = &setup.settings;
     let data = setup.folders.data.as_deref();
-    let found = match inspect::inspect(config, data, file, document, fit) {
+    let found = match inspect::inspect(settings, data, file, document, fit) {
         Ok(found) => found,
         Err(failure) => {
             let shown = file.display().to_string();
@@ -207,9 +207,9 @@ fn line(problem: &Problem) -> String {
 
 pub fn validate(setup: &Setup, files: &[PathBuf], strict: bool) -> Outcome {
     let mut outcome = Outcome::new("schema validate");
-    let config = &setup.settings.config;
+    let settings = &setup.settings;
     let data = setup.folders.data.as_deref();
-    let mut others = inspect::views_to_build_on(config, data);
+    let mut others = inspect::views_to_build_on(settings, data);
     // A file may build on another one that is being checked.
     let given = files.iter().filter_map(|path| {
         let name = path.file_name()?.to_string_lossy();
@@ -333,7 +333,7 @@ pub fn infer(setup: &Setup, args: &Infer) -> Outcome {
     let mut installed = Value::Null;
     if args.install {
         match shelf::save_own(
-            &setup.settings.config,
+            &setup.settings,
             setup.folders.data.as_deref(),
             &id,
             &text,

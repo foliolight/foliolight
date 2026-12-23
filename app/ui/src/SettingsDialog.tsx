@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { asProblem, call } from './api'
 import { ArrowCounterClockwiseIcon, LockIcon, MinusIcon, PlusIcon, TrashIcon } from './icons'
+import { PacksDialog } from './PacksDialog'
 import { Dialog, IconButton, Status } from './parts'
 import type { About, Library, Theme } from './types'
 import { useAnswer } from './useAnswer'
@@ -135,6 +136,14 @@ export function SettingsDialog(props: {
   const [chosen, setChosen] = useState<Partial<About['settings']['ui']>>({})
   const ui = { ...about.settings.ui, ...chosen }
   const [error, setError] = useState('')
+  const [packs, setPacks] = useState(false)
+  const packsButton = useRef<HTMLButtonElement>(null)
+  const wasPacks = useRef(false)
+  useEffect(() => {
+    // Coming back from the packs, go on from where they were opened.
+    if (!packs && wasPacks.current) packsButton.current?.focus()
+    wasPacks.current = packs
+  }, [packs])
   const queue = useRef<Promise<void>>(Promise.resolve())
   const waiting = useRef(0)
   const locked = (name: string) => about.locked.some((l) => name === l || name.startsWith(`${l}.`))
@@ -161,6 +170,15 @@ export function SettingsDialog(props: {
   }
   const scaleLocked = locked('ui.textScale')
 
+  if (packs) {
+    return (
+      <PacksDialog
+        locked={locked}
+        onChange={async () => props.onChange(await call<About>('state'))}
+        onClose={() => setPacks(false)}
+      />
+    )
+  }
   return (
     <Dialog
       title="Settings"
@@ -289,6 +307,13 @@ export function SettingsDialog(props: {
         </fieldset>
       )}
       <OwnViews run={run} />
+      <fieldset>
+        <legend>View packs</legend>
+        <p className="quiet">Sets of views that came with Foliolight or that others made.</p>
+        <button ref={packsButton} type="button" className="button" onClick={() => setPacks(true)}>
+          Manage view packs…
+        </button>
+      </fieldset>
       <p className="quiet">{`Foliolight ${about.version}${about.portable ? ', portable' : ''}`}</p>
     </Dialog>
   )

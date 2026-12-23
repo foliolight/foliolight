@@ -15,6 +15,7 @@ pub mod code {
     pub const INVALID: u8 = 3;
     pub const MISMATCH: u8 = 4;
     pub const NOT_FOUND: u8 = 5;
+    pub const DENIED: u8 = 6;
     pub const NOT_WRITABLE: u8 = 7;
 }
 
@@ -42,6 +43,14 @@ impl Outcome {
 
     pub fn line(&mut self, text: impl Into<String>) {
         self.lines.push(text.into());
+    }
+
+    pub fn warn(&mut self, code: &'static str, message: &str, path: &str) {
+        self.warnings.push(Finding {
+            code,
+            message: message.to_owned(),
+            path: path.to_owned(),
+        });
     }
 
     /// Record an error. The first one decides the exit code.

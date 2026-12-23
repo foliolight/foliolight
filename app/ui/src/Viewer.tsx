@@ -70,6 +70,8 @@ export function Viewer(props: {
   onSelect: (address: string, node: Node | null) => void
   onReopen: (download: boolean) => void
   settings: Settings
+  /** Goes up when views may have been added or removed. */
+  viewsAt: number
   onSetting: (name: string, value: unknown) => void
   chosen: Chosen | null
   onChoose: (chosen: Chosen | null) => void
@@ -81,7 +83,7 @@ export function Viewer(props: {
   building: Building | null
   onBuilding: (building: Building | null) => void
 }) {
-  const { opened, place, setTab, settings } = props
+  const { opened, place, setTab, settings, viewsAt } = props
   const { status, problem } = opened
   const session = status?.session ?? null
   const phase = status?.phase
@@ -97,13 +99,13 @@ export function Viewer(props: {
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
   const [later, setLater] = useState<string[]>([])
   const [bindProblem, setBindProblem] = useState<Problem | null>(null)
-  const views = useAnswer<ViewsAnswer>('views', readable && session !== null ? { session, again } : null)
+  const views = useAnswer<ViewsAnswer>('views', readable && session !== null ? { session, again, viewsAt } : null)
   const bound = views.value?.bound ?? null
   const usual = bound?.installed ? bound.view : null
   const wanted = picked === undefined ? usual : picked
   const answer = useAnswer<ViewAnswer>(
     'view',
-    readable && session !== null && wanted ? { session, view: wanted, again } : null,
+    readable && session !== null && wanted ? { session, view: wanted, again, viewsAt } : null,
   )
   const view = wanted && answer.value?.about.id === wanted ? answer.value : null
   // A folder's view that does not fit is not forced on a file.

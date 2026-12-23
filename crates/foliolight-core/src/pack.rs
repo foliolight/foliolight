@@ -57,6 +57,29 @@ impl Pack {
     pub fn views(&self) -> impl Iterator<Item = &Value> {
         self.views.iter().map(|v| &v.1)
     }
+
+    /// A format or published schema that both packs describe, each their own
+    /// way. The same schema in both is fine.
+    pub fn format_clash(&self, other: &Self) -> Option<String> {
+        let format = self
+            .formats
+            .iter()
+            .find(|f| other.formats.iter().any(|o| o.id == f.id));
+        if let Some(format) = format {
+            return Some(format.name.clone());
+        }
+        let id = |s: &Value| s.get("$id").and_then(Value::as_str).map(str::to_owned);
+        let differs = |s: &&Value| {
+            let mut same = other.schemas.iter().filter(|o| id(o) == id(s));
+            same.any(|o| o != *s)
+        };
+        self.schemas.iter().find(differs).and_then(id)
+    }
+
+    /// Its views, with the file each is in.
+    pub fn view_files(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.views.iter().map(|v| (v.0.as_str(), &v.1))
+    }
 }
 
 fn mistake(at: impl Into<String>, message: impl Into<String>) -> Mistake {

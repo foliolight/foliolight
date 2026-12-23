@@ -111,6 +111,15 @@ pub fn parse_iso(text: &str) -> Option<Millis> {
     Some(day + ((hour * 60 + minute - zone) * 60 + second) * 1000 + millis)
 }
 
+/// `2026-12-01T10:00:00Z`, for what is written to files.
+pub fn to_iso(time: Millis) -> String {
+    const DAY: i64 = 86_400_000;
+    let (year, month, day) = from_day_number(time.div_euclid(DAY));
+    let seconds = time.rem_euclid(DAY) / 1000;
+    let (hour, minute, second) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +170,17 @@ mod tests {
             "2026-é2-01",
         ] {
             assert_eq!(parse_iso(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn written_dates_read_back() {
+        for text in [
+            "2026-12-01T10:07:09Z",
+            "1969-12-31T23:59:59Z",
+            "2028-02-29T00:00:00Z",
+        ] {
+            assert_eq!(to_iso(parse_iso(text).unwrap()), text);
         }
     }
 }
