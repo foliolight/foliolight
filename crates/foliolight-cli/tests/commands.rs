@@ -329,3 +329,62 @@ fn a_view_file_is_checked_with_line_and_column() {
     let ran = run(set.path(), &["schema", "validate", gone.to_str().unwrap()]);
     assert_eq!(ran.exit, 5);
 }
+
+#[test]
+fn a_view_is_drafted_from_a_sample() {
+    let set = settings(&library());
+    let folder = tempfile::tempdir().unwrap();
+    let sample = folder.path().join("Vendor export.json");
+    std::fs::write(
+        &sample,
+        r#"{"title": "x", "items": [{"id": 1, "state": "a"}]}"#,
+    )
+    .unwrap();
+    let out = folder.path().join("vendor.view.yaml");
+    let (sample, out) = (sample.to_str().unwrap(), out.to_str().unwrap());
+    let args = ["schema", "infer", sample, "--out", out, "--install"];
+    let ran = run(set.path(), &args);
+    assert_eq!(ran.exit, 0, "{}", ran.err);
+    assert!(
+        ran.out
+            .starts_with("Drafted 2 sections, 1 table (2 columns). Wrote "),
+        "{}",
+        ran.out
+    );
+    assert_eq!(
+        run(set.path(), &["schema", "validate", "--strict", out]).exit,
+        0
+    );
+    // It is in use at once.
+    let (_, found) = run_json(set.path(), &["detect", sample, "--fit"]);
+    assert_eq!(found["data"]["views"][0]["id"], "local/vendor-export");
+    assert_eq!(found["data"]["fit"]["outcome"], "fits");
+    // Nothing is replaced.
+    let (exit, again) = run_json(set.path(), &args);
+    assert_eq!(
+        (exit, again["errors"][0]["code"].as_str()),
+        (7, Some("NOT_WRITABLE"))
+    );
+    let other = folder.path().join("other.yaml");
+    let args = [
+        "schema",
+        "infer",
+        sample,
+        "--install",
+        "--out",
+        other.to_str().unwrap(),
+    ];
+    assert_eq!(run(set.path(), &args).exit, 7);
+    let id = folder.path().join("id.yaml");
+    let args = [
+        "schema",
+        "infer",
+        sample,
+        "--id",
+        "../x",
+        "--out",
+        id.to_str().unwrap(),
+    ];
+    assert_eq!(run(set.path(), &args).exit, 2);
+    assert!(!id.exists());
+}

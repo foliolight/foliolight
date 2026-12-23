@@ -38,7 +38,7 @@ pub enum Format {
 }
 
 /// Something the reader should know about how the file was read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Notice {
     /// The content is a different format from the file extension.
     ExtensionDiffers,
@@ -55,6 +55,8 @@ pub enum Notice {
     UnevenRows {
         rows: u64,
     },
+    /// Lines above a CSV table that are not records.
+    LinesAbove(Vec<String>),
 }
 
 /// Identifies a node in one open document.
@@ -344,6 +346,9 @@ impl Document {
                 };
                 if table.encoding == Encoding::Windows1252 {
                     notices.push(Notice::OlderEncoding);
+                }
+                if !table.above.is_empty() {
+                    notices.push(Notice::LinesAbove(table.above.clone()));
                 }
                 if table.ragged_rows > 0 {
                     notices.push(Notice::UnevenRows {
@@ -1669,7 +1674,7 @@ mod tests {
             .unwrap()
             .unwrap();
         document.build_index(go).unwrap();
-        document.notices().copied().collect()
+        document.notices().cloned().collect()
     }
 
     #[test]

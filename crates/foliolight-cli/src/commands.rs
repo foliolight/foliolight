@@ -39,53 +39,57 @@ pub fn cannot_open(outcome: &mut Outcome, path: &Path, error: &io::Error) {
     }
 }
 
-pub fn detect(setup: &Setup, file: &Path, fit: bool) -> Outcome {
-    let mut outcome = Outcome::new("detect");
+/// Open a file to read it, or say why not.
+pub fn open(outcome: &mut Outcome, setup: &Setup, file: &Path) -> Option<Document> {
+    let shown = file.display().to_string();
     match std::fs::metadata(file) {
         Ok(meta) if meta.is_file() => {}
         Ok(_) => {
-            let shown = file.display().to_string();
             outcome.fail(code::USAGE, "NOT_A_FILE", "This is not a file", &shown);
-            return outcome;
+            return None;
         }
         Err(error) => {
-            cannot_open(&mut outcome, file, &error);
-            return outcome;
+            cannot_open(outcome, file, &error);
+            return None;
         }
     }
     let limits = setup.settings.config.limits();
-    let found = Document::open(file, &limits, &mut |_| Flow::Continue).and_then(|document| {
-        let Some(document) = document else {
-            return Ok(None);
-        };
-        let oscal = oscal::identify(&document)?;
-        Ok(Some((document, oscal)))
-    });
-    match found {
-        Ok(Some((document, oscal))) => {
-            let format = match document.format {
-                Format::Json => "JSON",
-                Format::Xml => "XML",
-                Format::Yaml => "YAML",
-                Format::Csv => "CSV",
-            };
-            outcome.line(format!("Format:  {format}"));
-            match &oscal {
-                Some(o) => outcome.line(format!("OSCAL:   {} {}", o.title, o.version)),
-                None => outcome.line("OSCAL:   no"),
-            }
-            outcome.data = json!({
-                "format": format,
-                "oscal": oscal.map(|o| json!({"model": o.model, "version": o.version})),
-            });
-            views::suited(&mut outcome, setup, file, &document, fit);
-        }
-        Ok(None) => {}
+    let found = Document::open(file, &limits, &mut |_| Flow::Continue);
+    found.unwrap_or_else(|error| {
+        outcome.fail(code::GENERAL, "UNREADABLE", error.to_string(), &shown);
+        None
+    })
+}
+
+pub fn detect(setup: &Setup, file: &Path, fit: bool) -> Outcome {
+    let mut outcome = Outcome::new("detect");
+    let Some(document) = open(&mut outcome, setup, file) else {
+        return outcome;
+    };
+    let oscal = match oscal::identify(&document) {
+        Ok(oscal) => oscal,
         Err(error) => {
             let shown = file.display().to_string();
             outcome.fail(code::GENERAL, "UNREADABLE", error.to_string(), &shown);
+            return outcome;
         }
+    };
+    let format = match document.format {
+        Format::Json => "JSON",
+        Format::Xml => "XML",
+        Format::Yaml => "YAML",
+        Format::Csv => "CSV",
+    };
+    outcome.line(format!("Format:  {format}"));
+    match &oscal {
+        Some(o) => outcome.line(format!("OSCAL:   {} {}", o.title, o.version)),
+        None => outcome.line("OSCAL:   no"),
     }
+    outcome.data = json!({
+        "format": format,
+        "oscal": oscal.map(|o| json!({"model": o.model, "version": o.version})),
+    });
+    views::suited(&mut outcome, setup, file, &document, fit);
     outcome
 }
 

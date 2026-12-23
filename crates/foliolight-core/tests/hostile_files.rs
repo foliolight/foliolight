@@ -26,7 +26,7 @@ fn read(path: &Path) -> Result<Vec<Notice>, Reason> {
         .children(root.at, 0, 100, Duration::from_secs(5))
         .and_then(foliolight_core::document::Nodes::undamaged)
         .map_err(|e| e.reason)?;
-    Ok(document.notices().copied().collect())
+    Ok(document.notices().cloned().collect())
 }
 
 #[test]

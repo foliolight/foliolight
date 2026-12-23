@@ -283,6 +283,7 @@ fn notice(notice: &Notice) -> Value {
         Notice::InvalidText => json!({"kind": "invalid-text"}),
         Notice::OlderEncoding => json!({"kind": "older-encoding"}),
         Notice::UnevenRows { rows } => json!({"kind": "uneven-rows", "rows": rows}),
+        Notice::LinesAbove(lines) => json!({"kind": "lines-above", "lines": lines}),
     }
 }
 

@@ -261,7 +261,19 @@ fn glob(text: &str, at: &str, notes: &Notes) -> Option<GlobMatcher> {
     built.ok().map(|g| g.compile_matcher())
 }
 
-fn is_id(text: &str) -> bool {
+/// An id for a user's own view, from any text.
+pub fn id_from(name: &str) -> String {
+    let small = humanize(name).to_lowercase();
+    let parts = small.split(|c: char| !c.is_ascii_alphanumeric());
+    let parts: Vec<_> = parts.filter(|p| !p.is_empty()).collect();
+    let name: String = parts.join("-").chars().take(80).collect();
+    match name.trim_end_matches('-') {
+        "" => "local/view".to_owned(),
+        name => format!("local/{name}"),
+    }
+}
+
+pub fn is_id(text: &str) -> bool {
     let part = |p: &str| {
         !p.is_empty()
             && p.bytes()

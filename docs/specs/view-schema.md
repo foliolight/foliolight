@@ -2,7 +2,7 @@
 
 Status: Draft v0.1. Spec ID: `foliolight/view-schema/v1`.
 
-Read but not acted on yet: a section's `anchor` (comments, Phase 5) and `charts` (view builder, Phase 3), a column's `sort`, the `links` and `attachments` blocks (the app's own safety rules always apply), and cross-document links (8A). The inference in Section 11 comes with the view builder.
+Read but not acted on yet: a section's `anchor` (comments, Phase 5) and `charts` (view builder, Phase 3), a column's `sort`, the `links` and `attachments` blocks (the app's own safety rules always apply), and cross-document links (8A).
 
 ## 1. Purpose
 
@@ -395,14 +395,17 @@ The UI always shows which schema is in use and offers a **View as** chooser list
 
 Inference produces a draft that is useful immediately and easy to edit.
 
-1. Parse up to the first 50,000 nodes of the sample (bounded).
-2. Objects become `fields` sections, in document order.
-3. Arrays of objects become `table` sections. Columns are scalar keys present in at least 30 percent of sampled items, ordered by frequency and then document order. Maximum 8 columns by default; the rest go to the detail pane.
-4. Keys are humanized for labels (`implementation-status` becomes "Implementation status").
-5. Fields named `uuid`, `id`, or ending in `-id` become `rowKey` and `anchor` candidates.
-6. Value sniffing assigns formatters: ISO 8601 dates, URLs, UUIDs, long strings (collapsed `text` or `markdown`), base64 with a media type (`image` when it is an image type).
-7. If the file is a recognized OSCAL model, the built-in schema is offered as the starting point instead.
-8. The output YAML includes comments explaining each inferred choice.
+1. Look at up to 50,000 values of the sample, and at up to 500 records of each list. A draft that leaves parts out says so.
+2. Objects become `fields` sections, in document order. In XML, attributes come before elements.
+3. Arrays of objects, repeated XML elements that hold fields, and the rows of a CSV file become `table` sections with a dataset each. Columns are values present in at least 30 percent of the records looked at: the key first, then simple values, then lists, each by how many records have them and then by document order. There are at most 8 columns. Every field, with or without a column, is in the details of a row.
+4. Lists of simple values are shown as lists. Lists of objects inside a record are counted in a column. Lists whose items are not alike become a `tree` section.
+5. Keys are humanized for labels (`implementation-status` becomes "Implementation status").
+6. A field named `id`, `uuid`, or ending in `-id`, `_id` or `Id` becomes the `key` when every record has a different value for it.
+7. The values decide the type and the format: ISO 8601 dates, numbers, true and false, web addresses, UUIDs, long text, and embedded images. In CSV, `Yes` and `No` are true and false, and a date such as 10/31/2026 is a date only when some value shows whether the month or the day comes first. Numbers with leading zeros and numbers that identify something stay text.
+8. Columns with few different values that repeat become filters.
+9. The `match` rules use the file's own `$schema`, its root element, its column headings, or the names of its large parts. The `fit` block names the longest list as needed, and watches it for new fields.
+10. If the file is a recognized OSCAL model or a known format, the view that exists is offered as the starting point.
+11. The YAML that `schema infer` writes has comments that explain the choices.
 
 ## 12. Versioning
 

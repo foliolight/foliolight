@@ -157,12 +157,12 @@ foliolight-cli schema list
 foliolight-cli schema show <schema-id>
 ```
 
-- `infer` writes a draft view schema using the [inference algorithm](view-schema.md#11-inference-algorithm-schema-builder-and-schema-infer). `--install` also copies it to the user schemas folder.
+- `infer` writes a draft view schema using the [inference algorithm](view-schema.md#11-inference-algorithm-schema-builder-and-schema-infer). Without `--id` the id is `local/` and the name of the file. `--install` also adds it to the user's own views. It never replaces a file or a view that exists (exit code 7).
 - `validate` exits with 3 when any file fails, and with `--strict` when there are warnings. It checks each file the way the app does when it reads a view, and against [the JSON Schema for views](../../schemas/spec/view-schema-v1.schema.json). A view may build on an installed view or on another file given on the same command line.
 
 ```
 > foliolight-cli schema infer samples\vendor-export.json --out vendor.view.yaml --id my-agency/vendor-export
-Inferred 4 sections, 2 tables (7 and 5 columns). Wrote vendor.view.yaml
+Drafted 4 sections, 2 tables (7 and 5 columns). Wrote vendor.view.yaml
 
 > foliolight-cli schema validate vendor.view.yaml
 vendor.view.yaml: valid (1 warning)

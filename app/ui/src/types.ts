@@ -80,6 +80,7 @@ export interface DocumentNotice {
   line?: number
   firstLine?: number
   rows?: number
+  lines?: string[]
 }
 
 export interface Status {

@@ -4,14 +4,30 @@
 //! Which view shows a file, and whether a view file is written correctly.
 
 use crate::Setup;
-use crate::commands::cannot_open;
+use crate::commands::{cannot_open, open};
 use crate::output::{Outcome, code};
 use foliolight_core::document::Document;
-use foliolight_core::view::{Problem, check};
-use foliolight_service::inspect;
+use foliolight_core::view::{Problem, check, humanize, id_from};
+use foliolight_core::yaml_write::to_yaml_with;
+use foliolight_service::{inspect, shelf};
 use serde_json::{Value, json};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+
+#[derive(clap::Args)]
+pub struct Infer {
+    /// The file to look at
+    sample: PathBuf,
+    /// Write the view to this new file
+    #[arg(long, value_name = "FILE")]
+    out: PathBuf,
+    /// The id of the view, such as my-agency/vendor-export
+    #[arg(long, value_name = "PUBLISHER/NAME")]
+    id: Option<String>,
+    /// Also add it to your own views
+    #[arg(long)]
+    install: bool,
+}
 
 const MAX_VIEW_BYTES: u64 = 2 * 1024 * 1024;
 
@@ -246,4 +262,107 @@ pub fn validate(setup: &Setup, files: &[PathBuf], strict: bool) -> Outcome {
     }
     outcome.data = json!({ "files": results });
     outcome
+}
+
+/// Create a file. One that exists is never replaced.
+fn write_new(path: &Path, text: &str) -> std::io::Result<()> {
+    let mut file = std::fs::File::create_new(path)?;
+    file.write_all(text.as_bytes())
+}
+
+pub fn infer(setup: &Setup, args: &Infer) -> Outcome {
+    let mut outcome = Outcome::new("schema infer");
+    let Some(document) = open(&mut outcome, setup, &args.sample) else {
+        return outcome;
+    };
+    let shown = args.sample.display().to_string();
+    let stem = args.sample.file_stem().unwrap_or_default();
+    let stem = stem.to_string_lossy();
+    let id = args.id.clone().unwrap_or_else(|| id_from(&stem));
+    let draft = match foliolight_core::view::infer(&document, &id, &humanize(&stem)) {
+        Ok(draft) => draft,
+        Err(error) => {
+            outcome.fail(code::GENERAL, "UNREADABLE", error.to_string(), &shown);
+            return outcome;
+        }
+    };
+    let (_, report) = foliolight_core::view::parse(&draft.view);
+    if let Some(mistake) = report.errors.first() {
+        // Only the id comes from outside, so that is what can be wrong.
+        outcome.fail(code::USAGE, "BAD_ID", mistake.message.clone(), &id);
+        return outcome;
+    }
+    let text = to_yaml_with(&draft.view, &draft.notes);
+    if let Err(error) = write_new(&args.out, &text) {
+        let out = args.out.display().to_string();
+        let message = if error.kind() == std::io::ErrorKind::AlreadyExists {
+            "There is already a file with this name".to_owned()
+        } else {
+            error.to_string()
+        };
+        outcome.fail(code::NOT_WRITABLE, "NOT_WRITABLE", message, &out);
+        return outcome;
+    }
+    let sections = list(&draft.view, "sections");
+    let tables: Vec<usize> = sections
+        .iter()
+        .filter(|s| text_is(s, "layout", "table"))
+        .map(|s| list(s, "columns").len())
+        .collect();
+    let widths: Vec<_> = tables.iter().map(ToString::to_string).collect();
+    let widths = match widths.split_last() {
+        Some((last, [])) => format!(" ({last} columns)"),
+        Some((last, others)) => format!(" ({} and {last} columns)", others.join(", ")),
+        None => String::new(),
+    };
+    outcome.line(format!(
+        "Drafted {}, {}{widths}. Wrote {}",
+        counted(sections.len(), "section"),
+        counted(tables.len(), "table"),
+        args.out.display(),
+    ));
+    if draft.partial {
+        outcome.line("The file has more parts than the draft shows.");
+    }
+    if let Ok(Some(oscal)) = foliolight_core::oscal::identify(&document) {
+        outcome.line(format!(
+            "This is an OSCAL {}, which Foliolight already has a view for.",
+            oscal.title
+        ));
+    }
+    let mut installed = Value::Null;
+    if args.install {
+        match shelf::save_own(
+            &setup.settings.config,
+            setup.folders.data.as_deref(),
+            &id,
+            &text,
+            false,
+        ) {
+            Ok(path) => {
+                outcome.line(format!("Added {id} to your own views"));
+                installed = json!(path);
+            }
+            Err(failure) => {
+                let message = match failure.code.as_str() {
+                    "view-exists" => "There is already a view with this id".to_owned(),
+                    _ => failure.detail,
+                };
+                outcome.fail(code::NOT_WRITABLE, "NOT_INSTALLED", message, &id);
+            }
+        }
+    }
+    outcome.data = json!({
+        "id": id,
+        "path": args.out,
+        "sections": sections.len(),
+        "tables": tables,
+        "partial": draft.partial,
+        "installed": installed,
+    });
+    outcome
+}
+
+fn text_is(value: &Value, name: &str, wanted: &str) -> bool {
+    text(value, name) == wanted
 }

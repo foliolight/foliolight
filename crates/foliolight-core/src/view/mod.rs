@@ -8,15 +8,19 @@
 mod check;
 mod extend;
 mod fit;
+mod infer;
 mod matching;
+mod overlay;
 mod read;
 mod shown;
 
 pub use check::{Checked, Problem, check, whole};
 pub use extend::extend;
 pub use fit::{Fits, Outcome};
+pub use infer::{Draft, FieldFound, add_new, fields_at, infer};
 pub use matching::Facts;
-pub use read::{base_of, humanize, parse};
+pub use overlay::overlay;
+pub use read::{base_of, humanize, id_from, is_id, parse};
 pub use shown::{NOT_STATED, shown};
 
 use crate::condition::{Condition, Mistake};

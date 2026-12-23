@@ -168,7 +168,7 @@ CSV is accepted as a machine-readable format. It is flat and carries no types or
 | Standard | RFC 4180, including quoted fields with commas and line breaks. |
 | Delimiter | Sniffed from the first 64 KB: comma, semicolon, tab, or pipe. The status bar shows the result, and the reviewer can override it. |
 | Encoding | UTF-8 (with or without BOM) and UTF-16 with BOM. Anything else is read as Windows-1252, with a warning. |
-| Header row | The first non-empty row by default. A view can set `csv.headerRow` (for example 3) for reports with title lines above the table. Without headers, columns are named `Column 1`, `Column 2`, and so on. |
+| Header row | The first non-empty row, unless title lines stand above the table. Rows that fill one or two cells above a wider table are titles: they are kept as notes of the file and shown above its content, not as records. Without headers, columns are named `Column 1`, `Column 2`, and so on. |
 | Ragged rows | Rows with too few or too many cells are kept and flagged, and the extra cells are shown as `Extra 1`, `Extra 2`. |
 | Formulas | Cells that look like spreadsheet formulas (for example `=SUM(A1:A9)`) are shown as text. Nothing is ever evaluated. |
 | Types | Every cell is text until a view or the builder assigns a type. The builder suggests types by sampling (numbers, dates, booleans such as `Yes` and `No`). |

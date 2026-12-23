@@ -15,6 +15,7 @@ pub mod code {
     pub const INVALID: u8 = 3;
     pub const MISMATCH: u8 = 4;
     pub const NOT_FOUND: u8 = 5;
+    pub const NOT_WRITABLE: u8 = 7;
 }
 
 pub struct Outcome {

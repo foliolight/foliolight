@@ -5,14 +5,23 @@
 //! tags, so any YAML reader gives back the same data.
 
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::fmt::Write;
+
+/// Comments, by the JSON pointer of what they are about.
+pub type Comments = BTreeMap<String, String>;
 
 /// Format a value as a YAML document.
 pub fn to_yaml(value: &Value) -> String {
+    to_yaml_with(value, &Comments::new())
+}
+
+/// Format a value as a YAML document, with a comment above some of its parts.
+pub fn to_yaml_with(value: &Value, comments: &Comments) -> String {
     let mut out = String::new();
     match value {
-        Value::Object(fields) if !fields.is_empty() => block(value, 0, &mut out),
-        Value::Array(items) if !items.is_empty() => block(value, 0, &mut out),
+        Value::Object(fields) if !fields.is_empty() => block(value, 0, "", comments, &mut out),
+        Value::Array(items) if !items.is_empty() => block(value, 0, "", comments, &mut out),
         _ => {
             scalar(value, 0, &mut out);
             out.push('\n');
@@ -35,19 +44,31 @@ fn pad(depth: usize, out: &mut String) {
     }
 }
 
-fn block(value: &Value, depth: usize, out: &mut String) {
+/// Text cannot leave its comment, whatever it holds.
+fn comment(at: &str, comments: &Comments, depth: usize, out: &mut String) {
+    for line in comments.get(at).into_iter().flat_map(|c| c.lines()) {
+        pad(depth, out);
+        out.push_str("# ");
+        out.extend(line.chars().filter(|c| is_printable(*c)));
+        out.push('\n');
+    }
+}
+
+fn block(value: &Value, depth: usize, at: &str, comments: &Comments, out: &mut String) {
     match value {
         Value::Object(fields) => {
             for (i, (key, value)) in fields.iter().enumerate() {
+                let at = format!("{at}/{}", key.replace('~', "~0").replace('/', "~1"));
                 // The first field of a list item follows its dash.
                 if i > 0 || !out.ends_with("- ") {
+                    comment(&at, comments, depth, out);
                     pad(depth, out);
                 }
                 text(key, out);
                 out.push(':');
                 if is_block(value) {
                     out.push('\n');
-                    block(value, depth + 1, out);
+                    block(value, depth + 1, &at, comments, out);
                 } else {
                     out.push(' ');
                     scalar(value, depth + 1, out);
@@ -56,11 +77,15 @@ fn block(value: &Value, depth: usize, out: &mut String) {
             }
         }
         Value::Array(items) => {
-            for item in items {
+            for (i, item) in items.iter().enumerate() {
+                let at = format!("{at}/{i}");
+                comment(&at, comments, depth, out);
                 pad(depth, out);
                 out.push_str("- ");
                 match item {
-                    Value::Object(fields) if !fields.is_empty() => block(item, depth + 1, out),
+                    Value::Object(fields) if !fields.is_empty() => {
+                        block(item, depth + 1, &at, comments, out);
+                    }
                     // A list in a list is written in one line.
                     _ => {
                         scalar(item, depth + 1, out);
@@ -153,6 +178,24 @@ mod tests {
             "kind: Config\nlibraries:\n  - id: main\n    path: \"D:\\\\Packages\"\n    rules: {}\n\
              list:\n  - a\n  - \"12\"\n  - \"no\"\nnote: |-\n  two\n  lines\n"
         );
+    }
+
+    #[test]
+    fn comments_stand_above_what_they_are_about() {
+        let value = json!({"a": {"b": 1}, "list": [{"id": "x"}, "y"]});
+        let comments = [
+            ("/a/b", "One."),
+            ("/list/0", "First.\r\nb: \u{2028}2"),
+            ("/none", "Not used."),
+        ];
+        let comments = comments.map(|(at, c)| (at.to_owned(), c.to_owned()));
+        let written = to_yaml_with(&value, &comments.into());
+        assert_eq!(
+            written,
+            "a:\n  # One.\n  b: 1\nlist:\n  # First.\n  # b: 2\n  - id: x\n  - \"y\"\n"
+        );
+        let read = parse(written.as_bytes(), &Limits::default()).unwrap();
+        assert_eq!(read.to_json(), value);
     }
 
     #[test]

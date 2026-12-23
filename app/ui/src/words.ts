@@ -134,6 +134,13 @@ const FAILURES: Record<string, [string, string]> = {
     'If it is open in another application, close it there and try again.',
   ],
   'no-view': ['This view is not installed any more.', 'Choose another view for this file.'],
+  'settings-not-saved': [
+    'Foliolight has no folder to keep your views in.',
+    'Start it from a folder you can write to, or ask your administrator.',
+  ],
+  'view-id': ['This view cannot be saved under that id.', 'Use small letters, digits and dashes, like my-team/scan-report.'],
+  'view-not-saved': ['The view could not be saved.', 'Check that you can write to the Foliolight settings folder, then try again.'],
+  'view-exists': ['There is already a view with this id.', 'Choose another id, or change the view you have.'],
   'no-review': ['That review has been replaced by another.', 'Open the review again.'],
   'review-running': ['The files are still being checked.', 'Wait until checking finishes, or cancel it.'],
 }
@@ -163,6 +170,10 @@ export function noticeText(notice: DocumentNotice): string {
       return 'This file uses an older text encoding. If accented letters look wrong, ask for a UTF-8 copy.'
     case 'uneven-rows':
       return `${count(notice.rows ?? 0, 'row')} ${notice.rows === 1 ? 'has' : 'have'} more or fewer cells than the heading row.`
+    case 'lines-above': {
+      const lines = notice.lines ?? []
+      return `Above the table this file says: ${lines.join(' · ')}`
+    }
     default:
       return 'Foliolight noticed something unusual in this file.'
   }

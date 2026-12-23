@@ -16,7 +16,7 @@ mod libraries;
 mod lookup;
 mod review;
 mod session;
-mod shelf;
+pub mod shelf;
 mod tables;
 pub mod verify;
 mod viewing;

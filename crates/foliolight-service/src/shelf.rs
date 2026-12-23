@@ -3,9 +3,10 @@
 
 //! Every view in use: from the packs inside the program and the user's own.
 
-use foliolight_core::config::Config;
+use crate::failure::{Answer, Failure};
+use foliolight_core::config::{Config, write_whole};
 use foliolight_core::pack::{self, Files, Pack, Shelf, Trust};
-use foliolight_core::view::humanize;
+use foliolight_core::view::{humanize, is_id};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -63,4 +64,57 @@ pub fn build(config: &Config, data: Option<&Path>) -> Shelf {
 /// A field name as words, for one the view does not name.
 pub fn words(name: &str) -> String {
     humanize(name)
+}
+
+fn id_of(value: &Value) -> Option<&str> {
+    value.pointer("/metadata/id").and_then(Value::as_str)
+}
+
+/// The file of one of the user's own views.
+pub fn own_file(data: &Path, id: &str) -> Option<PathBuf> {
+    let found = own(data).into_iter().find(|(_, v)| id_of(v) == Some(id));
+    found.map(|(name, _)| data.join(OWN).join(name))
+}
+
+/// Add a view to the user's own, or replace the one with this id.
+pub fn save_own(
+    config: &Config,
+    data: Option<&Path>,
+    id: &str,
+    text: &str,
+    replace: bool,
+) -> Answer<PathBuf> {
+    let data = data.ok_or_else(|| Failure::new("settings-not-saved"))?;
+    // The id becomes a file name, so it is checked here and not only before.
+    if !is_id(id) || id.starts_with("builtin:") {
+        return Err(Failure::with("view-id", id));
+    }
+    let failed = |e: std::io::Error| Failure::with("view-not-saved", e.to_string());
+    let folder = data.join(OWN);
+    let before = own_file(data, id);
+    let from_pack = build(config, None).get(id).is_some();
+    if from_pack || before.is_some() && !replace {
+        return Err(Failure::with("view-exists", id));
+    }
+    let path = match before {
+        Some(path) if !path.to_string_lossy().ends_with(".json") => path,
+        other => {
+            let base = id.replace('/', ".");
+            let mut path = folder.join(format!("{base}.view.yaml"));
+            let mut number = 1;
+            // Something else may have that name, such as a view with mistakes.
+            while path.symlink_metadata().is_ok() {
+                number += 1;
+                path = folder.join(format!("{base}.{number}.view.yaml"));
+            }
+            std::fs::create_dir_all(&folder).map_err(failed)?;
+            write_whole(&path, text.as_bytes()).map_err(failed)?;
+            if let Some(json) = other {
+                std::fs::remove_file(json).map_err(failed)?;
+            }
+            return Ok(path);
+        }
+    };
+    write_whole(&path, text.as_bytes()).map_err(failed)?;
+    Ok(path)
 }

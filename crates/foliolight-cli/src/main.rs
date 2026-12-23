@@ -65,6 +65,8 @@ enum Command {
 
 #[derive(Subcommand)]
 enum Schema {
+    /// Draft a view from a sample file
+    Infer(views::Infer),
     /// Check view files for mistakes
     Validate {
         #[arg(required = true)]
@@ -111,6 +113,7 @@ fn main() -> ExitCode {
     let setup = Setup { folders, settings };
     let outcome: Outcome = match &cli.command {
         Command::Detect { file, fit } => commands::detect(&setup, file, *fit),
+        Command::Schema(Schema::Infer(args)) => views::infer(&setup, args),
         Command::Schema(Schema::Validate { files, strict }) => {
             views::validate(&setup, files, *strict)
         }

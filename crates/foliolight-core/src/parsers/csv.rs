@@ -10,6 +10,9 @@ use std::io::{Cursor, Read, Seek, SeekFrom};
 
 const SNIFF_BYTES: u64 = 64 * 1024;
 const STRIDE: u64 = 1000;
+/// Title lines above a table.
+const MAX_TITLES: usize = 20;
+const MAX_TITLE: usize = 300;
 const MAX_COLUMNS: usize = 1024;
 const MAX_CELL_BYTES: usize = 1024 * 1024;
 const MAX_HEADER_BYTES: usize = 32 * 1024;
@@ -28,7 +31,7 @@ pub struct Options {
     /// `None` works it out from the first 64 KB.
     pub delimiter: Option<u8>,
     /// 1-based row holding the column names, not counting blank lines.
-    /// `None` uses the first row.
+    /// `None` skips title lines above the table, if there are any.
     pub header_row: Option<u64>,
     pub no_header: bool,
 }
@@ -51,6 +54,8 @@ pub struct Table {
     pub encoding: Encoding,
     pub rows: u64,
     pub ragged_rows: u64,
+    /// Lines above the column names, such as a report's title.
+    pub above: Vec<String>,
     checkpoints: Vec<::csv::Position>,
 }
 
@@ -152,28 +157,27 @@ fn index<S: Read + Seek>(
     limits: &Limits,
     progress: &mut dyn FnMut(u64) -> Flow,
 ) -> Result<Pass, ReadError> {
-    let delimiter = match options.delimiter {
-        Some(d) => d,
-        None => {
-            let mut head = Vec::new();
-            source
-                .take(SNIFF_BYTES)
-                .read_to_end(&mut head)
-                .map_err(|e| io_error(0, &e))?;
-            rewind(source)?;
-            sniff_delimiter(&head)
-        }
-    };
+    let mut head = Vec::new();
+    source
+        .take(SNIFF_BYTES)
+        .read_to_end(&mut head)
+        .map_err(|e| io_error(0, &e))?;
+    rewind(source)?;
+    let delimiter = options.delimiter.unwrap_or_else(|| sniff_delimiter(&head));
     let mut reader = reader(source, delimiter);
     let mut record = ByteRecord::new();
     let mut columns: Option<Vec<String>> = None;
-    let mut before_header = options.header_row.unwrap_or(1).max(1) - 1;
+    let mut before_header = match options.header_row {
+        Some(row) => row.max(1) - 1,
+        None => title_lines(&head, delimiter),
+    };
     let mut table = Table {
         columns: Vec::new(),
         delimiter,
         encoding,
         rows: 0,
         ragged_rows: 0,
+        above: Vec::new(),
         checkpoints: Vec::new(),
     };
     let mut seen: u64 = 0;
@@ -219,6 +223,13 @@ fn index<S: Read + Seek>(
             None => {
                 if before_header > 0 {
                     before_header -= 1;
+                    let cells = record.iter().map(String::from_utf8_lossy);
+                    let cells: Vec<_> = cells.filter(|c| !c.trim().is_empty()).collect();
+                    let line: String = cells.join(" ").chars().take(MAX_TITLE).collect();
+                    let line = line.trim_start_matches('\u{feff}').trim();
+                    if table.above.len() < MAX_TITLES {
+                        table.above.push(line.to_owned());
+                    }
                     continue;
                 }
                 if record.iter().map(<[u8]>::len).sum::<usize>() > MAX_HEADER_BYTES {
@@ -267,6 +278,32 @@ fn header_names(record: &ByteRecord) -> Vec<String> {
         names.push(name);
     }
     names
+}
+
+/// How many rows stand above the column names. A title fills one or two cells,
+/// where the table below it is wider. When in doubt the first row is the names.
+fn title_lines(head: &[u8], delimiter: u8) -> u64 {
+    let rows = reader(head, delimiter).into_byte_records();
+    let rows = rows.map_while(Result::ok).filter(|r| !blank(r));
+    let mut rows: Vec<ByteRecord> = rows.take(MAX_TITLES + 10).collect();
+    if head.len() as u64 >= SNIFF_BYTES {
+        // The sample may end in the middle of a row.
+        rows.pop();
+    }
+    let filled = |r: &ByteRecord| r.iter().filter(|c| !c.trim_ascii().is_empty()).count();
+    let Some(first) = rows.iter().position(|r| filled(r) > 2) else {
+        return 0;
+    };
+    let names = &rows[first];
+    let has_number = names.iter().any(|c| {
+        let text = std::str::from_utf8(c.trim_ascii()).unwrap_or_default();
+        text.parse::<f64>().is_ok()
+    });
+    let alike = rows[first + 1..].iter().filter(|r| r.len() == names.len());
+    if first > MAX_TITLES || has_number || alike.count() == 0 {
+        return 0;
+    }
+    first as u64
 }
 
 /// The delimiter giving the most cells consistently over the first rows.
@@ -463,6 +500,30 @@ mod tests {
         let (table, _) = load(b"1,2\n3,4\n", &options);
         assert_eq!(table.columns, ["Column 1", "Column 2"]);
         assert_eq!(table.rows, 2);
+    }
+
+    #[test]
+    fn title_lines_are_skipped_and_kept() {
+        let load = |text: &str| load(text.as_bytes(), &Options::default()).0;
+        let table = load("Report\nPeriod;October\n\nID;State;Note\n1;open;\n2;done;x\n");
+        assert_eq!(table.columns, ["ID", "State", "Note"]);
+        assert_eq!(table.rows, 2);
+        assert_eq!(table.above, ["Report", "Period October"]);
+        // A spreadsheet fills title rows up with empty cells.
+        let table = load("Report,,\nID,State,Note\n1,open,\n");
+        assert_eq!((table.columns[0].as_str(), table.rows), ("ID", 1));
+        // These have no title. Nothing may be lost from them.
+        for text in [
+            "a,b\n1,2\n",
+            "a\n1,2,3\n4,5,6\n",
+            "a,b,c\n1,,\n2,3,4\n",
+            "a,b,c\n",
+            "a\nb\nc\n",
+        ] {
+            let table = load(text);
+            assert!(table.above.is_empty(), "{text}");
+            assert!(table.columns[0] == "a", "{text}");
+        }
     }
 
     #[test]
