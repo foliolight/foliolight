@@ -52,7 +52,17 @@ fn report(file: &str) -> Vec<u8> {
 
 impl App {
     fn start(files: &[(&str, &[u8])]) -> Self {
+        Self::with_settings(files, None)
+    }
+
+    /// Start with a settings file someone wrote by hand.
+    fn with_settings(files: &[(&str, &[u8])], settings: Option<&str>) -> Self {
         let folder = tempfile::tempdir().unwrap();
+        if let Some(settings) = settings {
+            let data = folder.path().join("data");
+            std::fs::create_dir_all(&data).unwrap();
+            std::fs::write(data.join(foliolight_core::config::FILE), settings).unwrap();
+        }
         let library = folder.path().join("library");
         std::fs::create_dir_all(&library).unwrap();
         let folders = Folders {
@@ -328,4 +338,45 @@ fn files_left_unchecked_are_not_bound() {
     app.call("reviewConfirm", json!({"job": review["job"]}));
     assert_ne!(app.bound("Aster/VDR/vdr-0000.json").0, Value::Null);
     assert_eq!(app.bound("Aster/VDR/vdr-9999.json").0, Value::Null);
+}
+
+#[test]
+fn a_view_already_chosen_is_not_replaced() {
+    // The library in these tests gets the ID "library".
+    let settings = "apiVersion: foliolight/config/v1
+kind: Config
+schemaBindings:
+  - match: { library: library, csp: Aster, fileGlob: special.json }
+    schema: user/mine
+";
+    let app = App::with_settings(
+        &[
+            ("Aster/VDR/special.json", &report("valid.json")),
+            ("Aster/VDR/vdr-2026-10.json", &report("valid.json")),
+        ],
+        Some(settings),
+    );
+    assert_eq!(app.bound("Aster/VDR/special.json").0, "user/mine");
+    let review = app.review();
+    assert_eq!(review["total"], 1);
+    app.call("reviewConfirm", json!({"job": review["job"]}));
+    assert_ne!(app.bound("Aster/VDR/vdr-2026-10.json").0, Value::Null);
+    assert_eq!(app.bound("Aster/VDR/special.json").0, "user/mine");
+}
+
+/// Windows lets anyone mark a file as offline, as a sync client does.
+#[cfg(windows)]
+#[test]
+fn a_cloud_only_file_is_skipped_unread() {
+    let app = App::start(&[("Aster/VDR/vdr-2026-10.json", &report("valid.json"))]);
+    let path = app.folder.path().join("library/Aster/VDR/vdr-2026-10.json");
+    let done = std::process::Command::new("attrib")
+        .arg("+O")
+        .arg(&path)
+        .status();
+    assert!(done.unwrap().success());
+    let review = app.review();
+    assert_eq!(row(&review, "VDR", "skipped")["reason"], "cloud-only");
+    app.call("reviewConfirm", json!({"job": review["job"]}));
+    assert_eq!(app.pending(), json!([]));
 }
