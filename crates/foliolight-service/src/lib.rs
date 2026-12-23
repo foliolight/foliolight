@@ -15,7 +15,7 @@ pub mod hashes;
 mod host;
 mod images;
 pub mod inspect;
-mod libraries;
+pub mod libraries;
 mod lookup;
 mod others;
 mod pack_calls;
@@ -35,8 +35,6 @@ use foliolight_core::config::{self, Library, Loaded, UnknownTypes};
 use foliolight_core::document::{Document, Node, Shared};
 use foliolight_core::launch::{Link, Verdict, classify, classify_link};
 use foliolight_core::pack::Shelf;
-use foliolight_core::parsers::yaml;
-use foliolight_core::{Limits, yaml_write::to_yaml};
 use libraries::{Dates, LOOSE, Place, pin_key};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -48,7 +46,6 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-const PINS: &str = "pins.yaml";
 const MAX_PAGE: usize = 1000;
 const PAGE_TIME: Duration = Duration::from_secs(2);
 const LINE_WIDTH: usize = 2000;
@@ -101,7 +98,7 @@ fn read<T: DeserializeOwned>(args: Value) -> Answer<T> {
 
 /// Without the `\\\\?\\` that Windows puts before a full path, which many
 /// programs cannot open.
-fn plain_path(path: PathBuf) -> PathBuf {
+pub fn plain_path(path: PathBuf) -> PathBuf {
     let plain = path.to_str().and_then(|text| {
         let rest = text.strip_prefix(r"\\?\")?;
         Some(match rest.strip_prefix(r"UNC\") {
@@ -130,16 +127,10 @@ fn way(document: &Document, steps: &[(u64, Node)]) -> Value {
 impl Service {
     pub fn new(host: Arc<dyn Host>, folders: Folders) -> Self {
         let settings = folders.load();
-        let mut pins = BTreeMap::new();
-        if let Some(data) = &folders.data
-            && let Ok(bytes) = std::fs::read(data.join(PINS))
-            && let Ok(tree) = yaml::parse(&bytes, &Limits::default())
-            && let Some(saved) = tree.to_json().get("pins").and_then(Value::as_object)
-        {
-            for (key, value) in saved {
-                pins.insert(key.clone(), value.as_str().unwrap_or_default().to_owned());
-            }
-        }
+        let pins = folders
+            .readable()
+            .map(libraries::read_pins)
+            .unwrap_or_default();
         Self {
             host,
             folders,
@@ -328,10 +319,7 @@ impl Service {
     fn remove_library(&self, id: &str) -> Answer<Value> {
         let mut state = self.state();
         let mut config = state.settings.config.clone();
-        config.libraries.retain(|l| l.id != id);
-        config.schema_bindings.retain(|b| b.matches.library != id);
-        let prefix = pin_key(id, "");
-        state.pins.retain(|key, _| !key.starts_with(&prefix));
+        libraries::forget_in(&mut config, &mut state.pins, id);
         self.save_pins(&mut state);
         self.store(&mut state, config);
         Ok(Value::Null)
@@ -393,10 +381,7 @@ impl Service {
 
     fn save_pins(&self, state: &mut State) {
         if let Some(data) = &self.folders.data {
-            let text = to_yaml(&json!({"apiVersion": "foliolight/pins/v1", "pins": state.pins}));
-            let saved = std::fs::create_dir_all(data)
-                .and_then(|()| config::write_whole(&data.join(PINS), text.as_bytes()));
-            state.save_problem = saved.is_err();
+            state.save_problem = libraries::write_pins(data, &state.pins).is_err();
         }
     }
 

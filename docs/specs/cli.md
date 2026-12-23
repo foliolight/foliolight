@@ -2,7 +2,7 @@
 
 Status: Draft v0.1.
 
-Built so far: `detect` (with `--fit`), `schema infer`, `schema validate`, `pack`, `trust`, `hash`, `library list`, `library verify`, `comments`, and `doctor`, with `--config`, `--json`, `--quiet`, `--version`, and `--help`. The other commands and options are added in their phases (see [PLAN](../PLAN.md)). A command that is not built yet is a usage error, never a silent success.
+Everything here is built except `export` and `update check`. A command that is not built yet is a usage error, never a silent success.
 
 ## 1. Overview
 
@@ -10,7 +10,7 @@ Built so far: `detect` (with `--fit`), `schema infer`, `schema validate`, `pack`
 
 Design rules:
 
-- **Non-interactive by default.** Commands never prompt. Prompts appear only with `--interactive`. Confirmations required by the GUI are satisfied with `--yes` in the CLI.
+- **Never interactive.** Commands never prompt, so scripts can run unattended. Where the GUI asks first, the command has an option that says yes, such as `--force` or `--allow-unsigned`.
 - **Machine-readable output** with `--json`, using a stable envelope (Section 3).
 - **Documented exit codes** (Section 4).
 - **Same rules as the GUI.** The CLI cannot bypass policy, launch files, or write to package files.
@@ -23,12 +23,10 @@ Design rules:
 | `--config <path>` | Use a specific config file (same resolution as the GUI) |
 | `--json` | Print only the JSON envelope to stdout. Warnings and errors are inside it. Usage errors go to stderr with exit code 2 |
 | `--quiet` | Errors only |
-| `--verbose` | Extra detail to stderr (never file contents) |
-| `--no-color` | Disable color (also honors the `NO_COLOR` environment variable) |
-| `--interactive` | Allow prompts |
-| `--yes` | Assume yes for confirmations that are permitted by policy |
 | `--version` | Print version, commit, and build date |
 | `--help` | Help for any command |
+
+Output has no color, so there is no option to turn it off.
 
 ## 3. JSON envelope
 
@@ -77,8 +75,10 @@ foliolight-cli library init <id> [--force]
 foliolight-cli library verify [<id>]
 ```
 
-- `add` registers a folder in the config. It does not write to the folder.
-- `init` writes a starter `foliolight-library.yaml` to the library root. It refuses if one exists unless `--force` is given, and `--force` keeps a `.bak` copy.
+- `add` registers a folder in the config. It does not write to the folder. Adding a folder that is already there changes nothing and exits with 0, so a script can run twice.
+- `remove` takes the library out of the settings, with the views and versions chosen for its folders. Its files stay.
+- `init` writes a starter `foliolight-library.yaml` to the library root. It refuses if one exists (exit code 7) unless `--force` is given. `--force` keeps a copy, `.bak`, then `.bak2` and so on.
+- `add` and `remove` exit with 6 when policy sets the libraries.
 - `verify` runs the checks in [library-convention](library-convention.md#12-validation).
 
 ```
@@ -98,11 +98,11 @@ foliolight-cli csp scaffold <library-id> <csp-name> [--types SSP,SAP,SAR,POAM,Ot
 foliolight-cli csp list <library-id>
 ```
 
-`scaffold` creates the CSP folder and the document-type folders. It never overwrites or removes anything and reports which folders already existed.
+`scaffold` creates the CSP folder and the document-type folders. It never overwrites or removes anything and reports which folders already existed. A folder that the library's rules already map to a type counts as that type, so `System Security Plan` is not joined by a second `SSP`. The name and the types are checked before anything is made, and nothing is made through a link.
 
 ```
 > foliolight-cli csp scaffold main "Delta Example Services"
-Created: Delta Example Services\SSP, SAP, SAR, POAM, Other
+Created: Delta Example Services/SSP, Delta Example Services/SAP, Delta Example Services/SAR, Delta Example Services/POAM, Delta Example Services/Other
 ```
 
 ### detect
@@ -158,6 +158,7 @@ foliolight-cli schema show <schema-id>
 ```
 
 - `infer` writes a draft view schema using the [inference algorithm](view-schema.md#11-inference-algorithm-schema-builder-and-schema-infer). Without `--id` the id is `local/` and the name of the file. `--install` also adds it to the user's own views. It never replaces a file or a view that exists (exit code 7).
+- `list` shows the views in use, and those that cannot be used as warnings. `show` prints the file of a view as YAML.
 - `validate` exits with 3 when any file fails, and with `--strict` when there are warnings. It checks each file the way the app does when it reads a view, and against [the JSON Schema for views](../../schemas/spec/view-schema-v1.schema.json). A view may build on an installed view or on another file given on the same command line.
 
 ```
@@ -224,21 +225,26 @@ foliolight-cli config set <key> <value>
 foliolight-cli config validate
 ```
 
-`set` on a policy-locked key exits with 6.
+- Keys are written with dots, such as `ui.theme` or `bundledPacks.foliolight/fedramp-json.enabled`. A key that does not exist exits with 5, a value that cannot be used with 2.
+- `set` on a policy-locked key exits with 6. Libraries and the views chosen for folders are not set this way.
+- `set` does not save when the settings file has another mistake, because that part would be lost (exit code 3).
 
 ### update
 
 ```
 foliolight-cli update check [--exit-code]
-foliolight-cli update verify <downloaded-zip> [--sums <SHA256SUMS>] [--sig <SHA256SUMS.minisig>]
+foliolight-cli update verify <downloaded-zip> [--sums <SHA256SUMS>] [--sig <SHA256SUMS.minisig>] [--key <release.pub>]
 ```
 
-- `check` follows the same settings and policy as the GUI.
+- `check` is not built. It needs the project's release address, which does not exist yet. It will follow the same settings and policy as the GUI.
 - `verify` works fully offline. It checks the zip against `SHA256SUMS` and the signature against the release public keys embedded in the binary. This is the supported way for air-gapped agencies to validate a release transferred on approved media.
+- The project has no release key yet, so no key is embedded. Without `--key`, `verify` compares the hash, says that the signature was not checked, and exits with 4. It never reports success from a hash alone, because whoever changed the zip could change the list too.
 
 ```
 > foliolight-cli update verify E:\transfer\foliolight-1.2.0-windows-x64.zip
-SHA-256 matches SHA256SUMS. Signature valid (release key 2026-A). Version 1.2.0.
+SHA-256 matches E:\transfer\SHA256SUMS
+The signature is from the release key 6B1F0A93C2D4E875
+Version 1.2.0
 ```
 
 ### doctor
@@ -247,7 +253,7 @@ SHA-256 matches SHA256SUMS. Signature valid (release key 2026-A). Version 1.2.0.
 foliolight-cli doctor
 ```
 
-Today this reports the version, the mode, the settings file, locked settings, settings that could not be used, and whether each library can be read. When finished it reports app version, portable or per-user mode, config and data paths, policy file and locked keys, WebView2 runtime version (or missing), effective network state (update check on or off), and library reachability.
+Reports the version, the mode (portable or per-user), the settings file, the policy file and the settings it locks, settings that could not be used, that no network is used, the WebView2 runtime version or that it was not found (on Windows), and whether each library can be read.
 
 ## 6. Scripting example
 

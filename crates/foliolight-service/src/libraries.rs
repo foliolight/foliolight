@@ -4,15 +4,18 @@
 //! Libraries the user added, their rules, and which file is the newest.
 
 use crate::failure::{Answer, Failure};
-use foliolight_core::config::{Binding, Config, FollowLinks, Library};
+use foliolight_core::config::{Binding, Config, FollowLinks, Library, write_whole};
 use foliolight_core::dates::Millis;
 use foliolight_core::header::{OSCAL_DATE, document_date};
 use foliolight_core::library::{self, Entry, EntryKind, Problem, RULES_FILE, Rules};
 use foliolight_core::parsers::node::Flow;
+use foliolight_core::paths::read_small;
 use foliolight_core::versions::{Basis, Candidate, order};
+use foliolight_core::yaml_write::to_yaml;
 use foliolight_core::{Limits, parsers::yaml, paths};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
@@ -238,6 +241,49 @@ pub fn list(
 
 pub fn pin_key(library: &str, path: &str) -> String {
     format!("{library}/{path}")
+}
+
+const PINS: &str = "pins.yaml";
+const MAX_PINS: u64 = 4 * 1024 * 1024;
+
+/// The files chosen as current, as `library/path`.
+pub fn read_pins(data: &Path) -> BTreeMap<String, String> {
+    let read = read_small(&data.join(PINS), MAX_PINS).ok();
+    let tree = read.and_then(|bytes| yaml::parse(&bytes, &Limits::default()).ok());
+    let value = tree.map(|t| t.to_json()).unwrap_or_default();
+    let pins = value.get("pins").and_then(Value::as_object);
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    pins.into_iter()
+        .flatten()
+        .map(|(key, value)| (key.clone(), text(value)))
+        .collect()
+}
+
+pub fn write_pins(data: &Path, pins: &BTreeMap<String, String>) -> io::Result<()> {
+    let text = to_yaml(&json!({"apiVersion": "foliolight/pins/v1", "pins": pins}));
+    std::fs::create_dir_all(data)?;
+    write_whole(&data.join(PINS), text.as_bytes())
+}
+
+/// Take a library out of the settings, with everything that was chosen for
+/// it. Another one may get its id later.
+pub fn forget_in(config: &mut Config, pins: &mut BTreeMap<String, String>, id: &str) {
+    config.libraries.retain(|l| l.id != id);
+    config.schema_bindings.retain(|b| b.matches.library != id);
+    config.comments.noticed.retain(|l| l != id);
+    let prefix = pin_key(id, "");
+    pins.retain(|key, _| !key.starts_with(&prefix));
+}
+
+/// The same without the app running. The settings still have to be saved.
+pub fn forget(config: &mut Config, data: &Path, id: &str) -> io::Result<()> {
+    let mut pins = read_pins(data);
+    let before = pins.len();
+    forget_in(config, &mut pins, id);
+    if pins.len() == before {
+        return Ok(());
+    }
+    write_pins(data, &pins)
 }
 
 /// The saved view for a file: the closest folder wins, and a rule for a file

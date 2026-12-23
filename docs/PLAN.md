@@ -429,7 +429,7 @@ foliolight-cli update verify <downloaded-zip>
 foliolight-cli doctor
 ```
 
-Every command supports `--json` with a stable envelope, never prompts unless `--interactive` is given, and uses documented exit codes.
+Every command supports `--json` with a stable envelope, never prompts, and uses documented exit codes.
 
 ## 10. Security summary
 

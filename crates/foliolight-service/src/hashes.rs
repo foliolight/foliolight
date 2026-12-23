@@ -86,10 +86,15 @@ pub fn read_list(path: &Path) -> io::Result<Vec<(String, String)>> {
     if std::fs::metadata(path)?.len() > MAX_LIST {
         return Err(io::ErrorKind::FileTooLarge.into());
     }
-    let text = String::from_utf8_lossy(&std::fs::read(path)?).into_owned();
+    Ok(entries(&std::fs::read(path)?))
+}
+
+/// The same from the content of the list.
+pub fn entries(list: &[u8]) -> Vec<(String, String)> {
+    let text = String::from_utf8_lossy(list);
     let text = text.trim_start_matches('\u{feff}');
     let names = text.lines().filter_map(list_line);
-    Ok(names.map(|(h, n)| (n.to_owned(), h.to_owned())).collect())
+    names.map(|(h, n)| (n.to_owned(), h.to_owned())).collect()
 }
 
 pub fn compare(text: &str, path: &Path, sha256: Option<&str>) -> Answer<Value> {

@@ -5,7 +5,7 @@ use crate::Setup;
 use crate::output::{Outcome, code, counted};
 use crate::views;
 use clap::Args;
-use foliolight_core::config::FILE;
+use foliolight_core::config::{FILE, POLICY_FILE};
 use foliolight_core::document::{Document, Format};
 use foliolight_core::oscal;
 use foliolight_core::parsers::node::Flow;
@@ -257,7 +257,7 @@ pub fn list_libraries(setup: &Setup) -> Outcome {
     let mut outcome = Outcome::new("library list");
     let libraries = &setup.settings.config.libraries;
     if libraries.is_empty() {
-        outcome.line("There are no libraries. Add one in the app.");
+        outcome.line("There are no libraries. Add one with library add.");
     }
     for library in libraries {
         outcome.line(format!(
@@ -317,6 +317,23 @@ pub fn verify(setup: &Setup, id: Option<&str>) -> Outcome {
     outcome
 }
 
+/// The newest WebView2 runtime, by the name of its folder. Per computer, then
+/// for this user only.
+fn webview() -> Option<String> {
+    let roots = ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"];
+    let numbers = |name: &str| -> Option<Vec<u32>> {
+        let parts = name.split('.').map(|n| n.parse().ok());
+        parts.collect::<Option<Vec<_>>>().filter(|p| p.len() == 4)
+    };
+    roots.iter().filter_map(std::env::var_os).find_map(|root| {
+        let folder = Path::new(&root).join("Microsoft/EdgeWebView/Application");
+        let names = std::fs::read_dir(folder).ok()?.flatten();
+        let names = names.map(|e| e.file_name().to_string_lossy().into_owned());
+        let versions = names.filter_map(|n| Some((numbers(&n)?, n)));
+        versions.max().map(|(_, name)| name)
+    })
+}
+
 pub fn doctor(setup: &Setup) -> Outcome {
     let mut outcome = Outcome::new("doctor");
     let folders = &setup.folders;
@@ -346,6 +363,21 @@ pub fn doctor(setup: &Setup) -> Outcome {
             path: name.clone(),
         });
     }
+    let policy = folders.policy.iter().map(|p| p.join(POLICY_FILE));
+    let policy = policy.into_iter().find(|p| p.is_file());
+    outcome.line(match &policy {
+        Some(file) => format!("Policy:    {}", file.display()),
+        None => "Policy:    none".to_owned(),
+    });
+    // Nothing in this version connects to anything, whatever the setting says.
+    outcome.line("Network:   not used. This version has no update check");
+    let runtime = webview();
+    if cfg!(windows) {
+        outcome.line(match &runtime {
+            Some(version) => format!("WebView2:  {version}"),
+            None => "WebView2:  not found in its usual place. The app needs it".to_owned(),
+        });
+    }
     let mut libraries = Vec::new();
     for library in &settings.config.libraries {
         let reachable = std::fs::read_dir(&library.path).is_ok();
@@ -371,6 +403,9 @@ pub fn doctor(setup: &Setup) -> Outcome {
         "portable": folders.portable,
         "settingsFile": file,
         "locked": settings.locked,
+        "policyFile": policy,
+        "network": false,
+        "webview2": runtime,
         "libraries": libraries,
     });
     outcome

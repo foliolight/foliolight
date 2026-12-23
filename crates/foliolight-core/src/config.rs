@@ -532,6 +532,17 @@ pub fn is_locked(locked: &[String], name: &str) -> bool {
     locked.iter().any(|l| inside(name, l) || inside(l, name))
 }
 
+/// One setting or a group of them, by name.
+pub fn get(config: &Config, name: &str) -> Option<Value> {
+    let value = serde_json::to_value(config).ok()?;
+    let parts = parts(name);
+    if let ["bundledPacks", pack, "enabled"] = parts[..] {
+        return Some(json!(config.is_pack_enabled(pack)));
+    }
+    let found = parts.iter().try_fold(&value, |at, key| at.get(*key));
+    found.cloned()
+}
+
 /// Change some settings. Returns the names that were refused, because they
 /// are locked or not valid, and changes nothing in that case.
 pub fn change(loaded: &Loaded, changes: &Map<String, Value>) -> Result<Config, Vec<String>> {

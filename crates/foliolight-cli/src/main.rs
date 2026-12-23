@@ -8,6 +8,8 @@ mod commands;
 mod comments;
 mod output;
 mod packs;
+mod setup;
+mod update;
 mod views;
 
 use clap::{Args, Parser, Subcommand};
@@ -70,6 +72,15 @@ enum Command {
     /// Read the comments of a library
     #[command(subcommand)]
     Comments(comments::Comments),
+    /// Set up the folders of systems
+    #[command(subcommand)]
+    Csp(setup::Csp),
+    /// Read and change the settings
+    #[command(subcommand)]
+    Config(setup::ConfigCommand),
+    /// Check a release of Foliolight
+    #[command(subcommand)]
+    Update(update::Update),
     /// Report where settings are and whether libraries can be reached
     Doctor,
 }
@@ -86,10 +97,25 @@ enum Schema {
         #[arg(long)]
         strict: bool,
     },
+    /// List the views in use
+    List,
+    /// Print a view file
+    Show { id: String },
 }
 
 #[derive(Subcommand)]
 enum Library {
+    /// Add a folder to the settings. Nothing is written to it
+    Add(setup::Add),
+    /// Take a library out of the settings. Its files stay
+    Remove { id: String },
+    /// Write a starter rules file into a library
+    Init {
+        id: String,
+        /// Replace the one that is there, and keep a copy of it
+        #[arg(long)]
+        force: bool,
+    },
     /// List the libraries
     List,
     /// Check every folder of one library, or of all of them
@@ -128,9 +154,17 @@ fn main() -> ExitCode {
         Command::Schema(Schema::Validate { files, strict }) => {
             views::validate(&setup, files, *strict)
         }
+        Command::Schema(Schema::List) => views::list_views(&setup),
+        Command::Schema(Schema::Show { id }) => views::show(&setup, id),
         Command::Pack(command) => packs::run(&setup, command),
         Command::Trust(command) => packs::trust(&setup, command),
         Command::Hash(args) => commands::hash(args),
+        Command::Library(Library::Add(args)) => setup::add(&setup, args),
+        Command::Library(Library::Remove { id }) => setup::remove(&setup, id),
+        Command::Library(Library::Init { id, force }) => setup::init(&setup, id, *force),
+        Command::Csp(command) => setup::csp(&setup, command),
+        Command::Config(command) => setup::config(&setup, command),
+        Command::Update(update::Update::Verify(args)) => update::verify(args),
         Command::Library(Library::List) => commands::list_libraries(&setup),
         Command::Library(Library::Verify { id }) => commands::verify(&setup, id.as_deref()),
         Command::Comments(command) => comments::run(&setup, command),

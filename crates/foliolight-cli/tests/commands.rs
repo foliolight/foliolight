@@ -658,3 +658,270 @@ fn exported_comments_are_safe_to_open_and_replace_nothing() {
             .contains("Kept words")
     );
 }
+
+/// Run and expect success. Gives the text a person sees.
+fn good(set: &Path, args: &[&str]) -> String {
+    let ran = run(set, args);
+    assert_eq!(ran.exit, 0, "{args:?}: {}", ran.err);
+    ran.out
+}
+
+#[test]
+fn a_library_is_added_set_up_and_removed_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let set = folder.path().join("settings");
+    let root = folder.path().join("Agency packages");
+    std::fs::create_dir(&root).unwrap();
+    std::fs::create_dir(&set).unwrap();
+    let path = root.to_str().unwrap();
+
+    let added = good(
+        &set,
+        &[
+            "library",
+            "add",
+            path,
+            "--id",
+            "main",
+            "--name",
+            "Ours: \"A\"",
+        ],
+    );
+    assert!(added.starts_with("Registered library \"Ours: \"A\"\" (main) at "));
+    // Nothing is written to the folder, and running it again is no mistake.
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
+    assert!(good(&set, &["library", "add", path]).contains("Already registered"));
+    for (args, exit) in [
+        (vec!["library", "add", path, "--id", "other"], 1),
+        (vec!["library", "add", "no-such-folder"], 5),
+        (
+            vec!["library", "add", set.to_str().unwrap(), "--id", "main"],
+            1,
+        ),
+        (
+            vec!["library", "add", set.to_str().unwrap(), "--id", "A/b"],
+            2,
+        ),
+        (vec!["library", "init", "nope"], 5),
+    ] {
+        assert_eq!(run(&set, &args).exit, exit, "{args:?}");
+    }
+
+    let rules = root.join("foliolight-library.yaml");
+    good(&set, &["library", "init", "main"]);
+    let first = std::fs::read_to_string(&rules).unwrap();
+    assert!(first.contains(r#"name: "Ours: \"A\"""#), "{first}");
+    // The rules can be read: no warning about them.
+    let (exit, value) = run_json(&set, &["library", "verify", "main"]);
+    assert_eq!((exit, &value["warnings"]), (0, &json!([])));
+    assert_eq!(run(&set, &["library", "init", "main"]).exit, 7);
+    for (text, copy) in [("mine: 1\n", ".bak"), ("mine: 2\n", ".bak2")] {
+        std::fs::write(&rules, text).unwrap();
+        good(&set, &["library", "init", "main", "--force"]);
+        assert_eq!(std::fs::read_to_string(&rules).unwrap(), first);
+        let kept = root.join(format!("foliolight-library.yaml{copy}"));
+        assert_eq!(std::fs::read_to_string(kept).unwrap(), text);
+    }
+
+    std::fs::write(
+        set.join("pins.yaml"),
+        "apiVersion: foliolight/pins/v1\npins: {main/a.json: current, other/a.json: current}\n",
+    )
+    .unwrap();
+    good(&set, &["library", "remove", "main"]);
+    assert!(rules.is_file());
+    let pins = std::fs::read_to_string(set.join("pins.yaml")).unwrap();
+    assert!(!pins.contains("main/") && pins.contains("other/"), "{pins}");
+    assert_eq!(run(&set, &["library", "remove", "main"]).exit, 5);
+}
+
+#[test]
+fn a_new_system_gets_its_folders_and_nothing_is_replaced() {
+    let folder = tempfile::tempdir().unwrap();
+    let set = settings(folder.path());
+    let made = |args: &[&str]| {
+        let all = [&["csp", "scaffold", "sample"], args].concat();
+        run_json(set.path(), &all)
+    };
+    let (exit, value) = made(&["Delta Example"]);
+    assert_eq!(exit, 0, "{value}");
+    assert_eq!(value["data"]["created"].as_array().unwrap().len(), 5);
+    assert!(folder.path().join("Delta Example/POAM").is_dir());
+
+    // One that is there under another name is not made a second time.
+    let old = folder.path().join("Echo/System Security Plan");
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::write(old.join("a.json"), "{}").unwrap();
+    let (exit, value) = made(&["Echo", "--types", "ssp,SAR"]);
+    assert_eq!(exit, 0, "{value}");
+    assert_eq!(value["data"]["created"], json!(["Echo/SAR"]));
+    assert_eq!(
+        value["data"]["existed"],
+        json!(["Echo", "Echo/System Security Plan"])
+    );
+    assert!(old.join("a.json").is_file());
+
+    for name in ["..", "../out", "a/b", "", "CON", ".hidden", "x:y", "end."] {
+        assert_eq!(made(&[name]).0, 2, "{name}");
+    }
+    assert_eq!(made(&["Foxtrot", "--types", "SSP,Nope"]).0, 2);
+    assert!(!folder.path().join("Foxtrot").exists());
+    let listed = good(set.path(), &["csp", "list", "sample"]);
+    assert_eq!(listed, "Delta Example\nEcho\n");
+}
+
+#[test]
+#[cfg(unix)]
+fn folders_are_not_made_through_a_link() {
+    let folder = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(outside.path(), folder.path().join("Delta")).unwrap();
+    let set = settings(folder.path());
+    let args = ["csp", "scaffold", "sample", "Delta"];
+    assert_eq!(run(set.path(), &args).exit, 7);
+    assert_eq!(std::fs::read_dir(outside.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn settings_are_read_and_changed() {
+    let set = settings(&library());
+    let set = set.path();
+    assert!(good(set, &["config", "path"]).ends_with("config.yaml\n"));
+    assert_eq!(good(set, &["config", "get", "ui.theme"]), "system\n");
+    good(set, &["config", "set", "ui.theme", "dark"]);
+    good(set, &["config", "set", "ui.textScale", "120"]);
+    good(set, &["config", "set", "comments.author", "007"]);
+    good(
+        set,
+        &[
+            "config",
+            "set",
+            "bundledPacks.foliolight/fedramp-json.enabled",
+            "false",
+        ],
+    );
+    let (_, value) = run_json(set, &["config", "get", "ui"]);
+    assert_eq!(value["data"]["value"]["textScale"], 120);
+    assert_eq!(good(set, &["config", "get", "comments.author"]), "007\n");
+    // What was there before is still there.
+    assert!(good(set, &["library", "list"]).contains("sample"));
+    for (args, exit) in [
+        (vec!["get", "ui.nope"], 5),
+        (vec!["set", "ui.nope", "1"], 5),
+        (vec!["set", "ui.textScale", "7"], 2),
+        (vec!["set", "ui.theme", "pink"], 2),
+        (vec!["set", "ui", "{}"], 2),
+        (vec!["set", "libraries", "[]"], 2),
+    ] {
+        let args = [vec!["config"], args].concat();
+        assert_eq!(run(set, &args).exit, exit, "{args:?}");
+    }
+    good(set, &["config", "validate"]);
+
+    // A mistake is never saved over, except by a good value for it.
+    let file = set.join("config.yaml");
+    let wrong = "ui: {theme: pink}\ncomments: {author: Me}\n";
+    std::fs::write(&file, wrong).unwrap();
+    assert_eq!(run(set, &["config", "validate"]).exit, 3);
+    assert_eq!(run(set, &["config", "set", "ui.textScale", "110"]).exit, 3);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), wrong);
+    good(set, &["config", "set", "ui.theme", "light"]);
+    good(set, &["config", "validate"]);
+    assert_eq!(good(set, &["config", "get", "comments.author"]), "Me\n");
+
+    let policy = set.join("shared/Foliolight");
+    std::fs::create_dir_all(&policy).unwrap();
+    let text = "apiVersion: foliolight/policy/v1\nlocked: {ui.theme: dark, libraries: []}\n";
+    std::fs::write(policy.join("foliolight-policy.yaml"), text).unwrap();
+    let theme = ["config", "set", "ui.theme", "light"];
+    assert_eq!(run_with_policy(set, &theme), Some(6));
+    let add = ["library", "add", policy.to_str().unwrap()];
+    assert_eq!(run_with_policy(set, &add), Some(6));
+}
+
+#[test]
+fn doctor_says_where_things_are() {
+    let set = settings(&library());
+    let (exit, value) = run_json(set.path(), &["doctor"]);
+    let data = &value["data"];
+    assert_eq!((exit, &data["network"]), (0, &json!(false)), "{value}");
+    assert_eq!(data["policyFile"], Value::Null);
+    if cfg!(not(windows)) {
+        assert_eq!(data["webview2"], Value::Null);
+    }
+    let text = good(set.path(), &["doctor"]);
+    assert!(text.contains("Network:   not used"), "{text}");
+    assert_eq!(text.contains("WebView2"), cfg!(windows));
+}
+
+#[test]
+fn views_are_listed_and_printed() {
+    let set = settings(&library());
+    let listed = good(set.path(), &["schema", "list"]);
+    assert!(listed.contains("builtin:oscal/ssp"), "{listed}");
+    let shown = good(set.path(), &["schema", "show", "builtin:oscal/ssp"]);
+    // What is printed is a view file that can be used.
+    let file = set.path().join("copy.view.yaml");
+    std::fs::write(&file, shown).unwrap();
+    good(set.path(), &["schema", "validate", file.to_str().unwrap()]);
+    assert_eq!(run(set.path(), &["schema", "show", "no/view"]).exit, 5);
+}
+
+#[test]
+fn a_release_counts_only_with_its_signature() {
+    let folder = tempfile::tempdir().unwrap();
+    let at = |name: &str| folder.path().join(name);
+    let zip = at("foliolight-1.2.0-windows-x64.zip");
+    std::fs::write(&zip, "hello\n").unwrap();
+    let sums = format!("{HELLO}  foliolight-1.2.0-windows-x64.zip\n");
+    std::fs::write(at("SHA256SUMS"), &sums).unwrap();
+    // Throwaway keys, made for this test and gone after it.
+    let sign = |name: &str| {
+        let pair = minisign::KeyPair::generate_unencrypted_keypair(minisign::KeyAlgorithm::Ed25519)
+            .unwrap();
+        let signed = minisign::sign(None, &pair.sk, sums.as_bytes(), None, None).unwrap();
+        std::fs::write(at(name), pair.pk.to_box().unwrap().to_string()).unwrap();
+        signed.to_string()
+    };
+    let signature = sign("release.pub");
+    sign("other.pub");
+    std::fs::write(at("SHA256SUMS.minisig"), &signature).unwrap();
+    let zip = zip.to_str().unwrap();
+    let check = |key: Option<&str>| {
+        let path = key.map(at);
+        let mut args = vec!["update", "verify", zip];
+        if let Some(path) = &path {
+            args.extend(["--key", path.to_str().unwrap()]);
+        }
+        run_json(folder.path(), &args)
+    };
+    let code = |value: &Value| value["errors"][0]["code"].as_str().map(str::to_owned);
+
+    let (exit, value) = check(Some("release.pub"));
+    assert_eq!(
+        (exit, &value["data"]["signed"]),
+        (0, &json!(true)),
+        "{value}"
+    );
+    assert_eq!(value["data"]["version"], "1.2.0");
+    // Without a key it never says that all is well.
+    let (exit, value) = check(None);
+    assert_eq!((exit, code(&value).as_deref()), (4, Some("NO_RELEASE_KEY")));
+    let (exit, value) = check(Some("other.pub"));
+    assert_eq!((exit, code(&value).as_deref()), (4, Some("BAD_SIGNATURE")));
+
+    // A list that was changed after it was signed.
+    std::fs::write(at("SHA256SUMS"), sums.clone() + "\n").unwrap();
+    assert_eq!(
+        code(&check(Some("release.pub")).1).as_deref(),
+        Some("BAD_SIGNATURE")
+    );
+    std::fs::write(at("SHA256SUMS"), sums.clone() + &sums).unwrap();
+    assert_eq!(check(Some("release.pub")).0, 5);
+    std::fs::write(at("SHA256SUMS"), &sums).unwrap();
+    std::fs::write(zip, "changed").unwrap();
+    assert_eq!(
+        code(&check(Some("release.pub")).1).as_deref(),
+        Some("HASH_MISMATCH")
+    );
+}

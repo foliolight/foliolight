@@ -8,7 +8,7 @@ use crate::commands::{cannot_open, open};
 use crate::output::{Outcome, code, counted, write_new};
 use foliolight_core::document::Document;
 use foliolight_core::view::{Problem, check, humanize, id_from};
-use foliolight_core::yaml_write::to_yaml_with;
+use foliolight_core::yaml_write::{to_yaml, to_yaml_with};
 use foliolight_service::{inspect, shelf};
 use serde_json::{Value, json};
 use std::io::Read;
@@ -341,6 +341,59 @@ pub fn infer(setup: &Setup, args: &Infer) -> Outcome {
         "partial": draft.partial,
         "installed": installed,
     });
+    outcome
+}
+
+/// The views in use, in the order the app would offer them.
+pub fn list_views(setup: &Setup) -> Outcome {
+    let mut outcome = Outcome::new("schema list");
+    let shelf = shelf::build(&setup.settings, setup.folders.readable());
+    let mut views = Vec::new();
+    for one in &shelf.views {
+        let (view, from) = (&one.view, one.pack.as_deref());
+        let source = from.map_or("your own".to_owned(), |p| format!("from {p}"));
+        outcome.line(format!(
+            "{} {}  {}  ({source})",
+            view.id, view.version, view.name
+        ));
+        views.push(json!({
+            "id": view.id,
+            "version": view.version.to_string(),
+            "name": view.name,
+            "pack": from,
+            "trust": shelf::trust_word(one.trust),
+        }));
+    }
+    for (file, mistakes) in &shelf.problems {
+        for mistake in mistakes {
+            let message = format!("This view cannot be used: {}", mistake.message);
+            outcome.warn("INVALID_VIEW", &message, file);
+        }
+    }
+    outcome.data = json!({"views": views});
+    outcome
+}
+
+/// Print the file a view is written in, as YAML.
+pub fn show(setup: &Setup, id: &str) -> Outcome {
+    let mut outcome = Outcome::new("schema show");
+    let data = setup.folders.readable();
+    let is_it = |value: &Value| value["metadata"]["id"].as_str() == Some(id);
+    let packs = shelf::packs(&setup.settings, data);
+    let own = data.map(shelf::own).unwrap_or_default();
+    let from_packs = packs
+        .iter()
+        .find_map(|p| Some((Some(&p.id), p.view_files().find(|(_, v)| is_it(v))?.1)));
+    let mine = || own.iter().find(|(_, v)| is_it(v)).map(|(_, v)| (None, v));
+    let Some((pack, value)) = from_packs.or_else(mine) else {
+        let message = "There is no view with this id";
+        outcome.fail(code::NOT_FOUND, "NO_VIEW", message, id);
+        return outcome;
+    };
+    for line in to_yaml(value).lines() {
+        outcome.line(line);
+    }
+    outcome.data = json!({"id": id, "pack": pack, "view": value});
     outcome
 }
 
