@@ -58,8 +58,15 @@ impl Anchor {
     /// What it is about, in a few words.
     pub fn title(&self) -> String {
         let place = match self.kind {
+            _ if !self.label.is_empty() => self.label.clone(),
             Kind::File => return "Whole document".into(),
             Kind::OscalControlId => self.value.to_uppercase(),
+            // A whole UUID says nothing to a person. Its start tells it apart.
+            Kind::OscalUuid => {
+                let sort = self.source.rsplit('/').next().unwrap_or_default();
+                let start: String = self.value.chars().take(8).collect();
+                format!("{sort} {start}")
+            }
             _ => self.value.clone(),
         };
         let inside = self.inside.trim_start_matches('/');

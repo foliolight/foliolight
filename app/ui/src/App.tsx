@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { Attachment } from './Attachment'
 import type { Building } from './Builder'
+import { summary, type ReviewComment, type Spot } from './comment-model'
+import { CommentsPanel, FirstNotice } from './CommentsPanel'
 import { DetailsPanel } from './DetailsPanel'
 import { RecordPanel, type Chosen } from './DocumentView'
 import { HelpDialog } from './HelpDialog'
@@ -25,6 +27,7 @@ import { PendingNotice, ReviewFiles } from './ReviewFiles'
 import { FailurePanel, IconButton } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import type { About, Entry, Node, Place, Settings, Status } from './types'
+import { canWrite, useComments } from './useComments'
 import { useSession } from './useSession'
 import { Viewer, statusText, type Tab } from './Viewer'
 import { pixels } from './window'
@@ -115,6 +118,7 @@ function OpenDocument(props: {
   onSourceLine: (line: number) => void
   onStatus: (status: Status | null) => void
   onSelect: (address: string, node: Node | null) => void
+  comments: ReviewComment[]
   settings: Settings
   viewsAt: number
   onSetting: (name: string, value: unknown) => void
@@ -138,6 +142,45 @@ function OpenDocument(props: {
   )
 }
 
+type SideTab = 'details' | 'comments'
+
+function SideTabs(props: { tab: SideTab; setTab: (tab: SideTab) => void; comments: number }) {
+  const { tab, setTab, comments } = props
+  const tabs: [SideTab, string][] = [
+    ['details', 'Details'],
+    ['comments', comments > 0 ? `Comments (${comments.toLocaleString()})` : 'Comments'],
+  ]
+  const move = (event: React.KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const to = tab === 'details' ? 'comments' : 'details'
+    setTab(to)
+    document.getElementById(`side-tab-${to}`)?.focus()
+  }
+  return (
+    <div className="tabs" role="tablist" tabIndex={-1} aria-label="About this file" onKeyDown={move}>
+      {tabs.map(([id, label]) => (
+        <button
+          key={id}
+          id={`side-tab-${id}`}
+          type="button"
+          role="tab"
+          aria-selected={tab === id}
+          aria-controls={tab === id ? `side-${id}` : undefined}
+          tabIndex={tab === id ? 0 : -1}
+          onClick={() => setTab(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function typing(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.matches('input, textarea')
+}
+
 export function App() {
   const [about, setAbout] = useState<About | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -159,6 +202,10 @@ export function App() {
   const [reviewing, setReviewing] = useState(false)
   const [review, setReview] = useState<{ library: string; job: number } | null>(null)
   const [building, setBuilding] = useState<Building | null>(null)
+  const [sideTab, setSideTab] = useState<SideTab>('details')
+  // Where the record beside the table is. The table itself knows only its row.
+  const [recordPlace, setRecordPlace] = useState<{ address: string; title: string } | null>(null)
+  const [firstNotice, setFirstNotice] = useState(false)
   // The file opened next is a sample for a new view.
   const buildNext = useRef(false)
   const findRef = useRef<HTMLInputElement>(null)
@@ -223,6 +270,8 @@ export function App() {
   useEffect(() => {
     setSelected(null)
     setChosen(null)
+    setRecordPlace(null)
+    setFirstNotice(false)
     setOutlinePlace(null)
     setSourceLine(null)
     setStatus(null)
@@ -327,17 +376,57 @@ export function App() {
     (to: Chosen | null) => {
       setChosen(to)
       if (!to) return
+      // Someone who reads comments goes on doing so.
+      if (!sideOpen) setSideTab('details')
       if (sideFits) setPanels((p) => ({ ...p, side: true }))
       else setDrawer('side')
     },
-    [sideFits],
+    [sideFits, sideOpen],
   )
 
-  const changeSetting = useCallback((name: string, value: unknown) => {
-    call<About>('changeSettings', { [name]: value })
-      .then(setAbout)
-      .catch((error) => setProblem(asProblem(error)))
+  const changeSetting = useCallback(async (name: string, value: unknown) => {
+    try {
+      setAbout(await call<About>('changeSettings', { [name]: value }))
+    } catch (error) {
+      setProblem(asProblem(error))
+    }
   }, [])
+
+  const comments = useComments(status, shown && `${shown.library}/${shown.path}`)
+  const spot = useMemo<Spot | null>(() => {
+    if (chosen) return recordPlace && { ...recordPlace, view: chosen.view }
+    if (!selected?.address) return null
+    const { name, step } = selected.node
+    const title = name ?? (/^\d+$/.test(step) ? `item ${Number(step) + 1}` : step)
+    return { address: selected.address, title, view: null }
+  }, [chosen, recordPlace, selected])
+  const { answer: commentsAnswer, draft, setDraft, setRefused, session: commentSession } = comments
+  const canComment = commentSession !== null && !!commentsAnswer && !busy && !inReview
+
+  const openDraft = useCallback(() => {
+    setFirstNotice(false)
+    setDraft({
+      id: null,
+      updated: '',
+      spot,
+      text: '',
+      status: 'open',
+      severity: null,
+      tags: '',
+      problem: null,
+    })
+  }, [setDraft, spot])
+  const startComment = useCallback(async () => {
+    if (!canComment || commentSession === null) return
+    setSideTab('comments')
+    if (!sideOpen) toggle('side')
+    if (draft) return
+    const refused = commentsAnswer?.problem ? null : await canWrite(commentSession)
+    setRefused(refused)
+    if (refused || commentsAnswer?.problem) return
+    if (commentsAnswer?.noticed) openDraft()
+    else setFirstNotice(true)
+  }, [canComment, commentSession, commentsAnswer, draft, openDraft, setRefused, sideOpen, toggle])
 
   useEffect(() => {
     // At once if it is showing, so the next key typed is not lost.
@@ -364,6 +453,9 @@ export function App() {
       else if (is('f', true)) {
         if (!libraryOpen) toggle('library')
         focus(filterRef)
+      } else if (ctrl && event.altKey && !event.shiftKey && event.code === 'KeyM' && !typing(event.target)) {
+        // AltGr is Ctrl+Alt too, so not where something is being typed.
+        void startComment()
       } else if (is('g')) {
         setTab('source')
         focus(goToRef)
@@ -388,7 +480,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [busy, chooseLibrary, drawer, go, libraryOpen, toggle])
+  }, [busy, chooseLibrary, drawer, go, libraryOpen, startComment, toggle])
 
   const libraryMin = pixels(15, textScale)
   const sideMin = pixels(17.5, textScale)
@@ -543,6 +635,7 @@ export function App() {
                 onSourceLine={showSource}
                 onStatus={setStatus}
                 onSelect={select}
+                comments={comments.comments}
                 settings={about.settings}
                 viewsAt={viewsAt}
               onSetting={changeSetting}
@@ -593,13 +686,13 @@ export function App() {
           {sideOpen && (
             <aside
               className={sideFits ? 'pane side' : 'pane side drawer'}
-              aria-label="Details"
+              aria-label="Details and comments"
               data-part
               style={{ width: sideWidth }}
             >
               {sideFits && (
                 <Splitter
-                  label="Details width"
+                  label="Width of details and comments"
                   side={-1}
                   width={sideWidth}
                   min={sideMin}
@@ -608,13 +701,24 @@ export function App() {
                 />
               )}
               <div className="panel-head">
-                <h2>Details</h2>
-                <IconButton label="Close details" onClick={() => toggle('side')}>
+                <h2 className={busy ? undefined : 'sr-only'}>{busy ? 'Details' : 'Details and comments'}</h2>
+                {!busy && <SideTabs tab={sideTab} setTab={setSideTab} comments={comments.comments.length} />}
+                <span className="spacer" />
+                <IconButton label="Close details and comments" onClick={() => toggle('side')}>
                   <XIcon aria-hidden />
                 </IconButton>
               </div>
+              {/* Kept while hidden, since it knows where the record is. */}
+              <div
+                className="side-panel"
+                id="side-details"
+                role={busy ? undefined : 'tabpanel'}
+                aria-labelledby={busy ? undefined : 'side-tab-details'}
+                hidden={!busy && sideTab !== 'details'}
+              >
               {chosen && status ? (
                 <RecordPanel
+                  onPlace={setRecordPlace}
                   session={status.session}
                   chosen={chosen}
                   onShowSource={
@@ -637,6 +741,22 @@ export function App() {
                   }}
                 />
               )}
+              </div>
+              {!busy && sideTab === 'comments' && (
+                <div className="side-panel" id="side-comments" role="tabpanel" aria-labelledby="side-tab-comments">
+                  <CommentsPanel
+                    key={status?.session}
+                    state={comments}
+                    spot={spot}
+                    author={about.settings.comments.author}
+                    authorLocked={about.locked.some((l) => l === 'comments' || l === 'comments.author')}
+                    loose={!libraries.some((l) => l.id === shown?.library)}
+                    onStart={() => void startComment()}
+                    onGo={(address) => links?.showAddress(address)}
+                    onSetting={changeSetting}
+                  />
+                </div>
+              )}
             </aside>
           )}
         </div>
@@ -645,6 +765,7 @@ export function App() {
           {shown && !shown.attachment && status
             ? statusText(status).map((text) => <span key={text}>{text}</span>)
             : <span>Ready</span>}
+          {shown && !shown.attachment && comments.comments.length > 0 && <span>{summary(comments.comments)}</span>}
           <span className="spacer" />
           {!about.settingsSaved && <span>Settings are not being saved</span>}
         </footer>
@@ -656,6 +777,17 @@ export function App() {
             onClose={() => {
               setDialog(null)
               setViewsAt((n) => n + 1)
+            }}
+          />
+        )}
+        {firstNotice && commentsAnswer && (
+          <FirstNotice
+            synced={commentsAnswer.synced}
+            onClose={() => setFirstNotice(false)}
+            onContinue={() => {
+              const { noticed } = about.settings.comments
+              void changeSetting('comments.noticed', [...noticed, commentsAnswer.notice]).then(comments.reload)
+              openDraft()
             }}
           />
         )}

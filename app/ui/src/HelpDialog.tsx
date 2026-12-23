@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+import { WhoCanRead } from './CommentsPanel'
 import { Dialog } from './parts'
 
 const KEYS: [string, string][] = [
@@ -10,6 +11,7 @@ const KEYS: [string, string][] = [
   ['Ctrl+G', 'Go to a line'],
   ['Ctrl+Shift+E', 'Export the table or chart you are in'],
   ['Ctrl+Shift+H', 'File identity and hash check'],
+  ['Ctrl+Alt+M', 'Comment on what is selected'],
   ['F6, Shift+F6', 'Move between parts of the window'],
   ['Alt+Left, Alt+Right', 'Back and forward'],
   ['Alt+1, Alt+2, Alt+3', 'Document, Outline, Source'],
@@ -32,7 +34,8 @@ export function HelpDialog(props: { mac: boolean; onClose: () => void }) {
       }
     >
       <p>
-        Foliolight reads files and never changes them. Choose a file on the left, then read it
+        Foliolight reads files and never changes them. The only file it writes beside them is the one with your
+        comments. Choose a file on the left, then read it
         with a view, as an outline, or as source text.
       </p>
       <h3>Keyboard</h3>
@@ -46,6 +49,8 @@ export function HelpDialog(props: { mac: boolean; onClose: () => void }) {
           </div>
         ))}
       </dl>
+      <h3>Who can read comments</h3>
+      <WhoCanRead />
     </Dialog>
   )
 }

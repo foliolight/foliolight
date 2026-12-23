@@ -87,6 +87,7 @@ An anchor has these fields:
 | `source` | Where items of this kind are. For OSCAL these are the element names on the way, which are the same for JSON, YAML and XML. For `schema-key` it is the path of the records |
 | `key` | The field that holds `value` |
 | `inside` | The way from the item to the exact place, when the comment is on a part of it |
+| `label` | What the item is called, when `value` is a UUID. Up to 100 characters, and only when excerpts are kept |
 | `fallback` | The position when the comment was made |
 
 The nearest item with an identity is used, from the place outwards. The document's own UUID does not count, because it is new in each version. A key that is used by several records does not count either.

@@ -1,0 +1,186 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Locator, Page } from '@playwright/test'
+import { expect, library, root, test, type App } from './app'
+
+const SYSTEM = 'Cobalt Example Systems'
+const V1 = 'poam-v1-2026-07.yaml'
+const V2 = 'poam-v2-2026-08.yaml'
+
+/** A library that can be written to, and where its comments go. */
+function copy(app: App): { folder: string; poam: string; file: string } {
+  const folder = join(app.data, 'packages')
+  const poam = join(folder, SYSTEM, 'POAM')
+  mkdirSync(poam, { recursive: true })
+  for (const name of [V1, V2]) cpSync(join(library, SYSTEM, 'POAM', name), join(poam, name))
+  const reports = join(folder, SYSTEM, 'VulnReports')
+  mkdirSync(reports)
+  cpSync(join(root, 'fixtures/formats/vulnerability-detail-report/valid.json'), join(reports, 'report.json'))
+  return { folder, poam, file: join(poam, '.foliolight-comments.yaml') }
+}
+
+const panel = (page: Page) => page.getByRole('complementary', { name: 'Details and comments' })
+
+async function item(page: Page, number: number) {
+  const outline = page.getByRole('tree', { name: 'Outline' })
+  // Rows out of view are not drawn, so begin from the top with all closed.
+  await page.getByRole('button', { name: 'Collapse all' }).click()
+  await outline.focus()
+  await page.keyboard.press('Home')
+  const list = outline.getByRole('treeitem', { name: /poam-items/ })
+  if (!(await list.isVisible())) await page.keyboard.press('ArrowRight')
+  await list.click()
+  await outline.locator('[aria-level="3"]').getByText(String(number), { exact: true }).click()
+}
+
+async function write(page: Page, text: string): Promise<Locator> {
+  const form = panel(page).getByRole('form', { name: 'New comment' })
+  await form.getByRole('textbox', { name: 'Comment', exact: true }).fill(text)
+  return form
+}
+
+test('comments are made, followed to the next version, and settled', async ({ app, page }) => {
+  const { folder, file } = copy(app)
+  await app.start({}, folder)
+  await app.open(SYSTEM, 'POAM', V1)
+  await item(page, 1)
+  await page.keyboard.press('ControlOrMeta+Alt+m')
+  // The first time, who can read comments comes first.
+  const notice = page.getByRole('dialog', { name: 'Before your first comment here' })
+  await expect(notice.getByText('Anyone who can read the folder can read the comments.')).toBeVisible()
+  await app.checkAccessible()
+  await notice.getByRole('button', { name: 'Continue' }).click()
+  const form = await write(page, 'Is the **date** right?')
+  await form.getByRole('textbox', { name: 'Your name' }).fill('R. Reviewer')
+  await form.getByRole('combobox', { name: 'Severity' }).selectOption('High')
+  await form.getByRole('textbox', { name: 'Tags' }).fill('dates, dates')
+  await app.checkAccessible()
+  await app.checkFit()
+  expect(existsSync(file)).toBe(false)
+  await form.getByRole('button', { name: 'Save comment' }).click()
+  await expect(panel(page).getByText('R. Reviewer')).toBeVisible()
+  await expect(panel(page).getByRole('button', { name: 'Add comment' })).toBeFocused()
+  await expect(panel(page).getByRole('tab', { name: 'Comments (1)' })).toBeVisible()
+  await expect(page.getByRole('contentinfo').getByText('1 comment')).toBeVisible()
+  await expect(page.getByRole('treeitem', { name: /1 comment/ })).toBeVisible()
+  expect(readFileSync(file, 'utf8')).toContain('kind: oscal-uuid')
+
+  // Not asked again, and the name is known.
+  for (const n of [2, 3, 4, 5, 6]) {
+    await item(page, n)
+    await panel(page).getByRole('button', { name: 'Add comment' }).click()
+    const next = await write(page, `Note ${n}`)
+    await expect(next.getByRole('textbox', { name: 'Your name' })).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await expect(panel(page).getByRole('tab', { name: `Comments (${n})` })).toBeVisible()
+  }
+
+  await app.row(V2).click()
+  await expect(page.getByRole('contentinfo').getByText(/6 comments \(\d changed, \d not found\)/)).toBeVisible()
+  await expect(panel(page).getByRole('heading', { name: 'Not found in this version' })).toBeVisible()
+  await app.checkAccessible()
+  await app.checkFit()
+  const changed = panel(page).getByRole('article').filter({ hasText: 'The content changed' })
+  const before = await changed.count()
+  expect(before).toBeGreaterThan(0)
+  await changed.first().getByRole('button', { name: /^Still applies/ }).click()
+  await expect(changed).toHaveCount(before - 1)
+
+  // One that is gone goes to another item.
+  const lost = panel(page).getByRole('article').filter({ hasText: 'This is not in the open version' })
+  const gone = await lost.count()
+  await lost.first().getByRole('button', { name: /^Attach elsewhere/ }).click()
+  await item(page, 1)
+  await expect(panel(page).getByText('Selected now: item 1')).toBeVisible()
+  await panel(page).getByRole('button', { name: 'Attach here' }).click()
+  await expect(lost).toHaveCount(gone - 1)
+
+  const any = panel(page).getByRole('article').filter({ hasText: 'Note' }).first()
+  await any.getByRole('button', { name: /^Resolve/ }).click()
+  await panel(page).getByRole('combobox', { name: 'Show comments that are' }).selectOption('Resolved')
+  await expect(panel(page).getByRole('article')).toHaveCount(1)
+  await panel(page).getByRole('button', { name: /^Delete/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
+  await expect(panel(page).getByText('No comments with this status.')).toBeVisible()
+  await expect(panel(page).getByRole('tab', { name: 'Comments (5)' })).toBeVisible()
+})
+
+test('what is being written is kept, and two people do not overwrite each other', async ({ app, page }) => {
+  const { folder, file } = copy(app)
+  await app.start({ 'comments.author': 'A', 'comments.noticed': ['packages'] }, folder)
+  await app.open(SYSTEM, 'POAM', V1)
+  await panel(page).getByRole('tab', { name: 'Comments' }).click()
+  await panel(page).getByRole('button', { name: 'Add comment' }).click()
+  await write(page, 'Half a thought')
+  await app.row(V2).click()
+  await expect(panel(page).getByRole('button', { name: 'Add comment' })).toBeVisible()
+  await app.row(V1).click()
+  const kept = panel(page).getByRole('textbox', { name: 'Comment', exact: true })
+  await expect(kept).toHaveValue('Half a thought')
+  await panel(page).getByRole('button', { name: 'Save comment' }).click()
+  const card = panel(page).getByRole('article')
+  await expect(card).toContainText('Half a thought')
+
+  await card.getByRole('button', { name: /^Edit/ }).click()
+  const text = readFileSync(file, 'utf8')
+  const theirs = text.replace('Half a thought', 'Their words').replace(/updated: .*/, 'updated: "2031-01-01T00:00:00Z"')
+  expect(theirs).not.toBe(text)
+  writeFileSync(file, theirs)
+  await panel(page).getByRole('textbox', { name: 'Comment', exact: true }).fill('My words')
+  await panel(page).getByRole('button', { name: 'Save comment' }).click()
+  await expect(panel(page).getByRole('heading', { name: 'Someone else changed this comment' })).toBeVisible()
+  await expect(panel(page).getByRole('blockquote')).toHaveText('Their words')
+  await panel(page).getByRole('button', { name: 'Keep mine' }).click()
+  await expect(card).toContainText('My words')
+  expect(readFileSync(file, 'utf8')).not.toContain('Their words')
+})
+
+test('a folder that cannot be written to says so', async ({ app, page }) => {
+  test.skip(process.platform === 'win32', 'chmod does not lock a folder on Windows')
+  const { folder, poam } = copy(app)
+  await app.start({}, folder)
+  await app.open(SYSTEM, 'POAM', V1)
+  await panel(page).getByRole('tab', { name: 'Comments' }).click()
+  chmodSync(poam, 0o555)
+  try {
+    await panel(page).getByRole('button', { name: 'Add comment' }).click()
+    await expect(panel(page).getByRole('heading', { name: 'Comments are turned off for this folder' })).toBeVisible()
+    await expect(panel(page).getByText('Foliolight does not have permission to write in this folder.')).toBeVisible()
+    await app.checkAccessible()
+  } finally {
+    chmodSync(poam, 0o755)
+  }
+  await panel(page).getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('dialog', { name: 'Before your first comment here' })).toBeVisible()
+  expect(readdirSync(poam)).toEqual([V1, V2])
+})
+
+test('a record in a table gets a comment, and comments are exported', async ({ app, page }) => {
+  const { folder } = copy(app)
+  await app.start({ 'comments.author': 'A', 'comments.noticed': ['packages'] }, folder)
+  await app.open(SYSTEM, 'VulnReports', 'report.json')
+  await page.getByRole('button', { name: 'Just this file' }).click()
+  await page.locator('.tile').first().click()
+  await page.locator('.row-button').first().click()
+  const title = await panel(page).getByRole('heading', { level: 3 }).textContent()
+  await page.keyboard.press('ControlOrMeta+Alt+m')
+  const form = await write(page, '=1+1 is a formula')
+  await expect(form.getByRole('radio', { name: title ?? '' })).toBeChecked()
+  await form.getByRole('button', { name: 'Save comment' }).click()
+  await expect(panel(page).getByRole('heading', { name: `On ${title}` })).toBeVisible()
+  await panel(page).getByRole('button', { name: 'Go to' }).click()
+  await expect(page.getByRole('tab', { name: 'Outline' })).toHaveAttribute('aria-selected', 'true')
+
+  const save = join(app.data, 'comments.csv')
+  await app.host({ save })
+  await panel(page).getByRole('button', { name: 'Export…' }).click()
+  await page.getByRole('radio', { name: /csv/ }).check()
+  await page.getByRole('radio', { name: 'The whole library' }).check()
+  await app.checkAccessible()
+  await page.getByRole('button', { name: 'Choose where to save...' }).click()
+  await expect(page.getByText('Saved 1 comment.')).toBeVisible()
+  expect(readFileSync(save, 'utf8')).toContain("'=1+1 is a formula")
+})

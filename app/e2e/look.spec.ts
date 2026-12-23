@@ -45,6 +45,48 @@ for (const theme of ['light', 'dark']) {
         await page.screenshot({ path: out(`${name}-settings`) })
       })
 
+      test(`${name} comments`, async ({ app, page }) => {
+        await page.setViewportSize({ width, height })
+        const folder = join(app.data, 'packages')
+        const from = join(root, 'fixtures/library/Cobalt Example Systems/POAM')
+        const to = join(folder, 'Cobalt', 'POAM')
+        mkdirSync(to, { recursive: true })
+        for (const file of ['poam-v1-2026-07.yaml', 'poam-v2-2026-08.yaml']) cpSync(join(from, file), join(to, file))
+        const settings = { 'ui.theme': theme, 'ui.textScale': scale, 'comments.author': 'R. Reviewer' }
+        await app.start(settings, folder).catch(() => undefined)
+        const items = '/plan-of-action-and-milestones/poam-items'
+        const file = { library: 'packages', path: 'Cobalt/POAM/poam-v1-2026-07.yaml' }
+        const { session } = (await app.call('open', file)) as { session: number }
+        for (let i = 0; i < 6; i += 1) {
+          const words = { text: `Please check item ${i + 1}. The **planned date** is earlier than the start.`, tags: ['dates'] }
+          await app.call('commentAdd', { session, address: `${items}/${i}`, status: 'open', severity: 'moderate', ...words })
+        }
+        const library = page.getByRole('button', { name: 'Library', exact: true })
+        const tree = page.getByRole('tree', { name: 'Systems and files' })
+        if (!(await tree.isVisible())) await library.click()
+        await app.row('Cobalt').click()
+        await app.row(/^POAM/).click()
+        await app.row(/v2-2026-08/).click()
+        await expect(page.getByText(/^6 comments/)).toBeVisible()
+        await page.getByRole('treeitem', { name: /poam-items/ }).click()
+        await page.keyboard.press('ArrowRight')
+        await page.keyboard.press('ArrowDown')
+        await page.screenshot({ path: out(`${name}-comments-outline`) })
+        const comments = page.getByRole('tab', { name: 'Comments (6)' })
+        if (!(await comments.isVisible())) await page.getByRole('button', { name: 'Details and comments' }).click()
+        await comments.click()
+        await page.screenshot({ path: out(`${name}-comments`) })
+        await page.getByRole('heading', { name: 'Not found in this version' }).scrollIntoViewIfNeeded()
+        await page.screenshot({ path: out(`${name}-comments-lost`) })
+        await page.getByRole('button', { name: 'Add comment' }).click()
+        await expect(page.getByRole('dialog')).toBeVisible()
+        await page.screenshot({ path: out(`${name}-comments-notice`) })
+        await page.getByRole('button', { name: 'Continue' }).click()
+        await page.getByRole('textbox', { name: 'Comment', exact: true }).fill('A new one')
+        await page.screenshot({ path: out(`${name}-comments-form`) })
+        await app.checkFit()
+      })
+
       test(`${name} views`, async ({ app, page }) => {
         await page.setViewportSize({ width, height })
         const folder = join(app.data, 'packages')

@@ -125,13 +125,34 @@ function OwnViews({ run }: { run: (command: string, args: object) => Promise<voi
   )
 }
 
+/** Saved when the field is left, not with every letter. */
+function AuthorName(props: { name: string; disabled: boolean; onChange: (name: string) => void }) {
+  const [name, setName] = useState(props.name)
+  const save = () => {
+    if (name.trim() !== props.name) props.onChange(name.trim())
+  }
+  return (
+    <label className="author-name">
+      <span>Name shown with your comments</span>
+      <input
+        value={name}
+        maxLength={100}
+        disabled={props.disabled}
+        onChange={(event) => setName(event.target.value)}
+        onBlur={save}
+        onKeyDown={(event) => event.key === 'Enter' && save()}
+      />
+    </label>
+  )
+}
+
 export function SettingsDialog(props: {
   about: About
   onChange: (about: About) => void
   onClose: () => void
 }) {
   const { about } = props
-  const { links, libraries } = about.settings
+  const { comments, links, libraries } = about.settings
   // What was just chosen shows at once, before it has been saved.
   const [chosen, setChosen] = useState<Partial<About['settings']['ui']>>({})
   const ui = { ...about.settings.ui, ...chosen }
@@ -290,6 +311,26 @@ export function SettingsDialog(props: {
           Do not open file types Foliolight does not know in other applications
         </label>
         {locked('links.launch.unknownTypes') && <Locked />}
+      </fieldset>
+
+      <fieldset>
+        <legend>Comments</legend>
+        <AuthorName
+          key={comments.author}
+          name={comments.author}
+          disabled={locked('comments.author')}
+          onChange={(name) => set('comments.author', name)}
+        />
+        <label>
+          <input
+            type="checkbox"
+            checked={comments.storeExcerpts}
+            disabled={locked('comments.storeExcerpts')}
+            onChange={(event) => set('comments.storeExcerpts', event.target.checked)}
+          />
+          Keep a short excerpt of the document with each comment
+        </label>
+        {(locked('comments.author') || locked('comments.storeExcerpts')) && <Locked />}
       </fieldset>
 
       {libraries.length > 0 && (

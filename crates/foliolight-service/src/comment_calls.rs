@@ -401,8 +401,12 @@ impl Service {
             address,
         )?;
         let made = made.ok_or_else(|| Failure::new("comment-place"))?;
-        let excerpt = made.excerpt.filter(|_| config.comments.store_excerpts);
-        Ok((made.anchor, made.fingerprint, excerpt))
+        let (mut anchor, mut excerpt) = (made.anchor, made.excerpt);
+        if !config.comments.store_excerpts {
+            anchor.label.clear();
+            excerpt = None;
+        }
+        Ok((anchor, made.fingerprint, excerpt))
     }
 
     fn add(&self, at: &At, asked: Add) -> Answer<Value> {

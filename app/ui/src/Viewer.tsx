@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { Builder, type Building } from './Builder'
+import type { ReviewComment } from './comment-model'
 import { DocumentView, type Chosen } from './DocumentView'
 import { FindBar } from './FindBar'
 import { HashBadge } from './HashBadge'
@@ -68,6 +69,7 @@ export function Viewer(props: {
   onSourceLine: (line: number) => void
   side: { open: boolean; toggle: () => void }
   onSelect: (address: string, node: Node | null) => void
+  comments: ReviewComment[]
   onReopen: (download: boolean) => void
   settings: Settings
   /** Goes up when views may have been added or removed. */
@@ -225,7 +227,7 @@ export function Viewer(props: {
             setOpen={props.setHashOpen}
           />
         )}
-        <IconButton label="Details" pressed={props.side.open} onClick={props.side.toggle}>
+        <IconButton label="Details and comments" pressed={props.side.open} onClick={props.side.toggle}>
           <SidebarIcon mirrored aria-hidden />
         </IconButton>
       </div>
@@ -508,6 +510,7 @@ export function Viewer(props: {
               textScale={props.textScale}
               target={target}
               onSelect={props.onSelect}
+              comments={props.comments}
             />
           )}
           {tab === 'source' && (

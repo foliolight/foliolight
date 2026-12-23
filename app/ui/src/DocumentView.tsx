@@ -271,6 +271,10 @@ export function DocumentView(props: {
   )
 }
 
+function recordTitle(record: RecordAnswer): string {
+  return typeof record.title === 'string' ? record.title : `Record ${(record.row + 1).toLocaleString()}`
+}
+
 /** One record in full, beside the table. */
 export function RecordPanel(props: {
   session: number
@@ -278,10 +282,16 @@ export function RecordPanel(props: {
   /** Null while a view is being built, when only the document shows. */
   onShowSource: ((line: number) => void) | null
   onShowOutline: ((address: string) => void) | null
+  /** Where the record is and what it is called, once that is known. */
+  onPlace: (place: { address: string; title: string } | null) => void
 }) {
-  const { session, chosen, onShowSource, onShowOutline } = props
+  const { session, chosen, onShowSource, onShowOutline, onPlace } = props
   const answer = useAnswer<RecordAnswer>('record', { session, ...chosen })
   const record = answer.value
+  const current = answer.old ? null : record
+  useEffect(() => {
+    onPlace(current && { address: current.address, title: recordTitle(current) })
+  }, [current, onPlace])
   if (answer.problem) {
     return (
       <div className="details">
@@ -290,10 +300,9 @@ export function RecordPanel(props: {
     )
   }
   if (!record) return <p className="empty-note">Reading...</p>
-  const title = typeof record.title === 'string' ? record.title : `Record ${(record.row + 1).toLocaleString()}`
   return (
     <div className="details" aria-busy={answer.old}>
-      <h3>{title}</h3>
+      <h3>{recordTitle(record)}</h3>
       <div className="actions">
         {onShowOutline && (
           <button type="button" className="button small" onClick={() => onShowOutline(record.address)}>

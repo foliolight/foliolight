@@ -22,6 +22,7 @@ const MAX_KEYS: usize = 1_000_000;
 /// Sorts of items looked for in one document. A comments file from someone
 /// else could otherwise ask for a new pass through the document each time.
 const MAX_INDEXES: usize = 100;
+const MAX_LABEL: usize = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -53,6 +54,9 @@ pub struct Anchor {
     /// The way from the item to the exact place.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub inside: String,
+    /// What the item is called, for people. A UUID says nothing to them.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
     /// The position at the time, for when the identity is gone.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub fallback: String,
@@ -68,6 +72,7 @@ impl Anchor {
             source: String::new(),
             key: String::new(),
             inside: String::new(),
+            label: String::new(),
             fallback: String::new(),
             more: Map::new(),
         }
@@ -220,12 +225,24 @@ fn field(document: &Document, node: &Node, name: &str) -> Result<Option<String>,
     if let Some((_, value)) = node.attributes.iter().find(|(n, _)| n == name) {
         return Ok(Some(value.clone()));
     }
-    if node.kind != node::Kind::Object {
+    if !matches!(node.kind, node::Kind::Object | node::Kind::Element) {
         return Ok(None);
     }
     let page = document.children(node.at, 0, LOOK, TIME)?;
     let found = page.items.into_iter().find(|n| local(n) == name);
     Ok(found.filter(|n| !n.shortened).and_then(|n| n.preview))
+}
+
+/// What an item is called, if it says so.
+fn label(document: &Document, node: &Node) -> Result<String, ReadError> {
+    for name in ["title", "name"] {
+        let found = field(document, node, name)?;
+        let found = found.map(|t| t.split_whitespace().collect::<Vec<_>>().join(" "));
+        if let Some(text) = found.filter(|t| !t.is_empty()) {
+            return Ok(text.chars().take(MAX_LABEL).collect());
+        }
+    }
+    Ok(String::new())
 }
 
 /// Which field says who an OSCAL item is.
@@ -296,11 +313,17 @@ pub fn make(
         let Some((kind, source, key, value)) = found else {
             continue;
         };
+        let label = if kind == Kind::OscalUuid {
+            label(document, &way[end - 1].1)?
+        } else {
+            String::new()
+        };
         anchor = Anchor {
             value,
             source,
             key,
             inside: pointer(&way[end..]),
+            label,
             fallback: place.clone(),
             ..Anchor::new(kind)
         };

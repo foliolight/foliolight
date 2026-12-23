@@ -175,7 +175,7 @@ Path: /system-security-plan/control-implementation/implemented-requirements/1  [
 
 ### Source view
 
-Read-only text with line numbers and syntax highlighting, paged by visible window. Go to line (Ctrl+G). Selection of a line range can start a line-range comment.
+Read-only text with line numbers and syntax highlighting, paged by visible window. Go to line (Ctrl+G). A comment is about the item selected in the outline or in a table, not about a range of lines, so that it can be found in the next version.
 
 ### Large-file states
 
@@ -264,7 +264,8 @@ As built:
 - Changes show in the preview after a short pause. While a view has a mistake, the last good preview stays, and the mistake is named with the labels on screen.
 - With little room, or large text, the preview and the editing side take turns.
 - What the editor cannot show, such as a rule with "any" or "not", is kept as it is and can be changed in the file.
-- Not built: links to other documents (8A), anchors for comments (Phase 5), and typing a new match or fit rule. Rules the draft found can be taken away.
+- Comments use the key of a table to know its records, so there is nothing to choose for them here.
+- Not built: links to other documents (8A), and typing a new match or fit rule. Rules the draft found can be taken away.
 - Views made on this computer are listed in Settings, where they can be deleted.
 
 ## 5A. View packs
@@ -280,37 +281,54 @@ Trust is always an icon and words: "Verified: Example Publisher", "Approved by i
 
 ## 6. Comments panel
 
+The side panel has two tabs, **Details** and **Comments (N)**. The [comments store](comments-store.md) says where comments are kept and how they are found again.
+
 ```
-DETAILS | COMMENTS (5)                                [+ Add comment]
-Filter: [Open v] [All severities v]      Export: [Markdown] [CSV] [JSON]
+Details | Comments (5)                                            [x]
+[+ Add comment] [Export...]
+Show [All comments v]
 -----------------------------------------------------------------------
-On this item: AC-2
-  [Open] [Moderate]  J. Reviewer  2026-08-03
+On AC-2
+  AC-2
+  [Open] [Moderate severity]  J. Reviewer, 2026-08-03
   Clarify the frequency of privileged account reviews.
-  ! Content changed since this comment (ssp-2026-07 -> ssp-2026-10)
-    Then: "Account management is implemented through the central..."
-    [Confirm still applies] [Resolve] [Edit]
+  ! The content changed since this comment, last checked in ssp-2026-07.json.
+    Then  ...reviewed every quarter
+    Now   ...reviewed every year
+  [Go to] [Still applies] [Resolve] [Edit] [Delete...]
 
-In this file (3)
-  AC-6(9)   [Open]      Logging scope unclear                 [Go to]
-  CM-8      [Resolved]  Inventory matches attachment          [Go to]
-  File      [Info]      Overall: well organized               
+Elsewhere in this file
+  Whole document
+  [Information]  J. Reviewer, 2026-08-03
+  Well organized.
 
-Orphaned (1)
-  SC-7(4)   [Open]  "Boundary protection for ..." not found in this version
-            [Re-anchor...] [Make file-level] [Resolve] [Delete]
+Not found in this version
+  SC-7
+  [Open]  J. Reviewer, 2026-08-03
+  ! This is not in the open version. Last seen in ssp-2026-07.json.
+  [Resolve] [Edit] [Attach elsewhere...] [Delete...]
 -----------------------------------------------------------------------
-Comments are saved in this folder (.foliolight-comments.yaml).  [Learn more]
+Comments are kept in the folder SSP, in .foliolight-comments.yaml.
+Anyone who can read the folder can read them.
 ```
 
-Read-only folder state:
+- **Add comment** (Ctrl+Alt+M) is about what is selected in the outline or in a table, or about the whole document. The first time in a library, the notice about who can read comments comes first. The first comment also asks for a name, which can be left out.
+- "Then" and "Now" begin just before the first difference.
+- **Attach elsewhere** waits until another row is selected, and then offers **Attach here** or **Attach to the whole document**.
+- What is being written is kept while another file is looked at, until Foliolight closes.
+- When someone else changed the same comment, both versions show, with **Keep mine** and **Keep theirs**.
+- The outline shows how many comments a row has. A closed row counts those inside it. The status bar shows how many there are, and how many changed or were not found.
+- Tables do not mark rows that have comments. Selecting a row shows its comments in the panel.
+- **Export** saves comments of the document, the system or the library as text, a table or JSON.
+
+When the folder cannot be written to, the panel says so in a notice with what to ask for, and shows existing comments without buttons that change them:
 
 ```
-COMMENTS
-Commenting is turned off for this folder because Foliolight cannot write here.
-Reason: Access denied on \\fileserver\ato\Packages\Aster Example Cloud\SSP
-Ask your administrator for write access to this folder, or copy the package
-to a folder you can write to. Existing comments (if any) are shown read-only.
+! Comments are turned off for this folder
+  Foliolight does not have permission to write in this folder.
+  Ask the person who manages the folder for write access, or copy the
+  documents to a folder you can write to.
+  [Try again]
 ```
 
 ## 7. Update status indicator
@@ -352,7 +370,7 @@ Released 2026-11-10. Release notes: [Copy link]
 | \* (numpad) | Expand all siblings (tree pattern) |
 | Enter | Open item or activate |
 | Shift+F10 or Menu key | Context menu |
-| Ctrl+Alt+M | Add comment on the focused item |
+| Ctrl+Alt+M | Add a comment on the selected item |
 | Ctrl+G | Go to line (Source) or go to ID (Document, Outline) |
 | Ctrl+Shift+H | Open the file identity and hash check popover |
 | Ctrl+Shift+E | Export the focused table or chart data |

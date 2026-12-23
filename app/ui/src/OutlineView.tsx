@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { countOn, type ReviewComment } from './comment-model'
+import { ChatTextIcon } from './icons'
 import { CopyButton } from './parts'
 import { canOpen, type Outline } from './outline-model'
 import { Tree, type TreeRow } from './Tree'
 import type { Node, Step } from './types'
-import { insideText } from './words'
+import { count, insideText } from './words'
 
 const VALUES: Partial<Record<Node['kind'], string>> = {
   text: 'value-text',
@@ -15,7 +17,7 @@ const VALUES: Partial<Record<Node['kind'], string>> = {
   null: 'value-word',
 }
 
-function Label({ node, index }: { node: Node; index: number }) {
+function Label({ node, index, comments }: { node: Node; index: number; comments: number }) {
   const inside = insideText(node)
   return (
     <>
@@ -39,6 +41,12 @@ function Label({ node, index }: { node: Node; index: number }) {
         </span>
       )}
       {inside && <span className="row-note">{inside}</span>}
+      {comments > 0 && (
+        <span className="row-note with-icon">
+          <ChatTextIcon aria-hidden />
+          {count(comments, 'comment')}
+        </span>
+      )}
     </>
   )
 }
@@ -49,6 +57,7 @@ export function OutlineView(props: {
   /** A place to show, such as a search result. */
   target: Step[] | null
   onSelect: (address: string, node: Node | null) => void
+  comments: ReviewComment[]
 }) {
   const { outline, target, onSelect } = props
   useSyncExternalStore(outline.subscribe, outline.snapshot)
@@ -70,7 +79,7 @@ export function OutlineView(props: {
   const at = useMemo(() => outline.rowOf(active.place), [outline, active, version])
 
   const row = (index: number): TreeRow => {
-    const { place, level, index: position, siblings, node, branch } = outline.row(index)
+    const { place, address, level, index: position, siblings, node, branch } = outline.row(index)
     return {
       key: place,
       level,
@@ -78,7 +87,7 @@ export function OutlineView(props: {
       siblings: siblings ?? -1,
       expanded: node && canOpen(node) ? branch !== null : undefined,
       content: node ? (
-        <Label node={node} index={position} />
+        <Label node={node} index={position} comments={countOn(props.comments, address, branch !== null)} />
       ) : (
         <span className="row-note">Loading...</span>
       ),

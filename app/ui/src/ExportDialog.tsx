@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { Dialog, FailurePanel, Status } from './parts'
 import type { Settings } from './types'
@@ -27,6 +27,7 @@ interface Progress {
   rows: number
   total: number
   shortened?: number
+  unread?: number
   path?: string
 }
 
@@ -40,7 +41,7 @@ type Step =
 /** Most rows on one sheet of a spreadsheet, without the heading. */
 const SHEET = 1_048_575
 
-function Choice<T extends string | boolean>(props: {
+export function Choice<T extends string | boolean>(props: {
   legend: string
   name: string
   value: T
@@ -68,18 +69,23 @@ function Choice<T extends string | boolean>(props: {
   )
 }
 
-export function ExportDialog(props: {
-  session: number
-  view: string
-  what: Exported
-  settings: Settings['export']
+export interface SaveAnswer {
+  job?: number
+  ask?: string
+  path?: string
+  cancelled?: boolean
+}
+
+/** Choosing where to save, saving, and what came of it. */
+export function SaveDialog(props: {
+  title: string
+  unit: 'row' | 'comment'
+  start: () => Promise<SaveAnswer>
   onClose: () => void
+  /** What can be chosen before. */
+  children: ReactNode
 }) {
-  const { session, view, what, settings } = props
-  const [format, setFormat] = useState(settings.defaultFormat)
-  const [raw, setRaw] = useState(settings.defaultValues === 'raw')
-  const [allFields, setAllFields] = useState(false)
-  const [about, setAbout] = useState(settings.aboutFile)
+  const { unit } = props
   const [step, setStep] = useState<Step>({ at: 'choose' })
   const [problem, setProblem] = useState<Problem | null>(null)
   const [cancelled, setCancelled] = useState(false)
@@ -110,14 +116,12 @@ export function ExportDialog(props: {
     }
   }
 
-  const start = async () => {
+  const begin = async () => {
     setProblem(null)
     setCancelled(false)
     setStep({ at: 'dialog' })
     try {
-      const { rows: _, ...rest } = what
-      const args = { session, view, format, raw, allFields, about, ...rest }
-      const answer = await ask<{ job?: number; ask?: string; path?: string; cancelled?: boolean }>('export', args)
+      const answer = await props.start()
       if (gone.current) return
       if (answer.job === undefined) setStep({ at: 'choose' })
       else if (answer.ask) setStep({ at: 'ask', job: answer.job, path: answer.path ?? '' })
@@ -160,7 +164,7 @@ export function ExportDialog(props: {
         <button type="button" className="button" onClick={() => void anyway(step.job)}>
           Save here anyway
         </button>
-        <button type="button" className="button primary" onClick={() => void start()}>
+        <button type="button" className="button primary" onClick={() => void begin()}>
           Choose another folder...
         </button>
       </>
@@ -170,8 +174,13 @@ export function ExportDialog(props: {
     body = (
       <div className="progress">
         <label htmlFor="exporting">Saving</label>
-        <progress id="exporting" max={Math.max(1, progress?.total ?? 1)} value={progress?.rows ?? 0} />
-        <span>{progress ? `${progress.rows.toLocaleString()} of ${count(progress.total, 'row')}` : ''}</span>
+        {/* Without a value the bar only says that something is happening. */}
+        <progress
+          id="exporting"
+          max={Math.max(1, progress?.total ?? 1)}
+          value={progress?.total === 0 ? undefined : (progress?.rows ?? 0)}
+        />
+        <span>{progress?.total ? `${progress.rows.toLocaleString()} of ${count(progress.total, unit)}` : ''}</span>
       </div>
     )
     footer = (
@@ -184,14 +193,19 @@ export function ExportDialog(props: {
       </button>
     )
   } else if (step.at === 'done') {
-    const { path, rows, shortened } = step.progress
+    const { path, rows, shortened, unread } = step.progress
     body = (
       <>
-        <Status tone="matches">{`Saved ${count(rows, 'row')}.`}</Status>
+        <Status tone="matches">{`Saved ${count(rows, unit)}.`}</Status>
         <p className="path">{path}</p>
         {!!shortened && (
           <Status tone="warning">
             {`${count(shortened, 'value')} did not fit in a spreadsheet cell. Each one ends in [truncated].`}
+          </Status>
+        )}
+        {!!unread && (
+          <Status tone="warning">
+            {`${count(unread, 'folder')} could not be read. Comments kept there are missing from the export.`}
           </Status>
         )}
         {problem && <FailurePanel title="Cannot show the folder" code={problem.code} detail={problem.detail} />}
@@ -219,58 +233,7 @@ export function ExportDialog(props: {
       <>
         {problem && <FailurePanel title="Nothing was saved" code={problem.code} detail={problem.detail} />}
         {cancelled && <Status tone="info">Export cancelled. Nothing was saved.</Status>}
-        <p>
-          {`${what.name}: ${count(what.rows, 'row')}`}
-          {what.filters.length > 0 && <span className="quiet">{`, filtered by ${what.filters.join('; ')}`}</span>}
-        </p>
-        <Choice
-          legend="Format"
-          name="format"
-          value={format}
-          options={[
-            ['xlsx', 'Excel (.xlsx)'],
-            ['csv', 'CSV (.csv)'],
-          ]}
-          onChange={setFormat}
-        />
-        {format === 'csv' && (
-          <fieldset>
-            <label>
-              <input type="checkbox" checked={about} onChange={(event) => setAbout(event.target.checked)} />
-              Also save a text file that says where the data came from
-            </label>
-          </fieldset>
-        )}
-        {what.section && (
-          <>
-            <Choice
-              legend="Values"
-              name="values"
-              value={raw}
-              options={[
-                [false, 'As shown', 'such as High or Not stated'],
-                [true, 'As in the file', 'such as high or an empty cell'],
-              ]}
-              onChange={setRaw}
-            />
-            <Choice
-              legend="Columns"
-              name="columns"
-              value={allFields}
-              options={[
-                [false, 'The columns of this table'],
-                [true, 'All fields of these records'],
-              ]}
-              onChange={setAllFields}
-            />
-          </>
-        )}
-        {format === 'xlsx' && what.rows > SHEET && (
-          <Status tone="info">There are too many rows for one sheet. The rest go on more sheets.</Status>
-        )}
-        <Status tone="info">
-          Exports contain package data. Store and share them the way you would the package itself.
-        </Status>
+        {props.children}
       </>
     )
     footer = (
@@ -278,7 +241,7 @@ export function ExportDialog(props: {
         <button type="button" className="button" onClick={close}>
           Cancel
         </button>
-        <button type="button" className="button primary" disabled={waiting} onClick={() => void start()}>
+        <button type="button" className="button primary" disabled={waiting} onClick={() => void begin()}>
           Choose where to save...
         </button>
       </>
@@ -290,14 +253,93 @@ export function ExportDialog(props: {
     step.at === 'writing'
       ? 'Saving the export.'
       : step.at === 'done'
-        ? `Export complete, ${count(step.progress.rows, 'row')} written.`
+        ? `Export complete, ${count(step.progress.rows, unit)} written.`
         : ''
   return (
-    <Dialog title={what.chart ? 'Export chart data' : 'Export'} onClose={close} footer={footer}>
+    <Dialog title={props.title} onClose={close} footer={footer}>
       {body}
       <p className="sr-only" role="status">
         {announced}
       </p>
     </Dialog>
+  )
+}
+
+export function ExportDialog(props: {
+  session: number
+  view: string
+  what: Exported
+  settings: Settings['export']
+  onClose: () => void
+}) {
+  const { session, view, what, settings } = props
+  const [format, setFormat] = useState(settings.defaultFormat)
+  const [raw, setRaw] = useState(settings.defaultValues === 'raw')
+  const [allFields, setAllFields] = useState(false)
+  const [about, setAbout] = useState(settings.aboutFile)
+  const start = () => {
+    const { rows: _, ...rest } = what
+    return ask<SaveAnswer>('export', { session, view, format, raw, allFields, about, ...rest })
+  }
+  return (
+    <SaveDialog
+      title={what.chart ? 'Export chart data' : 'Export'}
+      unit="row"
+      start={start}
+      onClose={props.onClose}
+    >
+      <p>
+        {`${what.name}: ${count(what.rows, 'row')}`}
+        {what.filters.length > 0 && <span className="quiet">{`, filtered by ${what.filters.join('; ')}`}</span>}
+      </p>
+      <Choice
+        legend="Format"
+        name="format"
+        value={format}
+        options={[
+          ['xlsx', 'Excel (.xlsx)'],
+          ['csv', 'CSV (.csv)'],
+        ]}
+        onChange={setFormat}
+      />
+      {format === 'csv' && (
+        <fieldset>
+          <label>
+            <input type="checkbox" checked={about} onChange={(event) => setAbout(event.target.checked)} />
+            Also save a text file that says where the data came from
+          </label>
+        </fieldset>
+      )}
+      {what.section && (
+        <>
+          <Choice
+            legend="Values"
+            name="values"
+            value={raw}
+            options={[
+              [false, 'As shown', 'such as High or Not stated'],
+              [true, 'As in the file', 'such as high or an empty cell'],
+            ]}
+            onChange={setRaw}
+          />
+          <Choice
+            legend="Columns"
+            name="columns"
+            value={allFields}
+            options={[
+              [false, 'The columns of this table'],
+              [true, 'All fields of these records'],
+            ]}
+            onChange={setAllFields}
+          />
+        </>
+      )}
+      {format === 'xlsx' && what.rows > SHEET && (
+        <Status tone="info">There are too many rows for one sheet. The rest go on more sheets.</Status>
+      )}
+      <Status tone="info">
+        Exports contain package data. Store and share them the way you would the package itself.
+      </Status>
+    </SaveDialog>
   )
 }
