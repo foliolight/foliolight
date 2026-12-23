@@ -6,6 +6,7 @@
 
 mod commands;
 mod output;
+mod views;
 
 use clap::{Args, Parser, Subcommand};
 use foliolight_core::config::Loaded;
@@ -43,8 +44,16 @@ struct Options {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Say what kind of file this is
-    Detect { file: PathBuf },
+    /// Say what kind of file this is and which view would show it
+    Detect {
+        file: PathBuf,
+        /// Also say what the view does not find and check the published format
+        #[arg(long)]
+        fit: bool,
+    },
+    /// Work with view files
+    #[command(subcommand)]
+    Schema(Schema),
     /// Print or compare the hashes of files
     Hash(commands::Hash),
     /// Work with the libraries in the settings
@@ -52,6 +61,18 @@ enum Command {
     Library(Library),
     /// Report where settings are and whether libraries can be reached
     Doctor,
+}
+
+#[derive(Subcommand)]
+enum Schema {
+    /// Check view files for mistakes
+    Validate {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Fail on warnings too
+        #[arg(long)]
+        strict: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -89,7 +110,10 @@ fn main() -> ExitCode {
     let settings = folders.load();
     let setup = Setup { folders, settings };
     let outcome: Outcome = match &cli.command {
-        Command::Detect { file } => commands::detect(&setup, file),
+        Command::Detect { file, fit } => commands::detect(&setup, file, *fit),
+        Command::Schema(Schema::Validate { files, strict }) => {
+            views::validate(&setup, files, *strict)
+        }
         Command::Hash(args) => commands::hash(args),
         Command::Library(Library::List) => commands::list_libraries(&setup),
         Command::Library(Library::Verify { id }) => commands::verify(&setup, id.as_deref()),

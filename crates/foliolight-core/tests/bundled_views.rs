@@ -316,3 +316,23 @@ fn a_decision_record_groups_by_family_and_counts_missing_status() {
     chart.order.clear();
     compare(&table, &chart, &expected["fields"]["frrIdFamily"]);
 }
+
+#[test]
+fn every_bundled_view_passes_its_author_checks() {
+    let packs = [pack("fedramp-json"), pack("oscal")];
+    let others: Vec<&Value> = packs.iter().flat_map(Pack::views).collect();
+    let mut checked = 0;
+    for name in ["fedramp-json", "oscal"] {
+        let folder = root().join("packs/bundled").join(name).join("views");
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            let file = path.file_name().unwrap().to_string_lossy().into_owned();
+            let bytes = std::fs::read(&path).unwrap();
+            let found = foliolight_core::view::check(&file, &bytes, &others);
+            assert_eq!(found.errors, [], "{file}");
+            assert_eq!(found.warnings, [], "{file}");
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 24);
+}

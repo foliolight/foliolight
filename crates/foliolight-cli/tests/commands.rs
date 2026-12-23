@@ -65,7 +65,14 @@ fn detect_names_the_format_and_oscal_model() {
         "schema": "foliolight/cli-output/v1",
         "command": "detect",
         "ok": true,
-        "data": {"format": "JSON", "oscal": {"model": "system-security-plan", "version": "1.1.2"}},
+        "data": {
+            "format": "JSON",
+            "oscal": {"model": "system-security-plan", "version": "1.1.2"},
+            "recognition": value["data"]["recognition"],
+            "views": value["data"]["views"],
+            "chosen": "builtin:oscal/ssp",
+            "saved": false,
+        },
         "warnings": [],
         "errors": [],
     });
@@ -212,4 +219,113 @@ fn a_settings_file_with_another_name_is_refused() {
     let file = dir.path().join("mine.yaml");
     std::fs::write(&file, "ui:\n  theme: dark\n").unwrap();
     assert_eq!(run(&file, &["doctor"]).exit, 2);
+}
+
+#[test]
+fn detect_with_fit_says_what_differs() {
+    let set = settings(&library());
+    let file = set.path().join("plan.json");
+    let text = std::fs::read_to_string(library().join("Aster Example Cloud/SSP/ssp-2026-10.json"))
+        .unwrap();
+    let mut plan: Value = serde_json::from_str(&text).unwrap();
+    plan["system-security-plan"]
+        .as_object_mut()
+        .unwrap()
+        .remove("control-implementation");
+    std::fs::write(&file, plan.to_string()).unwrap();
+    let ran = run(set.path(), &["detect", "--fit", file.to_str().unwrap()]);
+    assert_eq!(ran.exit, 0, "{}", ran.err);
+    assert!(
+        ran.out.contains("Fit:     the view does not fit"),
+        "{}",
+        ran.out
+    );
+    assert!(ran.out.contains("Structure check against"), "{}", ran.out);
+    assert!(ran.out.contains("control-implementation"), "{}", ran.out);
+
+    let (_, value) = run_json(set.path(), &["detect", "--fit", file.to_str().unwrap()]);
+    assert_eq!(value["data"]["fit"]["outcome"], "does-not-fit");
+    assert!(
+        !value["data"]["check"]["issues"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn detect_names_the_view_saved_for_the_folder() {
+    let set = settings(&library());
+    let config = set.path().join("config.yaml");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str(
+        "schemaBindings:\n  - match: { library: sample, csp: Aster Example Cloud, folder: SSP }\n    \
+         schema: builtin:oscal/catalog\n",
+    );
+    std::fs::write(&config, text).unwrap();
+    let file = library().join("Aster Example Cloud/SSP/ssp-2026-10.json");
+    let ran = run(set.path(), &["detect", file.to_str().unwrap()]);
+    assert!(
+        ran.out
+            .contains("builtin:oscal/catalog (saved for this folder)"),
+        "{}{}",
+        ran.out,
+        ran.err
+    );
+}
+
+#[test]
+fn a_view_file_is_checked_with_line_and_column() {
+    let set = settings(&library());
+    let good = set.path().join("good.view.yaml");
+    std::fs::write(
+        &good,
+        "apiVersion: foliolight/view-schema/v1\n\
+         metadata: { id: mine/notes, version: 1.0.0 }\n\
+         colour: red\n\
+         sections:\n  - { id: main, layout: fields, source: /, fields: [ { path: title } ] }\n",
+    )
+    .unwrap();
+    // It builds on the one above, which is given on the same line.
+    let more = set.path().join("more.view.yaml");
+    std::fs::write(
+        &more,
+        "apiVersion: foliolight/view-schema/v1\n\
+         metadata: { id: mine/more, version: 1.0.0 }\n\
+         extends: mine/notes@^1\n",
+    )
+    .unwrap();
+    let bad = set.path().join("bad.view.yaml");
+    std::fs::write(
+        &bad,
+        "apiVersion: foliolight/view-schema/v1\n\
+         metadata: { id: mine/bad, version: 1.0.0 }\n\
+         sections:\n  - id: main\n    layout: tables\n",
+    )
+    .unwrap();
+    let (good, more, bad) = (
+        good.to_str().unwrap(),
+        more.to_str().unwrap(),
+        bad.to_str().unwrap(),
+    );
+
+    let ran = run(set.path(), &["schema", "validate", good, more]);
+    assert_eq!(ran.exit, 0, "{}{}", ran.out, ran.err);
+    assert!(ran.out.contains("good.view.yaml: valid (1 warning)"));
+    assert!(ran.out.contains("line 3, column 9"), "{}", ran.out);
+
+    let ran = run(set.path(), &["schema", "validate", "--strict", good]);
+    assert_eq!(ran.exit, 3);
+
+    let (exit, value) = run_json(set.path(), &["schema", "validate", good, bad]);
+    assert_eq!(exit, 3);
+    let files = value["data"]["files"].as_array().unwrap();
+    assert_eq!(files[0]["ok"], true);
+    assert_eq!(files[1]["errors"].as_array().unwrap().len(), 1, "{value}");
+    assert_eq!(files[1]["errors"][0]["line"], 5);
+    assert_eq!(value["errors"][0]["code"], "VIEW_INVALID");
+
+    let gone = set.path().join("gone.view.yaml");
+    let ran = run(set.path(), &["schema", "validate", gone.to_str().unwrap()]);
+    assert_eq!(ran.exit, 5);
 }

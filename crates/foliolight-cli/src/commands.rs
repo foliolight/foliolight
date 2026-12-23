@@ -3,6 +3,7 @@
 
 use crate::Setup;
 use crate::output::{Outcome, code};
+use crate::views;
 use clap::Args;
 use foliolight_core::config::FILE;
 use foliolight_core::document::{Document, Format};
@@ -15,7 +16,7 @@ use serde_json::json;
 use std::io;
 use std::path::{Path, PathBuf};
 
-fn cannot_open(outcome: &mut Outcome, path: &Path, error: &io::Error) {
+pub fn cannot_open(outcome: &mut Outcome, path: &Path, error: &io::Error) {
     let shown = path.display().to_string();
     match error.kind() {
         io::ErrorKind::NotFound => {
@@ -38,7 +39,7 @@ fn cannot_open(outcome: &mut Outcome, path: &Path, error: &io::Error) {
     }
 }
 
-pub fn detect(setup: &Setup, file: &Path) -> Outcome {
+pub fn detect(setup: &Setup, file: &Path, fit: bool) -> Outcome {
     let mut outcome = Outcome::new("detect");
     match std::fs::metadata(file) {
         Ok(meta) if meta.is_file() => {}
@@ -57,11 +58,12 @@ pub fn detect(setup: &Setup, file: &Path) -> Outcome {
         let Some(document) = document else {
             return Ok(None);
         };
-        Ok(Some((document.format, oscal::identify(&document)?)))
+        let oscal = oscal::identify(&document)?;
+        Ok(Some((document, oscal)))
     });
     match found {
-        Ok(Some((format, oscal))) => {
-            let format = match format {
+        Ok(Some((document, oscal))) => {
+            let format = match document.format {
                 Format::Json => "JSON",
                 Format::Xml => "XML",
                 Format::Yaml => "YAML",
@@ -76,6 +78,7 @@ pub fn detect(setup: &Setup, file: &Path) -> Outcome {
                 "format": format,
                 "oscal": oscal.map(|o| json!({"model": o.model, "version": o.version})),
             });
+            views::suited(&mut outcome, setup, file, &document, fit);
         }
         Ok(None) => {}
         Err(error) => {

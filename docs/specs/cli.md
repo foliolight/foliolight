@@ -2,7 +2,7 @@
 
 Status: Draft v0.1.
 
-Built so far: `detect`, `hash`, `library list`, `library verify`, and `doctor`, with `--config`, `--json`, `--quiet`, `--version`, and `--help`. The other commands and options are added in their phases (see [PLAN](../PLAN.md)). A command that is not built yet is a usage error, never a silent success.
+Built so far: `detect` (with `--fit`), `schema validate`, `hash`, `library list`, `library verify`, and `doctor`, with `--config`, `--json`, `--quiet`, `--version`, and `--help`. The other commands and options are added in their phases (see [PLAN](../PLAN.md)). A command that is not built yet is a usage error, never a silent success.
 
 ## 1. Overview
 
@@ -111,15 +111,17 @@ Created: Delta Example Services\SSP, SAP, SAR, POAM, Other
 foliolight-cli detect <file>
 ```
 
-Reports the format, and the OSCAL model and version. Once views are built it also reports which views fit and the one that would be chosen.
+Reports the format, the OSCAL model and version, the known format the file matches or looks like (with its differences), which views fit it, and the one that would be chosen. A view saved for the file's folder is chosen over the others, as in the app.
 
 ```
 > foliolight-cli detect "D:\Packages\Aster Example Cloud\SSP\ssp-2026-10.json"
 Format:  JSON
 OSCAL:   System Security Plan 1.1.2
+Matches: OSCAL System Security Plan
+Views:   builtin:oscal/ssp 1.0.0 (would be used)
 ```
 
-`detect --fit` is built with the views in Phase 2. It also runs the quick fit check and the informational structure check from [opening-files](opening-files.md) and reports new, missing, and required fields.
+`detect --fit` also runs the quick fit check and the informational structure check from [opening-files](opening-files.md) and reports new, missing, and required fields. Both are information only and do not change the exit code. The structure check is for JSON and YAML files.
 
 ### hash
 
@@ -156,7 +158,7 @@ foliolight-cli schema show <schema-id>
 ```
 
 - `infer` writes a draft view schema using the [inference algorithm](view-schema.md#11-inference-algorithm-schema-builder-and-schema-infer). `--install` also copies it to the user schemas folder.
-- `validate` exits with 3 when any file fails.
+- `validate` exits with 3 when any file fails, and with `--strict` when there are warnings. It checks each file the way the app does when it reads a view, and against [the JSON Schema for views](../../schemas/spec/view-schema-v1.schema.json). A view may build on an installed view or on another file given on the same command line.
 
 ```
 > foliolight-cli schema infer samples\vendor-export.json --out vendor.view.yaml --id my-agency/vendor-export
@@ -164,7 +166,7 @@ Inferred 4 sections, 2 tables (7 and 5 columns). Wrote vendor.view.yaml
 
 > foliolight-cli schema validate vendor.view.yaml
 vendor.view.yaml: valid (1 warning)
-  line 42, column 9: unknown field "colour" (ignored)
+  line 42, column 9: "colour" is not known here and is ignored. [/colour]
 ```
 
 ### pack

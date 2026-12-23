@@ -1,0 +1,344 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "The shape of a Foliolight view, for editors and for `schema validate`. Names that are not listed are allowed, because a view may be written for a later version. See docs/specs/view-schema.md.",
+  "title": "Foliolight view, version 1",
+  "type": "object",
+  "required": ["apiVersion", "metadata"],
+  "properties": {
+    "apiVersion": { "const": "foliolight/view-schema/v1" },
+    "kind": { "const": "ViewSchema" },
+    "metadata": {
+      "type": "object",
+      "required": ["id", "version"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^(builtin:)?[a-z0-9-]+/[a-z0-9-]+$"
+        },
+        "version": { "type": "string" },
+        "name": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "license": { "type": "string" },
+        "homepage": { "type": "string" }
+      }
+    },
+    "extends": { "type": "string" },
+    "priority": { "type": "integer" },
+    "match": {
+      "type": "object",
+      "properties": {
+        "formats": { "$ref": "#/$defs/formats" },
+        "documentTypes": { "$ref": "#/$defs/texts" },
+        "all": { "$ref": "#/$defs/rules" },
+        "any": { "$ref": "#/$defs/rules" }
+      }
+    },
+    "display": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "summary": { "$ref": "#/$defs/shown" }
+      }
+    },
+    "datasets": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/dataset" } },
+    "pages": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "sections": { "$ref": "#/$defs/sections" }
+        }
+      }
+    },
+    "sections": { "$ref": "#/$defs/sections" },
+    "hidden": { "type": "array", "maxItems": 1000, "items": { "type": "string" } },
+    "versionField": { "type": "string" },
+    "structureSchema": {
+      "type": "object",
+      "properties": { "kind": { "type": "string" }, "file": { "type": "string" } }
+    },
+    "links": { "type": "object" },
+    "attachments": { "type": "object" },
+    "fit": {
+      "type": "object",
+      "properties": {
+        "required": { "$ref": "#/$defs/needed" },
+        "expected": { "$ref": "#/$defs/needed" },
+        "newFields": {
+          "type": "object",
+          "properties": {
+            "watch": { "$ref": "#/$defs/texts" },
+            "minShare": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "sample": { "type": "integer", "minimum": 1, "maximum": 100000 }
+      }
+    }
+  },
+  "$defs": {
+    "plain": { "type": ["string", "number", "boolean"] },
+    "texts": {
+      "anyOf": [
+        { "$ref": "#/$defs/plain" },
+        { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/plain" } }
+      ]
+    },
+    "formats": {
+      "anyOf": [
+        { "enum": ["json", "yaml", "xml", "csv"] },
+        { "type": "array", "items": { "enum": ["json", "yaml", "xml", "csv"] } }
+      ]
+    },
+    "words": { "type": "object", "additionalProperties": { "type": "string" } },
+    "format": {
+      "enum": [
+        "text", "markdown", "date", "datetime", "number", "bytes", "percent", "boolean",
+        "enum-label", "badge", "control-id", "control-family", "uuid-link", "file-link",
+        "url", "count", "list", "code", "image"
+      ]
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "minProperties": 1,
+        "maxProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "structure": { "type": "string" },
+          "oscal": {
+            "type": "object",
+            "required": ["model"],
+            "properties": { "model": { "type": "string" }, "versions": { "type": "string" } }
+          },
+          "rootKey": { "type": "string" },
+          "rootElement": {
+            "anyOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "required": ["name"],
+                "properties": { "name": { "type": "string" }, "namespace": { "type": "string" } }
+              }
+            ]
+          },
+          "jsonSchemaId": { "type": "string" },
+          "csvHeaders": {
+            "type": "object",
+            "properties": {
+              "includes": { "$ref": "#/$defs/texts" },
+              "equals": { "$ref": "#/$defs/texts" }
+            }
+          },
+          "exists": { "type": "string" },
+          "equals": {
+            "type": "object",
+            "required": ["path", "value"],
+            "properties": { "path": { "type": "string" }, "value": { "$ref": "#/$defs/texts" } }
+          },
+          "fileGlob": { "$ref": "#/$defs/texts" },
+          "documentTypes": { "$ref": "#/$defs/texts" }
+        }
+      }
+    },
+    "shown": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+          "path": { "type": "string" },
+          "label": { "type": "string" },
+          "format": { "$ref": "#/$defs/format" },
+          "enumLabels": { "$ref": "#/$defs/words" },
+          "badges": { "$ref": "#/$defs/badges" }
+        }
+      }
+    },
+    "badges": {
+      "type": "object",
+      "additionalProperties": { "enum": ["neutral", "success", "warning", "danger", "info"] }
+    },
+    "field": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string" },
+        "column": { "type": "string" },
+        "label": { "type": "string" },
+        "type": {
+          "enum": ["text", "number", "boolean", "date", "datetime", "count", "family", "distinct"]
+        },
+        "formats": { "$ref": "#/$defs/texts" },
+        "true": { "$ref": "#/$defs/texts" },
+        "false": { "$ref": "#/$defs/texts" }
+      },
+      "anyOf": [{ "required": ["path"] }, { "required": ["column"] }]
+    },
+    "dataset": {
+      "type": "object",
+      "required": ["id", "source"],
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "source": { "type": "string" },
+        "key": { "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/field" }] },
+        "fields": { "type": "object", "additionalProperties": { "$ref": "#/$defs/field" } },
+        "derived": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string" },
+              "otherwise": { "type": "string" },
+              "rules": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "required": ["when", "value"],
+                  "properties": {
+                    "when": { "$ref": "#/$defs/condition" },
+                    "value": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "condition": { "type": "object" },
+    "sections": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/section" } },
+    "section": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "source": { "type": "string" },
+        "dataset": { "type": "string" },
+        "layout": {
+          "enum": ["fields", "table", "dashboard", "list", "tree", "cards", "text"]
+        },
+        "formats": { "$ref": "#/$defs/formats" },
+        "collapsed": { "type": "boolean" },
+        "emptyText": { "type": "string" },
+        "filter": { "$ref": "#/$defs/condition" },
+        "fields": { "$ref": "#/$defs/shown" },
+        "format": { "$ref": "#/$defs/format" },
+        "columns": {
+          "anyOf": [
+            { "type": "integer", "minimum": 1, "maximum": 4 },
+            { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/column" } }
+          ]
+        },
+        "rowKey": { "type": "string" },
+        "detail": {
+          "type": "object",
+          "properties": { "layout": { "type": "string" }, "fields": { "$ref": "#/$defs/shown" } }
+        },
+        "groupBy": {
+          "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/field" }]
+        },
+        "filters": { "type": "array", "maxItems": 20, "items": { "type": "object" } },
+        "defaultSort": { "$ref": "#/$defs/sort" },
+        "widgets": { "type": "array", "maxItems": 60, "items": { "$ref": "#/$defs/widget" } },
+        "sections": { "$ref": "#/$defs/sections" }
+      }
+    },
+    "column": {
+      "type": "object",
+      "properties": {
+        "field": { "type": "string" },
+        "path": { "type": "string" },
+        "column": { "type": "string" },
+        "label": { "type": "string" },
+        "format": { "$ref": "#/$defs/format" },
+        "width": { "enum": ["narrow", "normal", "wide"] },
+        "sort": { "type": "string" },
+        "enumLabels": { "$ref": "#/$defs/words" },
+        "badges": { "$ref": "#/$defs/badges" }
+      }
+    },
+    "sort": {
+      "type": "object",
+      "properties": {
+        "field": { "type": "string" },
+        "column": { "type": "string" },
+        "direction": { "enum": ["asc", "desc"] }
+      }
+    },
+    "widget": {
+      "type": "object",
+      "required": ["type", "label"],
+      "properties": {
+        "type": {
+          "enum": ["tile", "bar", "stacked-bar", "donut", "matrix", "timeline", "table"]
+        },
+        "label": { "type": "string" },
+        "note": { "type": "string" },
+        "tone": { "enum": ["neutral", "success", "warning", "danger", "info"] },
+        "filter": { "$ref": "#/$defs/condition" },
+        "measure": {
+          "anyOf": [
+            { "const": "count" },
+            {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "countDistinct": { "type": "string" },
+                "sum": { "type": "string" },
+                "min": { "type": "string" },
+                "max": { "type": "string" },
+                "average": { "type": "string" }
+              }
+            }
+          ]
+        },
+        "ofTotal": { "type": "boolean" },
+        "groupBy": { "type": "string" },
+        "stackBy": { "type": "string" },
+        "rows": { "type": "string" },
+        "columns": {
+          "anyOf": [
+            { "type": "string" },
+            { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/column" } }
+          ]
+        },
+        "dateField": { "type": "string" },
+        "bucket": { "enum": ["day", "week", "month", "quarter", "year"] },
+        "order": { "$ref": "#/$defs/texts" },
+        "stackOrder": { "$ref": "#/$defs/texts" },
+        "labels": { "$ref": "#/$defs/words" },
+        "stackLabels": { "$ref": "#/$defs/words" },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "sort": { "$ref": "#/$defs/sort" },
+        "span": { "type": "integer", "minimum": 1, "maximum": 4 }
+      }
+    },
+    "needed": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "anyOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "required": ["path"],
+            "properties": { "path": { "type": "string" }, "kind": { "enum": ["array", "object"] } }
+          }
+        ]
+      }
+    }
+  }
+}

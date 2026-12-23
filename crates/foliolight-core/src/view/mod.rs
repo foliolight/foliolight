@@ -5,12 +5,14 @@
 //! fields. Views are data. Reading one checks it completely, so the rest of
 //! the app never meets a field that does not exist.
 
+mod check;
 mod extend;
 mod fit;
 mod matching;
 mod read;
 mod shown;
 
+pub use check::{Checked, Problem, check, whole};
 pub use extend::extend;
 pub use fit::{Fits, Outcome};
 pub use matching::Facts;

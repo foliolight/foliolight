@@ -77,6 +77,12 @@ impl<'v> Item<'v> {
         self.value.get(name).is_some_and(|v| !v.is_null())
     }
 
+    /// Nothing was written there, as opposed to something with mistakes.
+    fn list_is_empty(&self, name: &str) -> bool {
+        let list = self.value.get(name).and_then(Value::as_array);
+        list.is_none_or(Vec::is_empty)
+    }
+
     fn text(&self, name: &'static str) -> Option<&'v str> {
         let value = self.get(name)?;
         if value.as_str().is_none() {
@@ -1048,7 +1054,7 @@ impl Reading {
             });
         } else if !own.is_empty() {
             view.fail("sections", "Put sections inside the pages.");
-        } else if pages.is_empty() {
+        } else if pages.is_empty() && view.list_is_empty("sections") {
             view.fail("sections", "A view needs at least one section.");
         }
         pages

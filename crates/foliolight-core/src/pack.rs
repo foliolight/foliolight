@@ -52,6 +52,13 @@ pub struct Pack {
     views: Vec<(String, Value)>,
 }
 
+impl Pack {
+    /// Its views as written, which another view may build on.
+    pub fn views(&self) -> impl Iterator<Item = &Value> {
+        self.views.iter().map(|v| &v.1)
+    }
+}
+
 fn mistake(at: impl Into<String>, message: impl Into<String>) -> Mistake {
     Mistake {
         at: at.into(),
@@ -219,33 +226,10 @@ impl Shelf {
         });
         let mine = own.iter().map(|(file, value)| (file, value, None));
         let all: Vec<_> = from_packs.chain(mine).collect();
-        let id_of = |value: &Value| {
-            let id = value.pointer("/metadata/id").and_then(Value::as_str);
-            id.map(str::to_owned)
-        };
         let mut views = Vec::new();
         for (file, value, pack) in &all {
-            let base = view::base_of(value).and_then(|base| {
-                let Some(base) = base else {
-                    return Ok(None);
-                };
-                let version = |v: &Value| {
-                    let text = v.pointer("/metadata/version")?.as_str()?;
-                    Version::parse(text).ok()
-                };
-                let fits = |v: &Value| {
-                    id_of(v).as_deref() == Some(&base.id)
-                        && version(v).is_some_and(|v| base.version.matches(&v))
-                };
-                let found = all.iter().map(|a| a.1).filter(|v| fits(v));
-                let found = found.max_by_key(|v| version(v));
-                let missing = || mistake("/extends", "The view this one builds on was not found.");
-                found.map(Some).ok_or_else(missing)
-            });
-            let whole = base.and_then(|base| match base {
-                Some(base) => view::extend(base, value),
-                None => Ok((*value).clone()),
-            });
+            let others: Vec<&Value> = all.iter().map(|a| a.1).collect();
+            let whole = view::whole(value, &others);
             let (view, mistakes) = match whole {
                 Ok(whole) => {
                     let (view, report) = view::parse(&whole);

@@ -11,6 +11,7 @@ pub mod folders;
 pub mod hashes;
 mod host;
 mod images;
+pub mod inspect;
 mod libraries;
 mod lookup;
 mod session;

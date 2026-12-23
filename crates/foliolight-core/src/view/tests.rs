@@ -326,3 +326,42 @@ fn names_become_words() {
         assert_eq!(humanize(name), words);
     }
 }
+
+#[test]
+fn an_author_is_told_where_each_problem_is() {
+    let text = "apiVersion: foliolight/view-schema/v1\n\
+        metadata: { id: a/b, version: 1.0.0 }\n\
+        colour: red\n\
+        sections:\n\
+        \x20 - id: main\n\
+        \x20   layout: fields\n\
+        \x20   source: /a\n\
+        \x20   fields:\n\
+        \x20     - { path: \"b[\", format: textual }\n";
+    let found = super::check("v.view.yaml", text.as_bytes(), &[]);
+    let places: Vec<_> = found
+        .errors
+        .iter()
+        .map(|p| (p.line, p.at.as_str()))
+        .collect();
+    assert!(
+        places.contains(&(9, "/sections/0/fields/0/path")),
+        "{found:#?}"
+    );
+    assert!(
+        places.contains(&(9, "/sections/0/fields/0/format")),
+        "{found:#?}"
+    );
+    assert!(found.errors.iter().all(|p| p.column > 1), "{found:#?}");
+    assert_eq!(found.warnings.len(), 1);
+    assert_eq!((found.warnings[0].line, found.warnings[0].column), (3, 9));
+
+    let broken = super::check("v.view.yaml", b"a: [1,\n", &[]);
+    assert_eq!(broken.errors.len(), 1, "{broken:#?}");
+    assert!(broken.errors[0].line > 0);
+
+    let alone = "apiVersion: foliolight/view-schema/v1\nextends: a/missing@^1\n";
+    let found = super::check("v.view.yaml", alone.as_bytes(), &[]);
+    assert_eq!(found.errors[0].at, "/extends");
+    assert_eq!(found.errors[0].line, 2);
+}
