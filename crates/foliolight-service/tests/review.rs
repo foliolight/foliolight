@@ -279,3 +279,53 @@ fn files_beyond_the_limit_do_not_keep_a_system_waiting() {
     app.call("reviewSkip", json!({"job": found["job"]}));
     assert_eq!(app.pending(), json!([]));
 }
+
+#[test]
+fn confirming_matches_leaves_an_undecided_near_miss_alone() {
+    // Both rows suggest the same view, and their names look alike.
+    let app = App::start(&[
+        ("Aster/VDR/vdr-2026-09.json", &report("valid.json")),
+        ("Aster/VDR/vdr-2026-10.json", &report("missing-field.json")),
+    ]);
+    let review = app.review();
+    app.call("reviewConfirm", json!({"job": review["job"]}));
+    assert_eq!(
+        app.bound("Aster/VDR/vdr-2026-09.json").1,
+        "vdr-2026-09.json"
+    );
+    assert_eq!(app.bound("Aster/VDR/vdr-2026-10.json").0, Value::Null);
+    app.call("reviewSkip", json!({"job": review["job"]}));
+    assert_eq!(app.bound("Aster/VDR/vdr-2026-10.json").0, Value::Null);
+}
+
+#[test]
+fn a_rule_for_a_name_does_not_reach_folders_below() {
+    let unknown: &[u8] = br#"{"note": "nothing known"}"#;
+    let app = App::start(&[
+        ("Aster/report.json", &report("valid.json")),
+        ("Aster/Other/report.json", unknown),
+        ("Cobalt/VDR/report.json", &report("valid.json")),
+        ("Cobalt/VDR/Archive/report.json", unknown),
+    ]);
+    let review = app.review();
+    app.call("reviewConfirm", json!({"job": review["job"]}));
+    assert_ne!(app.bound("Aster/report.json").0, Value::Null);
+    assert_eq!(app.bound("Aster/Other/report.json").0, Value::Null);
+    assert_ne!(app.bound("Cobalt/VDR/report.json").0, Value::Null);
+    assert_eq!(app.bound("Cobalt/VDR/Archive/report.json").0, Value::Null);
+}
+
+#[test]
+fn files_left_unchecked_are_not_bound() {
+    let app = App::start(&[]);
+    let valid = report("valid.json");
+    for n in 0..2000 {
+        app.put(&format!("Aster/VDR/vdr-{n:04}.json"), &valid);
+    }
+    app.put("Aster/VDR/vdr-9999.json", br#"{"note": "nothing known"}"#);
+    let review = app.review();
+    assert_eq!(review["left"], 1);
+    app.call("reviewConfirm", json!({"job": review["job"]}));
+    assert_ne!(app.bound("Aster/VDR/vdr-0000.json").0, Value::Null);
+    assert_eq!(app.bound("Aster/VDR/vdr-9999.json").0, Value::Null);
+}

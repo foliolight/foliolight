@@ -84,6 +84,9 @@ pub struct BindingMatch {
     pub document_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_glob: Option<String>,
+    /// Only files directly in `folder`, not in folders below it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub exact: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -542,6 +545,7 @@ mod tests {
                 folder: "SSP".into(),
                 document_type: None,
                 file_glob: None,
+                exact: false,
             },
             schema: "builtin:oscal/ssp".into(),
         });

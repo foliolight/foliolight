@@ -74,6 +74,8 @@ export function Viewer(props: {
   onChoose: (chosen: Chosen | null) => void
   /** A place to show in the outline. */
   outlinePlace: { address: string; ask: number } | null
+  /** A view was saved for this folder, or forgotten. */
+  onBound: () => void
 }) {
   const { opened, place, setTab, settings } = props
   const { status, problem } = opened
@@ -165,6 +167,7 @@ export function Viewer(props: {
     setBindProblem(null)
     try {
       await call('bindView', { session, view: to })
+      props.onBound()
       // Stopping keeps the view on screen for now.
       setPicked(to ?? wanted)
       setAgain((n) => n + 1)

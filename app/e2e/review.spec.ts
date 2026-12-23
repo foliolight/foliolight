@@ -50,6 +50,8 @@ test('a library just added is reviewed, and confirmed with one button', async ({
 
   await page.getByRole('button', { name: 'Confirm 2 matching files' }).click()
   await expect(vdr).toContainText('Using Vulnerability Detail Report')
+  // The button is gone, and the keyboard is still somewhere useful.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('BUTTON')
   // Nothing else was accepted along with it.
   await expect(decisions.getByRole('button', { name: /^Use this view/ })).toBeVisible()
   await decisions.getByRole('button', { name: /^Use this view/ }).click()
@@ -70,6 +72,7 @@ test('files can be read before reviewing, and the notice stays', async ({ app, p
   await page.getByRole('button', { name: 'Open library now' }).click()
   const notice = page.getByRole('button', { name: 'New system found. Review its files' })
   await expect(notice).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'New system found' })).toHaveCount(1)
   await app.open('Example', 'Notes', 'notes.json')
   await page.reload()
   await notice.click()

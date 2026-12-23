@@ -10,12 +10,12 @@
 use crate::libraries::{self, Place};
 use crate::viewing::{describe_findings, suit};
 use crate::{Answer, Failure, Service};
-use foliolight_core::Limits;
 use foliolight_core::config::{Binding, BindingMatch, Config};
 use foliolight_core::document::Document;
 use foliolight_core::library::{self, Entry, EntryKind};
 use foliolight_core::pack::Shelf;
 use foliolight_core::parsers::node::Flow;
+use foliolight_core::{Limits, ReadError, Reason as ReadReason};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,6 +26,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 const MAX_FILES: usize = 2000;
 /// Most systems, and folders that only hold systems, looked into.
 const MAX_SYSTEMS: usize = 1000;
+/// Most folders looked into below one folder of a system.
+const MAX_FOLDERS: usize = 2000;
 /// Names sent to the window for one row.
 const SHOWN_NAMES: usize = 3;
 
@@ -66,9 +68,19 @@ fn systems(place: &Place) -> Vec<Entry> {
 }
 
 /// The documents of a unit, until `each` says stop. Only names are read.
-fn documents(place: &Place, unit: &Unit, each: &mut dyn FnMut(Entry) -> Flow) {
+fn documents(
+    place: &Place,
+    unit: &Unit,
+    cancelled: &AtomicBool,
+    each: &mut dyn FnMut(Entry) -> Flow,
+) {
     let mut waiting = vec![unit.path.clone()];
+    let mut looked = 0;
     while let Some(folder) = waiting.pop() {
+        looked += 1;
+        if looked > MAX_FOLDERS || cancelled.load(Relaxed) {
+            return;
+        }
         let Ok(listing) = library::list(&place.root, &folder, &place.rules, &mut || Flow::Continue)
         else {
             continue;
@@ -90,9 +102,17 @@ fn documents(place: &Place, unit: &Unit, each: &mut dyn FnMut(Entry) -> Flow) {
 }
 
 /// Units not reviewed yet that hold a document without a chosen view.
-fn new_units(place: &Place, config: &Config, reviewed: &[String]) -> Vec<Unit> {
+fn new_units(
+    place: &Place,
+    config: &Config,
+    reviewed: &[String],
+    cancelled: &AtomicBool,
+) -> Vec<Unit> {
     let mut found = Vec::new();
     for system in systems(place) {
+        if cancelled.load(Relaxed) {
+            break;
+        }
         let unit = |path: String, folder: String| Unit {
             path,
             system: system.path.clone(),
@@ -113,7 +133,7 @@ fn new_units(place: &Place, config: &Config, reviewed: &[String]) -> Vec<Unit> {
                 continue;
             }
             let mut open = false;
-            documents(place, &unit, &mut |entry| {
+            documents(place, &unit, cancelled, &mut |entry| {
                 open = libraries::binding(config, place, &entry.path).is_none();
                 if open { Flow::Stop } else { Flow::Continue }
             });
@@ -128,7 +148,7 @@ fn new_units(place: &Place, config: &Config, reviewed: &[String]) -> Vec<Unit> {
 /// What the window says about systems with files to review.
 fn pending(place: &Place, config: &Config, reviewed: &[String]) -> Value {
     let mut by_system: BTreeMap<String, (String, Vec<String>)> = BTreeMap::new();
-    for unit in new_units(place, config, reviewed) {
+    for unit in new_units(place, config, reviewed, &AtomicBool::new(false)) {
         let entry = by_system.entry(unit.system).or_default();
         entry.0 = unit.system_name;
         entry.1.push(unit.folder);
@@ -206,15 +226,26 @@ fn check(
     let Ok(path) = place.resolve(&entry.path) else {
         return Some(unreadable());
     };
+    // It may have been sent to the cloud since it was listed.
+    if std::fs::metadata(&path).is_ok_and(|m| library::is_cloud_only(&m)) {
+        return Some(Checked::without(Status::Skipped, Some(Reason::CloudOnly)));
+    }
+    let failed = |e: ReadError| {
+        if e.reason == ReadReason::TooLarge {
+            Checked::without(Status::Skipped, Some(Reason::TooLarge))
+        } else {
+            unreadable()
+        }
+    };
     let document = match Document::open(&path, limits, &mut go_on) {
         Ok(Some(document)) => document,
         Ok(None) => return None,
-        Err(_) => return Some(unreadable()),
+        Err(e) => return Some(failed(e)),
     };
     match document.build_index(&mut go_on) {
         Ok(true) => {}
         Ok(false) => return None,
-        Err(_) => return Some(unreadable()),
+        Err(e) => return Some(failed(e)),
     }
     let (_, inside) = place.split(&entry.path);
     let folder = inside.rsplit_once('/').map_or("", |p| p.0);
@@ -265,12 +296,11 @@ impl Row {
         self.decided.is_none() && self.checked.status != Status::Skipped
     }
 
-    /// The view these files are, or would be, shown with.
+    /// The view chosen for these files.
     fn view(&self) -> Option<&str> {
         match &self.decided {
             Some(Decided::Used(view)) => Some(view),
-            Some(Decided::Skipped) => None,
-            None => self.checked.views.first().map(String::as_str),
+            Some(Decided::Skipped) | None => None,
         }
     }
 }
@@ -283,16 +313,25 @@ struct Progress {
     /// Files left out because there are too many.
     left: usize,
     rows: Vec<Row>,
+    units: Vec<Unit>,
+    /// Files that already have a view, which a new rule must not take over.
+    bound: Vec<Bound>,
     /// Units whose listed files have all been checked.
     complete: BTreeSet<usize>,
     /// Units with files left out, which no rule may cover as a whole.
     partial: BTreeSet<usize>,
 }
 
+struct Bound {
+    /// The folder the file is in, from the library root.
+    folder: String,
+    name: String,
+    view: String,
+}
+
 pub struct Job {
     id: u64,
     library: String,
-    units: Vec<Unit>,
     cancelled: AtomicBool,
     progress: Mutex<Progress>,
 }
@@ -306,20 +345,27 @@ impl Job {
         self.cancelled.store(true, Relaxed);
     }
 
-    fn run(&self, place: &Place, shelf: &Shelf, limits: &Limits, config: &Config) {
+    fn run(&self, place: &Place, shelf: &Shelf, config: &Config, reviewed: &[String]) {
+        let limits = &config.limits();
+        let units = new_units(place, config, reviewed, &self.cancelled);
+        let mut bound = Vec::new();
         let mut files: Vec<(usize, Entry)> = Vec::new();
         let mut left = 0;
         let mut partial = BTreeSet::new();
-        for (at, unit) in self.units.iter().enumerate() {
-            documents(place, unit, &mut |entry| {
+        for (at, unit) in units.iter().enumerate() {
+            documents(place, unit, &self.cancelled, &mut |entry| {
                 // A file with a chosen view needs no review.
-                if libraries::binding(config, place, &entry.path).is_none() {
-                    if files.len() < MAX_FILES {
-                        files.push((at, entry));
-                    } else {
-                        left += 1;
-                        partial.insert(at);
-                    }
+                if let Some(binding) = libraries::binding(config, place, &entry.path) {
+                    bound.push(Bound {
+                        folder: entry.path.rsplit_once('/').map_or("", |p| p.0).to_owned(),
+                        name: entry.name,
+                        view: binding.schema.clone(),
+                    });
+                } else if files.len() < MAX_FILES {
+                    files.push((at, entry));
+                } else {
+                    left += 1;
+                    partial.insert(at);
                 }
                 if self.cancelled.load(Relaxed) {
                     Flow::Stop
@@ -328,13 +374,15 @@ impl Job {
                 }
             });
         }
+        let mut unchecked = vec![0_usize; units.len()];
         {
             let mut progress = self.progress();
+            progress.units = units;
+            progress.bound = bound;
             progress.total = files.len();
             progress.left = left;
             progress.partial = partial;
         }
-        let mut unchecked = vec![0_usize; self.units.len()];
         for (unit, _) in &files {
             unchecked[*unit] += 1;
         }
@@ -384,7 +432,7 @@ impl Job {
             json!({"id": id, "name": name})
         };
         let rows = progress.rows.iter().enumerate().map(|(id, row)| {
-            let unit = &self.units[row.unit];
+            let unit = &progress.units[row.unit];
             let first = row.names.first().map_or("", String::as_str);
             json!({
                 "id": id,
@@ -433,19 +481,31 @@ fn pattern(name: &str) -> String {
     out
 }
 
-/// Which file names a choice applies to: `None` for every file of the folder,
-/// when nothing there would be shown otherwise. `others` are the names of the
-/// files at or below the folder that must not get this view.
-fn names_for(names: &[String], others: &[&str], whole_folder: bool) -> Vec<Option<String>> {
-    if whole_folder && others.is_empty() {
+/// How far a choice may reach beyond the files it was made for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    /// Just these names, as not everything there was checked.
+    Names,
+    /// Files named like these, which covers next month's.
+    Alike,
+    /// The folder, when nothing there would be shown otherwise.
+    Folder,
+}
+
+/// Which file names a choice applies to: `None` for every file of the folder.
+/// `others` are the names of the files that must not get this view.
+fn names_for(names: &[String], others: &[&str], reach: Reach) -> Vec<Option<String>> {
+    if reach == Reach::Folder && others.is_empty() {
         return vec![None];
     }
+    // `*` in a rule stands for any text, so such a name cannot be written down.
+    let names: Vec<&String> = names.iter().filter(|n| !n.contains('*')).collect();
     let patterns: BTreeSet<String> = names.iter().map(|n| pattern(n)).collect();
     let clash = patterns
         .iter()
         .any(|p| others.iter().any(|o| libraries::wildcard(p, o)));
-    if clash {
-        names.iter().cloned().map(Some).collect()
+    if clash || reach == Reach::Names {
+        names.into_iter().cloned().map(Some).collect()
     } else {
         patterns.into_iter().map(Some).collect()
     }
@@ -459,21 +519,33 @@ fn bindings(progress: &Progress, row: usize, view: &str, place: &Place) -> Vec<B
     let first = format!("{}/x", this.folder);
     let (system, inside) = place.split(&first);
     let folder = inside.rsplit_once('/').map_or("", |p| p.0);
+    let checked = progress.complete.contains(&this.unit) && !progress.partial.contains(&this.unit);
+    // A rule for the system folder itself would look like one for every folder.
+    let reach = match () {
+        () if !checked => Reach::Names,
+        () if folder.is_empty() => Reach::Alike,
+        () => Reach::Folder,
+    };
     let below = format!("{}/", this.folder);
-    let others: Vec<&str> = progress
-        .rows
-        .iter()
-        .enumerate()
-        .filter(|(i, r)| *i != row && r.view() != Some(view))
-        .filter(|(_, r)| r.folder == this.folder || r.folder.starts_with(&below))
-        .flat_map(|(_, r)| r.names.iter().map(String::as_str))
-        .collect();
-    // A rule for the system folder itself would reach every folder in it, and
-    // files not yet checked might be anything.
-    let whole = !folder.is_empty()
-        && progress.complete.contains(&this.unit)
-        && !progress.partial.contains(&this.unit);
-    names_for(&this.names, &others, whole)
+    // A rule for the whole folder also covers the folders below it.
+    let others = |whole: bool| -> Vec<&str> {
+        let reached = |f: &str| f == this.folder || (whole && f.starts_with(&below));
+        let rows = progress.rows.iter().enumerate();
+        let rows = rows
+            .filter(|(i, r)| *i != row && r.view() != Some(view) && reached(&r.folder))
+            .flat_map(|(_, r)| r.names.iter().map(String::as_str));
+        let bound = progress.bound.iter();
+        let bound = bound
+            .filter(|b| b.view != view && reached(&b.folder))
+            .map(|b| b.name.as_str());
+        rows.chain(bound).collect()
+    };
+    let reach = if reach == Reach::Folder && !others(true).is_empty() {
+        Reach::Alike
+    } else {
+        reach
+    };
+    names_for(&this.names, &others(reach == Reach::Folder), reach)
         .into_iter()
         .map(|file_glob| Binding {
             matches: BindingMatch {
@@ -481,6 +553,7 @@ fn bindings(progress: &Progress, row: usize, view: &str, place: &Place) -> Vec<B
                 csp: system.clone(),
                 folder: folder.to_owned(),
                 document_type: None,
+                exact: file_glob.is_some(),
                 file_glob,
             },
             schema: view.to_owned(),
@@ -574,7 +647,6 @@ impl Service {
         let job = Arc::new(Job {
             id: self.next.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             library: library.to_owned(),
-            units: new_units(&place, &config, &reviewed),
             cancelled: AtomicBool::new(false),
             progress: Mutex::new(Progress {
                 running: true,
@@ -589,7 +661,7 @@ impl Service {
         let worker = Arc::clone(&job);
         std::thread::Builder::new()
             .name("review".into())
-            .spawn(move || worker.run(&place, &shelf, &config.limits(), &config))?;
+            .spawn(move || worker.run(&place, &shelf, &config, &reviewed))?;
         Ok(json!({"job": job.id}))
     }
 
@@ -626,7 +698,7 @@ impl Service {
         }
         let library = config.libraries.iter_mut().find(|l| l.id == job.library);
         let library = library.ok_or_else(|| Failure::new("no-library"))?;
-        for (at, unit) in job.units.iter().enumerate() {
+        for (at, unit) in progress.units.iter().enumerate() {
             let settled = progress.complete.contains(&at)
                 && !progress
                     .rows
@@ -649,17 +721,23 @@ mod tests {
     fn a_choice_reaches_only_the_files_it_was_made_for() {
         assert_eq!(pattern("vdr-2026-10.json"), "vdr-*-*.json");
         let names = ["vdr-2026-09.json".to_owned(), "vdr-2026-10.json".to_owned()];
-        assert_eq!(names_for(&names, &[], true), [None]);
+        assert_eq!(names_for(&names, &[], Reach::Folder), [None]);
         let pattern = Some("vdr-*-*.json".to_owned());
         assert_eq!(
-            names_for(&names, &["notes.json"], true),
+            names_for(&names, &["notes.json"], Reach::Folder),
             std::slice::from_ref(&pattern)
         );
-        assert_eq!(names_for(&names, &[], false), [pattern]);
+        assert_eq!(names_for(&names, &[], Reach::Alike), [pattern]);
         // The pattern would take in the other file too, so the names are used.
         assert_eq!(
-            names_for(&names, &["vdr-1999-01.json"], true),
-            names.map(Some)
+            names_for(&names, &["vdr-1999-01.json"], Reach::Folder),
+            names.clone().map(Some)
+        );
+        assert_eq!(names_for(&names, &[], Reach::Names), names.map(Some));
+        let starred = ["a*.json".to_owned()];
+        assert_eq!(
+            names_for(&starred, &[], Reach::Names),
+            [] as [Option<String>; 0]
         );
     }
 }

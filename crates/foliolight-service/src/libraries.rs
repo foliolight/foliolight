@@ -252,7 +252,11 @@ pub fn binding<'c>(config: &'c Config, place: &Place, relative: &str) -> Option<
             let below = |rest: &str| rest.is_empty() || rest.starts_with('/');
             m.library == place.id
                 && m.csp == system
-                && (m.folder.is_empty() || folder.strip_prefix(&m.folder).is_some_and(below))
+                && if m.exact {
+                    folder == m.folder
+                } else {
+                    m.folder.is_empty() || folder.strip_prefix(&m.folder).is_some_and(below)
+                }
                 && m.document_type
                     .as_deref()
                     .is_none_or(|t| Some(t) == document_type)

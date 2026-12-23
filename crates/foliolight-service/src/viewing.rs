@@ -526,6 +526,8 @@ impl Service {
             csp,
             folder: folder.to_owned(),
             document_type: None,
+            // A file name, or the system folder itself, means just this folder.
+            exact: pattern.is_some() || folder.is_empty(),
             file_glob: pattern,
         };
         let mut state = self.state();

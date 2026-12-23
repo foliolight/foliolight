@@ -498,7 +498,7 @@ pub fn list(
         };
         let raw_name = entry.file_name();
         let name = raw_name.to_string_lossy().into_owned();
-        let (hidden, cloud_only) = attributes(&meta);
+        let (hidden, mut cloud_only) = attributes(&meta);
         if hidden || is_ignored(&name) {
             continue;
         }
@@ -517,6 +517,8 @@ pub fn list(
                 Ok(target) => {
                     link = false;
                     meta = target;
+                    // Reading the link reads the target.
+                    cloud_only = is_cloud_only(&meta);
                 }
                 Err(_) => {
                     listing.unreadable += 1;

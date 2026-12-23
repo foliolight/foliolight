@@ -119,6 +119,7 @@ function OpenDocument(props: {
   chosen: Chosen | null
   onChoose: (chosen: Chosen | null) => void
   outlinePlace: { address: string; ask: number } | null
+  onBound: () => void
 }) {
   const [asked, setAsked] = useState({ download: false, again: 0 })
   const opened = useSession(props.place, asked.download, asked.again)
@@ -181,10 +182,13 @@ export function App() {
   }, [ui])
 
   const currentId = current?.id ?? null
+  const lookedFor = useRef(0)
   const lookForNew = useCallback(async (library: string) => {
+    const ask = ++lookedFor.current
     try {
       const found = await call<Pending>('reviewPending', { library })
-      setPending({ library, found })
+      // A later look has the newer answer.
+      if (ask === lookedFor.current) setPending({ library, found })
       return found
     } catch {
       // The library panel says why the folder cannot be read.
@@ -290,8 +294,11 @@ export function App() {
     setReviewing(true)
     setDrawer(null)
   }
-  const notice = !inReview && pending && pending.library === currentId && (
-    <PendingNotice pending={pending.found} onReview={startReview} />
+  const notice = !inReview && (
+    <PendingNotice
+      pending={pending && pending.library === currentId ? pending.found : null}
+      onReview={startReview}
+    />
   )
 
   const toggle = useCallback(
@@ -492,6 +499,10 @@ export function App() {
             {!inReview && shown?.attachment && <Attachment key={`${shown.library}/${shown.path}`} place={shown} />}
             {!inReview && shown && !shown.attachment && (
               <OpenDocument
+                onBound={() => {
+                  setReview(null)
+                  reviewChanged()
+                }}
                 key={`${shown.library}/${shown.path}`}
                 place={shown}
                 libraryName={libraries.find((l) => l.id === shown.library)?.name ?? null}

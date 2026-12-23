@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type Ref } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { FailurePanel, Status, type Tone } from './parts'
 import { Differences } from './ViewChoice'
@@ -17,10 +17,9 @@ const STATUS: Record<ReviewRow['status'], { tone: Tone; word: string }> = {
 const files = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'file' : 'files'}`
 
 /** The quiet notice that leads to the review. */
-export function PendingNotice({ pending, onReview }: { pending: Pending; onReview: () => void }) {
-  const fresh = pending.systems.filter((s) => s.newSystem).length
-  const [first] = pending.systems
-  if (!first) return null
+export function PendingNotice(props: { pending: Pending | null; onReview: () => void }) {
+  const systems = props.pending?.systems ?? []
+  const fresh = systems.filter((s) => s.newSystem).length
   const found =
     fresh > 1
       ? `${fresh.toLocaleString()} new systems found. Review their files`
@@ -28,9 +27,17 @@ export function PendingNotice({ pending, onReview }: { pending: Pending; onRevie
         ? 'New system found. Review its files'
         : 'New folder found. Review its files'
   return (
-    <button type="button" className="button small pending-notice" onClick={onReview}>
-      {found}
-    </button>
+    <>
+      {/* In the page before there is anything to say, so it is announced. */}
+      <p className="sr-only" role="status">
+        {systems.length > 0 ? found : ''}
+      </p>
+      {systems.length > 0 && (
+        <button type="button" className="button small pending-notice" onClick={props.onReview}>
+          {found}
+        </button>
+      )}
+    </>
   )
 }
 
@@ -56,6 +63,7 @@ const option = (v: ReviewView) => (
 )
 
 function Choose(props: {
+  ref: Ref<HTMLSelectElement>
   label: string
   fitting: ReviewView[]
   all: ReviewView[]
@@ -67,7 +75,7 @@ function Choose(props: {
   return (
     <div className="view-choice">
       <label htmlFor={id}>{props.label}</label>
-      <select id={id} value={props.value} onChange={(event) => props.onChange(event.target.value)}>
+      <select id={id} ref={props.ref} value={props.value} onChange={(event) => props.onChange(event.target.value)}>
         {props.value === '' && <option value="">Choose a view</option>}
         {props.fitting.length > 0 && <optgroup label="Made for this kind of file">{props.fitting.map(option)}</optgroup>}
         <optgroup label={props.fitting.length > 0 ? 'Other views' : 'Views'}>
@@ -90,9 +98,13 @@ function Row(props: {
   const Heading = props.heading
   const [view, setView] = useState(row.views[0]?.id ?? '')
   const [changing, setChanging] = useState(false)
+  const select = useRef<HTMLSelectElement>(null)
+  useEffect(() => {
+    if (changing) select.current?.focus()
+  }, [changing])
   const { tone, word } = STATUS[row.status]
   const folder = row.folder || 'Files in the system folder'
-  const where = `${folder}, ${row.systemName}, ${word.toLowerCase()}`
+  const where = `${row.names[0] ?? ''} in ${folder}, ${row.systemName}, ${word.toLowerCase()}`
   const more = row.count - row.names.length
   const tied = row.status === 'looks-like' && row.views.length > 1
   const choosing = changing || tied
@@ -126,6 +138,7 @@ function Row(props: {
           <>
             {choosing && (
               <Choose
+                ref={select}
                 label="View"
                 fitting={row.views}
                 all={props.all}
@@ -204,6 +217,19 @@ export function ReviewFiles(props: {
 
   useEffect(() => heading.current?.focus(), [])
 
+  // The button just used may be gone, which would leave the keyboard nowhere.
+  const root = useRef<HTMLDivElement>(null)
+  const acted = useRef(false)
+  useEffect(() => {
+    if (!acted.current || !state || state.running) return
+    acted.current = false
+    if (document.activeElement && document.activeElement !== document.body) return
+    const next =
+      root.current?.querySelector<HTMLElement>('.review-row button') ??
+      root.current?.querySelector<HTMLElement>('.review-head .button.primary')
+    ;(next ?? heading.current)?.focus()
+  }, [state])
+
   useEffect(() => {
     let stopped = false
     let timer: number | undefined
@@ -241,14 +267,22 @@ export function ReviewFiles(props: {
       try {
         setProblem(null)
         await call(command, { job: round.job, ...args })
+        acted.current = true
         setRound((r) => ({ ...r, ask: r.ask + 1 }))
         onChanged()
+        return true
       } catch (error) {
         setProblem(asProblem(error))
+        return false
       }
     },
     [onChanged, round.job],
   )
+  const startAgain = () => {
+    setState(null)
+    setProblem(null)
+    setRound((r) => ({ job: null, ask: r.ask + 1 }))
+  }
 
   // Matches first, then what needs a decision. Folder order within each.
   const order = Object.keys(STATUS)
@@ -256,6 +290,8 @@ export function ReviewFiles(props: {
   const systems = [...new Map(rows.map((r) => [r.system, r.systemName]))]
   const several = systems.length > 1
   const running = !state || state.running
+  const stopped =
+    !!state && !state.running && state.cancelled && (state.total === 0 || state.checked < state.total)
   const open = rows.filter((r) => !r.decided && r.status !== 'skipped')
   const green = open.filter((r) => r.status === 'matches').reduce((sum, r) => sum + r.count, 0)
   const count = (status: ReviewRow['status']) =>
@@ -263,7 +299,7 @@ export function ReviewFiles(props: {
   const quarter = state && state.total > 0 ? Math.floor((state.checked / state.total) * 4) * 25 : 0
 
   return (
-    <div className="review">
+    <div className="review" ref={root}>
       <header className="review-head">
         <h1 tabIndex={-1} ref={heading}>
           {systems.length === 1 ? `Review files for ${systems[0]?.[1] ?? ''}` : `Review files in ${props.libraryName}`}
@@ -295,10 +331,12 @@ export function ReviewFiles(props: {
             </button>
           </div>
         )}
-        {state && !state.running && state.cancelled && state.checked < state.total && (
+        {stopped && (
           <p>
-            {`Stopped after ${state.checked.toLocaleString()} of ${files(state.total)}. `}
-            <button type="button" className="button small" onClick={() => setRound((r) => ({ job: null, ask: r.ask + 1 }))}>
+            {state.total > 0
+              ? `Stopped after ${state.checked.toLocaleString()} of ${files(state.total)}. `
+              : 'Stopped before any file was checked. '}
+            <button type="button" className="button small" onClick={startAgain}>
               Start again
             </button>
           </p>
@@ -326,7 +364,7 @@ export function ReviewFiles(props: {
             <button
               type="button"
               className="button primary"
-              onClick={() => void act('reviewSkip').then(props.onDone)}
+              onClick={() => void act('reviewSkip').then((done) => done && props.onDone())}
             >
               Done
             </button>
@@ -348,7 +386,7 @@ export function ReviewFiles(props: {
               .filter((r) => r.system === system)
               .map((row) => (
                 <Row
-                  key={row.id}
+                  key={`${state?.job}-${row.id}`}
                   row={row}
                   all={state?.views ?? []}
                   heading={several ? 'h3' : 'h2'}

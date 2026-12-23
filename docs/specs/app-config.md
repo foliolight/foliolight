@@ -74,6 +74,8 @@ ui:
 packs:
   dropFolders: []
 schemaBindings:                # "Use this view for this folder" (see opening-files spec)
+  # match.exact: true limits a rule to files directly in match.folder. The app
+  # sets it on rules for file names and for the system folder.
   - match: { library: main, csp: "Aster Example Cloud", documentType: SSP }
     schema: builtin:oscal/ssp
   - match: { library: main, csp: "Cobalt Example Systems", documentType: VulnReports, fileGlob: "*-detail-*.json" }
