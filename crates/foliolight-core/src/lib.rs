@@ -6,6 +6,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
+pub mod comments;
 pub mod condition;
 pub mod config;
 pub mod dataset;

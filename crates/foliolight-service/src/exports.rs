@@ -4,13 +4,14 @@
 //! Saving a table or the numbers of a chart as CSV or XLSX. Where to save
 //! always comes from the save dialog, never from the window.
 
+use crate::comment_calls::Sharing;
 use crate::failure::{Answer, Failure};
 use crate::libraries::LOOSE;
 use crate::session::{FIRST_WAIT, Session};
 use crate::tables::unknown;
 use crate::viewing::{RowsAsked, find_dataset, find_section, find_view, select, waiting};
 use crate::{Service, plain_path, read};
-use foliolight_core::config::write_through;
+use foliolight_core::config::{write_through, write_whole};
 use foliolight_core::dataset::{Cell, FieldType, Table};
 use foliolight_core::dates::from_day_number;
 use foliolight_core::export::{Kind, Value as Out, Written, csv, file_name, xlsx};
@@ -87,7 +88,7 @@ enum Content {
 }
 
 /// Everything needed to write one file, except where.
-struct Plan {
+pub struct Plan {
     session: Arc<Session>,
     kind: Kind,
     name: String,
@@ -100,8 +101,14 @@ struct Plan {
 /// A file about to be written, waiting for the user to agree to its folder.
 pub struct Pending {
     id: u64,
-    plan: Plan,
+    work: Work,
     path: PathBuf,
+}
+
+/// What is written.
+pub enum Work {
+    Table(Box<Plan>),
+    Comments(Box<Sharing>),
 }
 
 #[derive(Default)]
@@ -109,6 +116,8 @@ pub struct Job {
     path: PathBuf,
     total: usize,
     written: AtomicUsize,
+    /// Folders with comments that could not be read.
+    unread: AtomicUsize,
     stop: AtomicBool,
     done: Mutex<Option<Answer<Written>>>,
     ready: Condvar,
@@ -334,6 +343,44 @@ impl Plan {
     }
 }
 
+impl Work {
+    fn ending(&self) -> &'static str {
+        match self {
+            Self::Table(plan) => plan.kind.extension(),
+            Self::Comments(sharing) => sharing.ending(),
+        }
+    }
+
+    fn total(&self) -> usize {
+        match self {
+            Self::Table(plan) => plan.total(),
+            // Known once they are collected.
+            Self::Comments(_) => 0,
+        }
+    }
+
+    fn write(&self, job: &Job) -> Answer<Written> {
+        match self {
+            Self::Table(plan) => plan.write(job).map_err(|e| failed(&e)),
+            Self::Comments(sharing) => {
+                let (bytes, rows, unread) = sharing.collect(&|| job.stop.load(Relaxed))?;
+                write_whole(&job.path, &bytes).map_err(|e| failed(&e))?;
+                job.unread.store(unread, Relaxed);
+                Ok(Written { rows, shortened: 0 })
+            }
+        }
+    }
+}
+
+fn failed(error: &io::Error) -> Failure {
+    match error.kind() {
+        io::ErrorKind::Interrupted => Failure::new("cancelled"),
+        io::ErrorKind::PermissionDenied => Failure::new("export-denied"),
+        io::ErrorKind::StorageFull => Failure::new("export-full"),
+        kind => Failure::with("export-failed", kind.to_string()),
+    }
+}
+
 /// How every description file begins.
 const ABOUT_HEAD: &str = "\u{feff}About this export";
 
@@ -484,12 +531,12 @@ impl Service {
             asked.name.clone()
         };
         let filter: String = asked.short.chars().take(40).collect();
-        let suggested = file_name(&[stem, document_type.unwrap_or(""), &name, &filter], kind);
+        let suggested = file_name(
+            &[stem, document_type.unwrap_or(""), &name, &filter],
+            kind.extension(),
+        );
 
-        let last = self.state().export_folder.clone();
-        let last = last.filter(|f| settings.start_folder == "last-used" && f.is_dir());
-        let start = last.or_else(|| self.host.downloads());
-        let Some(chosen) = self.host.choose_save(&suggested, start.as_deref()) else {
+        let Some(chosen) = self.ask_where(&suggested) else {
             return Ok(json!({"cancelled": true}));
         };
         let plan = Plan {
@@ -501,9 +548,25 @@ impl Service {
             about_file: asked.about && kind == Kind::Csv,
             about,
         };
-        let (path, inside_library) = self.check_target(&chosen, &plan)?;
+        self.save_as(&chosen, Work::Table(Box::new(plan)))
+    }
+
+    pub(crate) fn ask_where(&self, suggested: &str) -> Option<PathBuf> {
+        let (last, start) = {
+            let state = self.state();
+            let start = state.settings.config.export.start_folder.clone();
+            (state.export_folder.clone(), start)
+        };
+        let last = last.filter(|f| start == "last-used" && f.is_dir());
+        let start = last.or_else(|| self.host.downloads());
+        self.host.choose_save(suggested, start.as_deref())
+    }
+
+    /// Start writing, or ask first when the place is inside a library.
+    pub(crate) fn save_as(&self, chosen: &Path, work: Work) -> Answer<Value> {
+        let (path, inside_library) = self.check_target(chosen, &work)?;
         let id = self.next.fetch_add(1, Relaxed);
-        let pending = Pending { id, plan, path };
+        let pending = Pending { id, work, path };
         if inside_library {
             let path = plain_path(pending.path.clone());
             self.state().pending = Some(pending);
@@ -514,10 +577,10 @@ impl Service {
 
     /// The full path to write, and whether it is inside a library. Package
     /// files are never replaced.
-    fn check_target(&self, chosen: &Path, plan: &Plan) -> Answer<(PathBuf, bool)> {
+    fn check_target(&self, chosen: &Path, work: &Work) -> Answer<(PathBuf, bool)> {
         let bad = || Failure::new("export-place");
         let mut name: OsString = chosen.file_name().ok_or_else(bad)?.to_owned();
-        let ending = plan.kind.extension();
+        let ending = work.ending();
         let has_ending = chosen
             .extension()
             .is_some_and(|e| e.eq_ignore_ascii_case(ending));
@@ -540,7 +603,8 @@ impl Service {
             .filter_map(|r| r.canonicalize().ok())
             .any(|r| folder.starts_with(r));
         let about = about_path(&path);
-        let targets = [Some(&path), plan.about_file.then_some(&about)];
+        let with_about = matches!(work, Work::Table(plan) if plan.about_file);
+        let targets = [Some(&path), with_about.then_some(&about)];
         for target in targets.into_iter().flatten() {
             let real = target.canonicalize().ok();
             let is_open = |p: &PathBuf| p.canonicalize().ok() == real;
@@ -563,10 +627,10 @@ impl Service {
     }
 
     fn start_export(&self, pending: Pending) -> Answer<Value> {
-        let Pending { id, plan, path } = pending;
+        let Pending { id, work, path } = pending;
         let job = Arc::new(Job {
             path,
-            total: plan.total(),
+            total: work.total(),
             ..Job::default()
         });
         {
@@ -579,12 +643,7 @@ impl Service {
         std::thread::Builder::new()
             .name("export".into())
             .spawn(move || {
-                let result = plan.write(&worker).map_err(|error| match error.kind() {
-                    io::ErrorKind::Interrupted => Failure::new("cancelled"),
-                    io::ErrorKind::PermissionDenied => Failure::new("export-denied"),
-                    io::ErrorKind::StorageFull => Failure::new("export-full"),
-                    kind => Failure::with("export-failed", kind.to_string()),
-                });
+                let result = work.write(&worker);
                 *lock(&worker.done) = Some(result);
                 worker.ready.notify_all();
             })?;
@@ -607,6 +666,7 @@ impl Service {
                 "rows": written.rows,
                 "total": job.total,
                 "shortened": written.shortened,
+                "unread": job.unread.load(Relaxed),
                 "path": plain_path(job.path.clone()),
             })),
         }

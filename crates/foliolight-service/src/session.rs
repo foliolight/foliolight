@@ -5,6 +5,7 @@
 //! thread, so the first page never waits for them.
 
 use crate::builder::DRAFT;
+use crate::comments::Resolutions;
 use crate::failure::{Answer, Failure};
 use crate::lookup::Lookups;
 use crate::tables::Records;
@@ -58,6 +59,8 @@ pub struct Session {
     draft: Mutex<Option<Arc<Shelf>>>,
     /// Identifiers already searched for.
     pub lookups: Mutex<Lookups>,
+    /// Where the comments are in this file.
+    pub resolutions: Mutex<Resolutions>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -86,6 +89,7 @@ impl Session {
             records: Mutex::default(),
             draft: Mutex::default(),
             lookups: Mutex::default(),
+            resolutions: Mutex::default(),
         });
         let worker = Arc::clone(&session);
         std::thread::Builder::new()

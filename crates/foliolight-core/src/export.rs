@@ -412,7 +412,7 @@ fn write_book(
 
 /// A file name every Windows computer accepts, made from its parts. The first
 /// part is shortened in the middle when the whole would be too long.
-pub fn file_name(parts: &[&str], kind: Kind) -> String {
+pub fn file_name(parts: &[&str], ending: &str) -> String {
     let clean = |text: &str| {
         let mut out = String::new();
         for c in text.chars() {
@@ -432,7 +432,7 @@ pub fn file_name(parts: &[&str], kind: Kind) -> String {
         .map(|p| clean(p))
         .filter(|p| !p.is_empty())
         .collect();
-    let ending = format!(".{}", kind.extension());
+    let ending = format!(".{ending}");
     let length = |parts: &[String]| parts.join(" - ").chars().count() + ending.len();
     for i in 0..parts.len() {
         let over = length(&parts).saturating_sub(MAX_NAME);
@@ -634,7 +634,7 @@ mod tests {
         for case in cases["cases"].as_array().unwrap() {
             let source = case["source"].as_str().unwrap();
             for parts in [vec![source], vec![source, "SSP", "Open: records"]] {
-                let name = file_name(&parts, Kind::Xlsx);
+                let name = file_name(&parts, "xlsx");
                 assert!(name.chars().count() <= MAX_NAME, "{name}");
                 assert!(
                     !name.contains(['<', '>', ':', '"', '/', '\\', '|', '?', '*']),
@@ -649,16 +649,13 @@ mod tests {
             }
         }
         assert_eq!(
-            file_name(
-                &["vuln-2026-10", "VulnReports", "Open", "IRV+LEV"],
-                Kind::Csv
-            ),
+            file_name(&["vuln-2026-10", "VulnReports", "Open", "IRV+LEV"], "csv"),
             "vuln-2026-10 - VulnReports - Open - IRV+LEV.csv"
         );
-        assert_eq!(file_name(&["CON"], Kind::Csv), "_CON.csv");
-        assert_eq!(file_name(&["com1.x"], Kind::Csv), "_com1.x.csv");
-        assert_eq!(file_name(&["***"], Kind::Csv), "Foliolight export.csv");
-        let long = file_name(&[&"a".repeat(300), "SSP", "Controls"], Kind::Csv);
+        assert_eq!(file_name(&["CON"], "csv"), "_CON.csv");
+        assert_eq!(file_name(&["com1.x"], "csv"), "_com1.x.csv");
+        assert_eq!(file_name(&["***"], "csv"), "Foliolight export.csv");
+        let long = file_name(&[&"a".repeat(300), "SSP", "Controls"], "csv");
         assert!(
             long.contains("...") && long.ends_with(" - SSP - Controls.csv"),
             "{long}"

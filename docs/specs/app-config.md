@@ -66,6 +66,7 @@ limits:
 comments:
   author: ""                   # asked on first comment (ASSUMPTION A-09)
   storeExcerpts: true
+  noticed: []                  # libraries where the note about who can read comments was shown
 ui:
   theme: system                # system | light | dark
   textScale: 100               # percent, 90 to 160 in steps of 10; separate from Ctrl+Plus zoom

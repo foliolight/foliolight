@@ -1,0 +1,526 @@
+// SPDX-FileCopyrightText: The Foliolight Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! What a comment is attached to, and where that is in a document.
+
+use super::fingerprint::{excerpt, fingerprint};
+use crate::ReadError;
+use crate::document::{Document, Format, Node};
+use crate::fpath::Path as FPath;
+use crate::parsers::node::{self, Flow};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+use std::collections::HashMap;
+use std::time::Duration;
+
+const LOOK: usize = 50;
+const TIME: Duration = Duration::from_millis(500);
+/// Neighbours looked at when an item without an identity has moved.
+const NEAR: usize = 2000;
+/// Items remembered by key. More than any real document has.
+const MAX_KEYS: usize = 1_000_000;
+/// Sorts of items looked for in one document. A comments file from someone
+/// else could otherwise ask for a new pass through the document each time.
+const MAX_INDEXES: usize = 100;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Kind {
+    OscalControlId,
+    OscalUuid,
+    /// A value a view uses to tell records apart.
+    SchemaKey,
+    /// A position in JSON, YAML or CSV.
+    JsonPointer,
+    /// A position in XML, as `/name[index]` for each element on the way.
+    XmlPath,
+    /// The document as a whole.
+    File,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Anchor {
+    pub kind: Kind,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub value: String,
+    /// Where items of this sort are. For OSCAL these are the names on the way,
+    /// the same for every format. For a view it is the path of its records.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub source: String,
+    /// The field that holds `value`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key: String,
+    /// The way from the item to the exact place.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub inside: String,
+    /// The position at the time, for when the identity is gone.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fallback: String,
+    #[serde(flatten)]
+    pub more: Map<String, Value>,
+}
+
+impl Anchor {
+    fn new(kind: Kind) -> Self {
+        Self {
+            kind,
+            value: String::new(),
+            source: String::new(),
+            key: String::new(),
+            inside: String::new(),
+            fallback: String::new(),
+            more: Map::new(),
+        }
+    }
+
+    pub fn file() -> Self {
+        Self::new(Kind::File)
+    }
+}
+
+/// Records of a view that have a key.
+#[derive(Debug, Clone, Copy)]
+pub struct Keyed<'a> {
+    pub source: &'a FPath,
+    pub key: &'a FPath,
+}
+
+/// What is needed to attach a comment to a place.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Made {
+    pub anchor: Anchor,
+    pub fingerprint: Option<String>,
+    pub excerpt: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    Attached,
+    /// The same content at another position.
+    Relocated,
+    /// Found, and it says something else now.
+    Changed,
+    Orphaned,
+}
+
+impl State {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Attached => "attached",
+            Self::Relocated => "relocated",
+            Self::Changed => "changed",
+            Self::Orphaned => "orphaned",
+        }
+    }
+}
+
+type Way = Vec<(u64, Node)>;
+
+#[derive(Debug, Clone)]
+pub struct Resolved {
+    pub state: State,
+    /// The nodes on the way to the place. Empty for the whole document, and
+    /// when the place was not found.
+    pub way: Way,
+    /// What the place says now, if that is not what it said.
+    pub now: Option<String>,
+}
+
+/// An XML name without its prefix.
+fn local(node: &Node) -> &str {
+    let name = node.name.as_deref().unwrap_or_default();
+    if node.kind == node::Kind::Element {
+        name.rsplit(':').next().unwrap_or(name)
+    } else {
+        name
+    }
+}
+
+/// OSCAL names lists in JSON with the plural of the name in XML.
+fn singular(name: &str) -> String {
+    match name.strip_suffix("ies") {
+        Some(stem) => format!("{stem}y"),
+        None => name.strip_suffix('s').unwrap_or(name).to_owned(),
+    }
+}
+
+/// The names on the way to an OSCAL item, the same in every format.
+fn names(way: &[(u64, Node)]) -> String {
+    let mut out = String::new();
+    for (i, (_, node)) in way.iter().enumerate() {
+        let name = local(node);
+        if name.is_empty() {
+            continue;
+        }
+        let in_list = node.kind == node::Kind::Array && i + 1 < way.len();
+        out.push('/');
+        out.push_str(&if in_list {
+            singular(name)
+        } else {
+            name.to_owned()
+        });
+    }
+    out
+}
+
+/// The path of these items in this document, or `None` if it has none.
+fn concrete(document: &Document, source: &str) -> Result<Option<String>, ReadError> {
+    let names: Vec<&str> = source.split('/').skip(1).collect();
+    let root = document.root()?;
+    let mut path = String::new();
+    let found = if document.format == Format::Xml {
+        if names.first() != Some(&local(&root)) {
+            return Ok(None);
+        }
+        path = format!("/{}", root.name.as_deref().unwrap_or_default());
+        lead(document, &root, &names[1..], &mut path)?
+    } else {
+        lead(document, &root, &names, &mut path)?
+    };
+    Ok(found.then_some(path))
+}
+
+fn lead(
+    document: &Document,
+    node: &Node,
+    names: &[&str],
+    path: &mut String,
+) -> Result<bool, ReadError> {
+    let Some((first, rest)) = names.split_first() else {
+        return Ok(true);
+    };
+    let length = path.len();
+    for child in document.children(node.at, 0, LOOK * 4, TIME)?.items {
+        let name = child.name.as_deref().unwrap_or_default();
+        let list = child.kind == node::Kind::Array && singular(name) == *first;
+        if !list && local(&child) != *first {
+            continue;
+        }
+        path.push('/');
+        path.push_str(name);
+        let inner = if list {
+            path.push_str("/*");
+            document.children(child.at, 0, LOOK, TIME)?.items
+        } else {
+            vec![child]
+        };
+        // The first of them may not have what the others have.
+        for item in inner {
+            if lead(document, &item, rest, path)? {
+                return Ok(true);
+            }
+        }
+        path.truncate(length);
+    }
+    Ok(false)
+}
+
+/// The value of a field directly in a node.
+fn field(document: &Document, node: &Node, name: &str) -> Result<Option<String>, ReadError> {
+    if let Some((_, value)) = node.attributes.iter().find(|(n, _)| n == name) {
+        return Ok(Some(value.clone()));
+    }
+    if node.kind != node::Kind::Object {
+        return Ok(None);
+    }
+    let page = document.children(node.at, 0, LOOK, TIME)?;
+    let found = page.items.into_iter().find(|n| local(n) == name);
+    Ok(found.filter(|n| !n.shortened).and_then(|n| n.preview))
+}
+
+/// Which field says who an OSCAL item is.
+fn oscal_key(
+    document: &Document,
+    way: &[(u64, Node)],
+) -> Result<Option<(Kind, &'static str, String)>, ReadError> {
+    let Some((_, node)) = way.last() else {
+        return Ok(None);
+    };
+    if let Some(id) = field(document, node, "control-id")? {
+        return Ok(Some((Kind::OscalControlId, "control-id", id)));
+    }
+    let list = |n: &Node| n.kind == node::Kind::Array && local(n) == "controls";
+    let above = way.len().checked_sub(2).and_then(|i| way.get(i));
+    if (local(node) == "control" || above.is_some_and(|(_, n)| list(n)))
+        && let Some(id) = field(document, node, "id")?
+    {
+        return Ok(Some((Kind::OscalControlId, "id", id)));
+    }
+    let uuid = field(document, node, "uuid")?;
+    Ok(uuid.map(|id| (Kind::OscalUuid, "uuid", id)))
+}
+
+/// The address of the last node on the way. Steps are escaped already.
+pub fn pointer(way: &[(u64, Node)]) -> String {
+    let steps = way.iter().filter(|(_, n)| !n.step.is_empty());
+    steps.map(|(_, n)| format!("/{}", n.step)).collect()
+}
+
+/// Attach a comment to the place at `address`, by the best identity there is.
+/// `None` when there is no such place.
+///
+/// # Errors
+/// When the file cannot be read, or the part is too large to compare later.
+pub fn make(
+    finder: &mut Finder<'_>,
+    oscal: bool,
+    keyed: &[Keyed<'_>],
+    address: &str,
+) -> Result<Option<Made>, ReadError> {
+    let document = finder.document;
+    let way = document.find_way(address)?;
+    let Some((_, node)) = way.last() else {
+        return Ok(None);
+    };
+    let Some(tree) = document.tree(node.at)? else {
+        return Ok(None);
+    };
+    let xml = document.format == Format::Xml;
+    let place = pointer(&way);
+    let mut anchor = Anchor::new(if xml {
+        Kind::XmlPath
+    } else {
+        Kind::JsonPointer
+    });
+    anchor.value.clone_from(&place);
+    // From the place outwards. The document's own uuid is new in each
+    // version, so the outermost items do not count.
+    let outermost = if xml { 1 } else { 2 };
+    for end in (outermost + 1..=way.len()).rev() {
+        let found = if oscal {
+            oscal_key(document, &way[..end])?
+                .map(|(kind, key, value)| (kind, names(&way[..end]), key.to_owned(), value))
+        } else {
+            None
+        };
+        let Some((kind, source, key, value)) = found else {
+            continue;
+        };
+        anchor = Anchor {
+            value,
+            source,
+            key,
+            inside: pointer(&way[end..]),
+            fallback: place.clone(),
+            ..Anchor::new(kind)
+        };
+        break;
+    }
+    if anchor.source.is_empty() {
+        for records in keyed {
+            let (source, key) = (records.source.as_str(), records.key.as_str());
+            let known = finder.index(source, key)?;
+            let hit = known.iter().find_map(|(value, places)| {
+                let is_one = |n: &Node| places.iter().any(|p| starts(document, n, p.0, p.1));
+                let end = way.iter().position(|(_, n)| is_one(n))?;
+                // A key that is used twice does not say which one is meant.
+                (places.len() == 1).then(|| (value.clone(), end + 1))
+            });
+            if let Some((value, end)) = hit {
+                anchor = Anchor {
+                    value,
+                    source: source.to_owned(),
+                    key: key.to_owned(),
+                    inside: pointer(&way[end..]),
+                    fallback: place,
+                    ..Anchor::new(Kind::SchemaKey)
+                };
+                break;
+            }
+        }
+    }
+    Ok(Some(Made {
+        anchor,
+        fingerprint: Some(fingerprint(&tree)),
+        excerpt: Some(excerpt(&tree)).filter(|t| !t.is_empty()),
+    }))
+}
+
+/// Whether a record read from this place is this node.
+fn starts(document: &Document, node: &Node, start: u64, line: u64) -> bool {
+    if document.format == Format::Csv {
+        // Rows are known by their line. The first two nodes are not rows.
+        return node.at.id > 1 && node.at.line == line;
+    }
+    node.start == start && node.at.line == line
+}
+
+/// Where each key is: the start and the line of its records.
+type Index = HashMap<String, Vec<(u64, u64)>>;
+
+/// Finds places in one document. What was read is kept for the next comment.
+pub struct Finder<'d> {
+    document: &'d Document,
+    indexes: HashMap<(String, String), Index>,
+}
+
+impl<'d> Finder<'d> {
+    pub fn new(document: &'d Document) -> Self {
+        Self {
+            document,
+            indexes: HashMap::new(),
+        }
+    }
+
+    fn index(&mut self, source: &str, key: &str) -> Result<&Index, ReadError> {
+        let name = (source.to_owned(), key.to_owned());
+        if !self.indexes.contains_key(&name) {
+            let mut index = Index::new();
+            // A path this version cannot read finds nothing.
+            if self.indexes.len() < MAX_INDEXES
+                && let (Ok(from), Ok(field)) = (FPath::parse(source), FPath::parse(key))
+            {
+                let mut count = 0;
+                self.document.records(&from, &mut |tree| {
+                    let value = field.select(&tree).first().and_then(|t| t.scalar());
+                    if let Some(value) = value.filter(|v| !v.is_empty() && v.len() <= 1000) {
+                        index
+                            .entry(value)
+                            .or_default()
+                            .push((tree.start, tree.line));
+                    }
+                    count += 1;
+                    if count < MAX_KEYS {
+                        Flow::Continue
+                    } else {
+                        Flow::Stop
+                    }
+                })?;
+            }
+            self.indexes.insert(name.clone(), index);
+        }
+        Ok(self.indexes.entry(name).or_default())
+    }
+
+    /// Every item with this identity, or nothing.
+    fn items(&mut self, anchor: &Anchor) -> Result<Vec<Way>, ReadError> {
+        let (source, key) = match anchor.kind {
+            Kind::SchemaKey => (Some(anchor.source.clone()), anchor.key.clone()),
+            Kind::OscalControlId | Kind::OscalUuid => {
+                let xml = self.document.format == Format::Xml;
+                let sign = if xml { "@" } else { "" };
+                let source = concrete(self.document, &anchor.source)?;
+                (source, format!("{sign}{}", anchor.key))
+            }
+            _ => (None, String::new()),
+        };
+        let Some(source) = source else {
+            return Ok(Vec::new());
+        };
+        let places = self.index(&source, &key)?.get(&anchor.value).cloned();
+        let mut found = Vec::new();
+        for (start, line) in places.unwrap_or_default().into_iter().take(LOOK) {
+            let mut way = self.document.locate(start, line)?;
+            // The way may go on into the item, whose start it can share.
+            let item = way
+                .iter()
+                .position(|(_, n)| starts(self.document, n, start, line));
+            if let Some(end) = item {
+                way.truncate(end + 1);
+                found.push(way);
+            }
+        }
+        Ok(found)
+    }
+
+    fn print(&self, way: &[(u64, Node)]) -> Result<Option<(String, String)>, ReadError> {
+        let Some((_, node)) = way.last() else {
+            return Ok(None);
+        };
+        let tree = self.document.tree(node.at)?;
+        Ok(tree.map(|t| (fingerprint(&t), excerpt(&t))))
+    }
+
+    /// Where a comment belongs in this document.
+    ///
+    /// # Errors
+    /// When the file cannot be read as far as is needed to say.
+    pub fn resolve(
+        &mut self,
+        anchor: &Anchor,
+        expected: Option<&str>,
+    ) -> Result<Resolved, ReadError> {
+        let done = |state, way, now| Resolved { state, way, now };
+        if anchor.kind == Kind::File {
+            return Ok(done(State::Attached, Vec::new(), None));
+        }
+        let positional = matches!(anchor.kind, Kind::JsonPointer | Kind::XmlPath);
+        let mut changed = None;
+        let candidates = if positional {
+            vec![self.document.find_way(&anchor.value)?]
+        } else {
+            self.items(anchor)?
+        };
+        for item in candidates {
+            if item.is_empty() {
+                continue;
+            }
+            let place = if anchor.inside.is_empty() {
+                item
+            } else {
+                let exact = pointer(&item) + &anchor.inside;
+                let exact = self.document.find_way(&exact)?;
+                // The item is there and the part of it is not.
+                if exact.is_empty() { item } else { exact }
+            };
+            let Some((print, now)) = self.print(&place)? else {
+                continue;
+            };
+            if expected.is_none_or(|e| e == print) {
+                return Ok(done(State::Attached, place, None));
+            }
+            changed.get_or_insert((place, now));
+        }
+        // By content: at the old position, or near it.
+        let old = if positional {
+            &anchor.value
+        } else {
+            &anchor.fallback
+        };
+        if let Some(expected) = expected
+            && let Some(way) = self.moved(old, expected, positional)?
+        {
+            return Ok(done(State::Relocated, way, None));
+        }
+        Ok(match changed {
+            Some((way, now)) => done(State::Changed, way, Some(now)),
+            None => done(State::Orphaned, Vec::new(), None),
+        })
+    }
+
+    fn moved(&self, old: &str, expected: &str, near: bool) -> Result<Option<Way>, ReadError> {
+        if old.is_empty() {
+            return Ok(None);
+        }
+        let same = |way: &Way| -> Result<bool, ReadError> {
+            Ok(self.print(way)?.is_some_and(|(print, _)| print == expected))
+        };
+        let way = self.document.find_way(old)?;
+        if !way.is_empty() && same(&way)? {
+            return Ok(Some(way));
+        }
+        if !near {
+            return Ok(None);
+        }
+        // An item was put in or taken out before it.
+        let parent = self
+            .document
+            .find_way(old.rsplit_once('/').map_or("", |(p, _)| p))?;
+        let Some((_, list)) = parent.last() else {
+            return Ok(None);
+        };
+        if !matches!(list.kind, node::Kind::Array | node::Kind::Element) {
+            return Ok(None);
+        }
+        let page = self.document.children(list.at, 0, NEAR, TIME)?;
+        for (index, child) in (0..).zip(page.items) {
+            let mut way = parent.clone();
+            way.push((index, child));
+            // One that is too large to read is not the one.
+            if same(&way).unwrap_or(false) {
+                return Ok(Some(way));
+            }
+        }
+        Ok(None)
+    }
+}

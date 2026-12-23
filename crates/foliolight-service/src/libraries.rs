@@ -139,7 +139,7 @@ fn basis(basis: Basis) -> &'static str {
 }
 
 /// Whether a type is about one document over time. "Other" is a mix.
-fn has_versions(document_type: Option<&str>) -> bool {
+pub fn has_versions(document_type: Option<&str>) -> bool {
     document_type.is_some_and(|t| t != "Other")
 }
 

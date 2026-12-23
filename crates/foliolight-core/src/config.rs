@@ -144,6 +144,8 @@ pub struct FileLimits {
 pub struct Comments {
     pub author: String,
     pub store_excerpts: bool,
+    /// Libraries where the user was told who can read comments.
+    pub noticed: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -237,6 +239,7 @@ impl Default for Config {
             comments: Comments {
                 author: String::new(),
                 store_excerpts: true,
+                noticed: Vec::new(),
             },
             ui: Ui {
                 theme: Theme::System,

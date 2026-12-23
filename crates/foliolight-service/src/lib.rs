@@ -6,6 +6,8 @@
 //! the interface exercise the real code.
 
 mod builder;
+mod comment_calls;
+pub mod comments;
 mod exports;
 mod failure;
 pub mod folders;
@@ -86,7 +88,9 @@ pub struct Service {
     host: Arc<dyn Host>,
     folders: Folders,
     state: Mutex<State>,
-    dates: Dates,
+    dates: Arc<Dates>,
+    /// Held while a comments file is changed.
+    writing: Mutex<()>,
     next: AtomicU64,
 }
 
@@ -153,7 +157,8 @@ impl Service {
                 export_folder: None,
                 review: None,
             }),
-            dates: Dates::default(),
+            dates: Arc::default(),
+            writing: Mutex::default(),
             next: AtomicU64::new(1),
         }
     }
@@ -249,6 +254,8 @@ impl Service {
             "export" | "exportAnyway" | "exportStatus" | "exportCancel" | "exportReveal" => {
                 self.export_call(command, args)
             }
+            "comments" | "commentStart" | "commentAdd" | "commentEdit" | "commentConfirm"
+            | "commentMove" | "commentDelete" | "commentExport" => self.comment_call(command, args),
             _ => Err(Failure::with("unknown-command", command)),
         }
     }

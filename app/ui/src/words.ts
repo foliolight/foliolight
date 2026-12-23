@@ -164,6 +164,42 @@ const FAILURES: Record<string, [string, string]> = {
   ],
   'view-mistakes': ['The view still has something to correct.', 'See the list of what to correct, then save again.'],
   'view-exists': ['There is already a view with this id.', 'Choose another id, or change the view you have.'],
+  'comments-denied': [
+    'Foliolight does not have permission to write in this folder.',
+    'Ask the person who manages the folder for write access, or copy the documents to a folder you can write to.',
+  ],
+  'comments-read-only': [
+    'This folder is on a disk that can only be read.',
+    'Copy the documents to a folder you can write to.',
+  ],
+  'comments-full': ['There is no space left to save comments here.', 'Free some space, then try again.'],
+  'comments-no-write': [
+    'Foliolight could not write in this folder.',
+    'Security software or a lost connection can cause this. Try again, or ask your IT support.',
+  ],
+  'comments-link': [
+    'The comments file here is a link, and Foliolight does not follow it.',
+    'Replace it with the real file.',
+  ],
+  'comments-unread': [
+    'The comments file of this folder could not be read.',
+    'Check that you are connected and have access, then try again.',
+  ],
+  'comments-broken': [
+    'The comments file of this folder has something Foliolight does not understand, so it was left alone.',
+    'Correct .foliolight-comments.yaml in the folder, or use a newer Foliolight.',
+  ],
+  'comments-limit': ['The comments file of this folder would become too large.', 'Export and delete old comments first.'],
+  'comments-busy': ['The comments file keeps changing while Foliolight saves.', 'Wait a moment, then try again.'],
+  'comment-changed': [
+    'Someone changed this comment after you opened it, so yours was not saved.',
+    'Compare it with yours, then keep one of them.',
+  ],
+  'comment-gone': ['This comment was deleted by someone else.', 'Copy your text if you still need it.'],
+  'comment-empty': ['The comment has no text.', 'Write something first.'],
+  'comment-long': ['The comment is too long.', 'Split it into two.'],
+  'comment-tags': ['There are too many tags, or one is too long.', 'Use up to 20 tags of 50 characters.'],
+  'comment-place': ['That place is not in this version of the document.', 'Choose another place, or attach the comment to the whole document.'],
   'no-review': ['That review has been replaced by another.', 'Open the review again.'],
   'review-running': ['The files are still being checked.', 'Wait until checking finishes, or cancel it.'],
 }
