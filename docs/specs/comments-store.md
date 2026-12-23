@@ -72,7 +72,7 @@ Field notes:
 - `text` is plain text with a small safe Markdown subset (ASSUMPTION A-16).
 - `seenIn` keeps at most the last 20 files per comment. `file` is relative to the folder of the comments file. `sha256` is empty when a very large file had not been read to its end yet.
 - Fields that Foliolight does not know are kept when it saves.
-- If any part of the file is not understood, the whole file is read-only in Foliolight, because saving it again would lose that part.
+- If any part of the file is not understood, the whole file is read-only in Foliolight, because saving it again would lose that part. That includes a name used twice, a second YAML document, a YAML tag, and text that is not UTF-8.
 - `text` can have 20,000 characters, and a file 20,000 comments.
 
 ## 5. Anchor kinds
@@ -125,7 +125,8 @@ flowchart TD
   Start["Comment in sidecar"] --> Primary{"Primary anchor resolves?"}
   Primary -->|Yes| FP{"Fingerprint matches?"}
   FP -->|Yes| Attached["Attached"]
-  FP -->|No| Changed["Changed: content differs since comment"]
+  FP -->|"No, and the anchor is an identity"| Changed["Changed: content differs since comment"]
+  FP -->|"No, and the anchor is a position"| Fallback
   Primary -->|No| Fallback{"Same content at the old position,<br/>or next to it for positional anchors?"}
   Fallback -->|Yes| Relocated["Attached (relocated)"]
   Fallback -->|No| Orphaned["Orphaned"]
@@ -143,8 +144,9 @@ Every comment is resolved each time a file is opened, whether it is newer or old
 ## 8. Writes
 
 - **Writability check**: when the user first starts a comment in a folder, Foliolight attempts to create and delete a temporary file there. If that fails (read-only share, permissions, Controlled Folder Access, policy), commenting is disabled for that folder and the panel explains why and what to ask IT for.
+- A comments file marked as read-only is left alone, even where the system would allow replacing it.
 - **Atomic write**: write a temporary file next to it, flush, then replace the original. If the replacement fails, the original is untouched and the user is told.
-- **External change check**: before every write, the sidecar is read again and only the one comment is changed in it, so what others added stays. If the file changes during that moment, it starts again. If the same comment was changed by someone else, nothing is saved: the user sees both versions and chooses which to keep.
+- **External change check**: before every write, the sidecar is read again and only the one comment is changed in it, so what others added stays. If the file changes during that moment, it starts again. There is no lock, so of two saves in the same few milliseconds the later one wins. If the same comment was changed by someone else, nothing is saved: the user sees both versions and chooses which to keep.
 - Writes happen only on explicit user actions (add, edit, change status, delete, confirm, re-anchor).
 
 ## 9. Sensitivity warnings
@@ -163,13 +165,13 @@ If the folder is inside a known sync root (the OneDrive folders Windows names, o
 
 | Format | Content |
 | --- | --- |
-| Markdown | Grouped by CSP, then document type, then status. Includes anchor label, state, excerpt (optional), and text. |
+| Markdown | Grouped by CSP, then document type, then status. Includes the state, the text, and, if wanted, the label and the excerpt. In the text, lists, bold and code stay; headings, links, pictures and HTML become plain text. |
 | CSV | One row per comment. RFC 4180. Cells starting with `=`, `+`, `-`, `@`, tab, or carriage return are prefixed with a single quote to prevent spreadsheet formula injection. UTF-8 with byte order mark for Excel compatibility. |
 | JSON | The comments v1 structure plus resolved state, current file, and resolved location. |
 
 Export scope can be one folder, one CSP, or the whole library, and can be filtered by status. Exports are written only where the user chooses, with the same rules as [other exports](export.md).
 
-The state in an export is the one in the current file of the folder. When a folder has several current files, such as one in each folder below it, it is the first one where the item is found. In a folder of unrelated files it is the file the comment was made on. The export says how many comments files could not be read.
+The state in an export is the one in the newest version of what the comment was made on. Folders named after a date or a version, such as `2026-08`, hold versions of one document. Other folders, and files shown with different views, are documents of their own. An item that is gone from the newest version is reported as not found, even when an older version still has it. In a folder of unrelated files it is the file the comment was made on. The export says how many comments files could not be read.
 
 **Interoperability** (future): mapping comments to OSCAL assessment-results observations or findings is an [open question](../community/open-questions.md#6-comment-portability).
 

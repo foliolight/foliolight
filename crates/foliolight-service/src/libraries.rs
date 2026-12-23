@@ -101,7 +101,7 @@ fn read_rules(path: &Path) -> Result<Option<Value>, String> {
     }
 }
 
-type FileKey = (PathBuf, u64, Option<Millis>);
+pub type FileKey = (PathBuf, u64, Option<Millis>);
 
 /// Dates read from inside files, kept while the app is open.
 #[derive(Default)]
@@ -109,7 +109,10 @@ pub struct Dates(Mutex<HashMap<FileKey, Option<Millis>>>);
 
 impl Dates {
     pub fn of(&self, path: PathBuf, entry: &Entry, limits: &Limits) -> Option<Millis> {
-        let key = (path, entry.size, entry.modified);
+        self.read((path, entry.size, entry.modified), limits)
+    }
+
+    pub fn read(&self, key: FileKey, limits: &Limits) -> Option<Millis> {
         let known = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let found = known().get(&key).copied();
         found.unwrap_or_else(|| {

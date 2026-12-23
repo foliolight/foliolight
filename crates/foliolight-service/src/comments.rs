@@ -5,17 +5,22 @@
 //! collecting the comments of many folders.
 
 use crate::failure::{Answer, Failure};
-use crate::libraries::{Dates, LOOSE, Place, has_versions, list};
+use crate::libraries::{Dates, LOOSE, Place, binding, has_versions, list};
 use foliolight_core::Limits;
-use foliolight_core::comments::{Comment, Finder, Kind, Scope, Shared, State, Store, pointer};
-use foliolight_core::config::{Config, Library, write_whole};
+use foliolight_core::comments::{
+    Comment, Finder, Kind, MAX_BYTES, Scope, Shared, State, Store, pointer,
+};
+use foliolight_core::config::{Config, Library, beside, write_whole};
 use foliolight_core::document::{Document, Shared as SharedDocument};
 use foliolight_core::library::{COMMENTS_FILE, is_cloud_only};
 use foliolight_core::parsers::node::Flow;
+use foliolight_core::paths::read_small;
+use foliolight_core::versions::{Candidate, names_version, order};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Another program can change the file at the same moment, but not for long.
 const TRIES: usize = 3;
@@ -113,9 +118,13 @@ fn bytes(folder: &Path) -> Answer<Option<Vec<u8>>> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(Failure::with("comments-unread", error.kind().to_string())),
     }
-    let read = std::fs::read(path);
-    read.map(Some)
-        .map_err(|e| Failure::with("comments-unread", e.kind().to_string()))
+    match read_small(&path, MAX_BYTES as u64) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error) if error.kind() == ErrorKind::FileTooLarge => {
+            Err(Failure::with("comments-broken", "The file is too large."))
+        }
+        Err(error) => Err(Failure::with("comments-unread", error.kind().to_string())),
+    }
 }
 
 fn parse(bytes: &[u8]) -> Answer<Store> {
@@ -139,10 +148,21 @@ fn no_write(error: &io::Error) -> Failure {
     )
 }
 
+/// Someone who marks the comments file as read-only means it, even where the
+/// system would let it be replaced.
+fn check_marked(folder: &Path) -> Answer<()> {
+    match folder.join(COMMENTS_FILE).symlink_metadata() {
+        Ok(meta) if meta.permissions().readonly() => {
+            Err(no_write(&ErrorKind::PermissionDenied.into()))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Find out whether files can be made and replaced here, by doing it.
 pub fn check_writable(folder: &Path) -> Answer<()> {
-    let name = format!("{COMMENTS_FILE}.{}.test", std::process::id());
-    let path = folder.join(name);
+    check_marked(folder)?;
+    let path = beside(&folder.join(COMMENTS_FILE), "test");
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     drop(options.open(&path).map_err(|e| no_write(&e))?);
@@ -156,6 +176,8 @@ pub fn change<T>(
     home: &Home,
     mut edit: impl FnMut(&mut Store) -> Answer<T>,
 ) -> Answer<T> {
+    check_marked(folder)?;
+    let mut last = Failure::new("comments-busy");
     for _ in 0..TRIES {
         let before = bytes(folder)?;
         let mut store = match &before {
@@ -172,10 +194,18 @@ pub fn change<T>(
         if bytes(folder)? != before {
             continue;
         }
-        write_whole(&folder.join(COMMENTS_FILE), text.as_bytes()).map_err(|e| no_write(&e))?;
-        return Ok(answer);
+        match write_whole(&folder.join(COMMENTS_FILE), text.as_bytes()) {
+            Ok(()) => return Ok(answer),
+            // Windows says this while a scanner or a sync program has the file
+            // open, which is over in a moment.
+            Err(error) if cfg!(windows) && error.kind() == ErrorKind::PermissionDenied => {
+                last = no_write(&error);
+                std::thread::sleep(Duration::from_millis(150));
+            }
+            Err(error) => return Err(no_write(&error)),
+        }
     }
-    Err(Failure::new("comments-busy"))
+    Err(last)
 }
 
 /// Whether a folder looks like one that is copied to the cloud.
@@ -183,7 +213,12 @@ pub fn is_synced(folder: &Path) -> bool {
     let roots = ["OneDrive", "OneDriveCommercial", "OneDriveConsumer"];
     let known = roots.iter().filter_map(std::env::var_os);
     let mut known = known.filter(|r| !r.is_empty());
-    known.any(|r| folder.starts_with(r))
+    // Windows does not tell capital letters from small ones.
+    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    let inside = |root: &Path| {
+        folder.starts_with(root) || (cfg!(windows) && lower(folder).starts_with(lower(root)))
+    };
+    known.any(|r| inside(Path::new(&r)))
         || folder.components().any(|c| {
             let name = c.as_os_str().to_string_lossy();
             // SharePoint libraries are synced as "Site - Documents".
@@ -213,11 +248,57 @@ pub struct Found {
     pub unread: Vec<(String, Failure)>,
 }
 
-/// Documents of one home: the newest ones, and all by name.
+/// Documents of one home: the newest of each folder, and all by name.
 #[derive(Default)]
 struct Documents {
-    current: Vec<String>,
+    current: Vec<Current>,
     all: HashSet<String>,
+}
+
+struct Current {
+    path: String,
+    size: u64,
+    modified: Option<i64>,
+    cloud_only: bool,
+    pinned: bool,
+}
+
+/// What a file is a version of: where it is, without the folders that only say
+/// which version it is, and the view it is shown with.
+fn series(place: &Place, config: &Config, home: &Home, path: &str) -> (String, Option<String>) {
+    let folder = home.name_of(path).rsplit_once('/').map_or("", |(f, _)| f);
+    let kept: Vec<_> = folder.split('/').filter(|n| !names_version(n)).collect();
+    let view = binding(config, place, path).map(|b| b.schema.clone());
+    (kept.join("/"), view)
+}
+
+/// The newest file of each series, the newest of all first.
+fn newest(
+    place: &Place,
+    config: &Config,
+    dates: &Dates,
+    home: &Home,
+    current: &[Current],
+) -> Vec<String> {
+    let limits = config.limits();
+    let candidates: Vec<Candidate> = current
+        .iter()
+        .map(|file| Candidate {
+            // The date can be in the name of the folder.
+            name: home.name_of(&file.path).replace('/', " "),
+            modified: file.modified,
+            document_date: (current.len() > 1 && !file.cloud_only)
+                .then(|| (place.root.join(&file.path), file.size, file.modified))
+                .and_then(|key| dates.read(key, &limits)),
+        })
+        .collect();
+    let mut ranked = order(&candidates, &place.rules.versioning).files;
+    // One that a reviewer chose stands for its series.
+    ranked.sort_by_key(|r| !current[r.index].pinned);
+    let mut seen = HashSet::new();
+    let paths = ranked.iter().map(|r| &current[r.index].path);
+    let first = paths.filter(|p| seen.insert(series(place, config, home, p)));
+    first.take(MAX_CURRENT).cloned().collect()
 }
 
 /// Every comment of a library, each with its state in the newest file.
@@ -271,7 +352,13 @@ pub fn gather(
                 Some("system" | "folder") if !place.id.starts_with(LOOSE) => folders.push(path),
                 Some("document") => {
                     if entry["version"]["current"] == true {
-                        of_home.1.current.push(path.clone());
+                        of_home.1.current.push(Current {
+                            path: path.clone(),
+                            size: entry["size"].as_u64().unwrap_or_default(),
+                            modified: entry["modified"].as_i64(),
+                            cloud_only: entry["cloudOnly"] == true,
+                            pinned: entry["version"]["pinned"] == true,
+                        });
                     }
                     of_home.1.all.insert(path);
                 }
@@ -295,7 +382,9 @@ pub fn gather(
             Ok(None) => {}
             Ok(Some(store)) => {
                 found.files += 1;
-                let resolved = resolve_all(place, config, &home, &documents, store, stop)?;
+                let current = newest(place, config, dates, &home, &documents.current);
+                let resolved =
+                    resolve_all(place, config, &home, &documents, &current, store, stop)?;
                 found.comments.extend(resolved);
             }
             Err(failure) => found.unread.push((file, failure)),
@@ -332,6 +421,7 @@ fn resolve_all(
     config: &Config,
     home: &Home,
     documents: &Documents,
+    current: &[String],
     store: Store,
     stop: &dyn Fn() -> bool,
 ) -> Answer<Vec<Shared>> {
@@ -342,21 +432,28 @@ fn resolve_all(
             .trim_start_matches('/')
             .to_owned()
     };
-    let mut in_file: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let mut in_file: Vec<(String, Vec<usize>)> = Vec::new();
     let mut out: Vec<Shared> = Vec::with_capacity(store.comments.len());
-    let mut current = documents.current.clone();
-    current.sort();
-    current.truncate(MAX_CURRENT);
+    let of = |path: &str| series(place, config, home, path);
+    let all_series: Vec<_> = current.iter().map(|p| of(p)).collect();
     for (i, comment) in store.comments.into_iter().enumerate() {
         let last = comment.seen_in.last().map(|s| below(&s.file));
+        // The newest version of what it was made on, also when it is not found
+        // there. An older version must not hide that.
+        let own = last.as_deref().map(of);
+        let own = own.and_then(|own| all_series.iter().position(|s| *s == own));
         let last = last.filter(|p| documents.all.contains(p));
-        let files = match last {
-            Some(last) if home.mixed || current.is_empty() => vec![last],
-            _ => current.clone(),
+        let files = match (last, own) {
+            (Some(last), _) if home.mixed || current.is_empty() => vec![last],
+            (_, Some(own)) => vec![current[own].clone()],
+            _ => current.to_vec(),
         };
         let first = files.first().cloned().unwrap_or_default();
         for file in files {
-            in_file.entry(file).or_default().push(i);
+            match in_file.iter_mut().find(|(f, _)| *f == file) {
+                Some((_, comments)) => comments.push(i),
+                None => in_file.push((file, vec![i])),
+            }
         }
         out.push(Shared {
             system: home.system.clone(),
@@ -377,7 +474,7 @@ fn resolve_all(
         let mut finder = Finder::new(&document);
         for i in comments {
             let one = &mut out[i];
-            // Found in one newest file is enough.
+            // Found in the newest file of one series is enough.
             if one.state.is_some_and(|s| s != State::Orphaned) {
                 continue;
             }

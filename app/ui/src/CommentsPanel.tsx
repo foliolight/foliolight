@@ -81,11 +81,11 @@ function Reason({ code }: { code: string }) {
   )
 }
 
-function ExportComments(props: { session: number; mixed: boolean; loose: boolean; onClose: () => void }) {
+function ExportComments(props: { session: number; mixed: boolean; loose: boolean; excerpts: boolean; onClose: () => void }) {
   const [format, setFormat] = useState<'md' | 'csv' | 'json'>('md')
   const [scope, setScope] = useState<'folder' | 'system' | 'library'>('folder')
   const [open, setOpen] = useState(false)
-  const [excerpts, setExcerpts] = useState(true)
+  const [excerpts, setExcerpts] = useState(props.excerpts)
   const start = () =>
     ask<SaveAnswer>('commentExport', {
       session: props.session,
@@ -239,6 +239,8 @@ export function CommentsPanel(props: {
   spot: Spot | null
   author: string
   authorLocked: boolean
+  /** Whether words of the document are kept with comments. */
+  excerpts: boolean
   loose: boolean
   onStart: () => void
   onGo: (address: string) => void
@@ -257,6 +259,8 @@ export function CommentsPanel(props: {
   useEffect(() => {
     // The form is gone, so go on from where it was opened.
     if (!draft && wasDraft.current) addButton.current?.focus()
+    // Saying the same again is only heard when it was silent in between.
+    if (draft && !wasDraft.current) setSaid('')
     wasDraft.current = !!draft
   }, [draft])
 
@@ -310,7 +314,10 @@ export function CommentsPanel(props: {
                   problem: null,
                 })
               }
-              onMove={() => state.setMoving(comment)}
+              onMove={() => {
+                state.setMoving(comment)
+                setSaid('Select a row in the outline or in a table, then attach the comment there.')
+              }}
               onDelete={() => setDeleting(comment)}
             />
           ))}
@@ -437,6 +444,7 @@ export function CommentsPanel(props: {
       </p>
       {exporting && (
         <ExportComments
+          excerpts={props.excerpts}
           session={session}
           mixed={answer.mixed}
           loose={props.loose}

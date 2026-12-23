@@ -5,7 +5,7 @@
 
 use super::anchor::Anchor;
 use crate::Limits;
-use crate::parsers::yaml;
+use crate::parsers::yaml::{self, Warning};
 use crate::yaml_write::to_yaml;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -19,7 +19,8 @@ pub const API_VERSION: &str = "foliolight/comments/v1";
 const KIND: &str = "CommentStore";
 /// Characters in one comment.
 pub const MAX_TEXT: usize = 20_000;
-const MAX_BYTES: usize = 20 * 1024 * 1024;
+/// The size of a comments file at most.
+pub const MAX_BYTES: usize = 20 * 1024 * 1024;
 const MAX_COMMENTS: usize = 20_000;
 /// Files remembered for each comment.
 const MAX_SEEN: usize = 20;
@@ -130,6 +131,21 @@ impl Store {
         }
         let tree = yaml::parse(bytes, &Limits::default())
             .map_err(|e| wrong(format!("There is a mistake on line {}.", e.line)))?;
+        // Saving again would keep only what was read.
+        if let Some(warning) = tree.warnings.first() {
+            return Err(wrong(match warning {
+                Warning::DuplicateKey { line, .. } => {
+                    format!("A name is used twice, the second time on line {line}.")
+                }
+                Warning::MoreDocuments { line } => {
+                    format!("Something else follows the comments on line {line}.")
+                }
+                Warning::InvalidText => "Some of the text is not UTF-8.".into(),
+            }));
+        }
+        if let Some(line) = yaml::first_tag(bytes) {
+            return Err(wrong(format!("There is a YAML tag on line {line}.")));
+        }
         let Value::Object(mut top) = tree.to_json() else {
             return Err(wrong("This is not a comments file."));
         };
@@ -161,6 +177,14 @@ impl Store {
                 .map_err(|_| wrong(format!("Comment {number} is not understood.")))?;
             if comment.id.is_empty() || !ids.insert(comment.id.clone()) {
                 return Err(wrong(format!("Comment {number} has no id of its own.")));
+            }
+            let excerpt = comment.excerpt.as_deref().unwrap_or_default();
+            let too_long = |t: &str| t.chars().count() > MAX_TEXT;
+            if [&comment.text, &comment.author, excerpt]
+                .into_iter()
+                .any(too_long)
+            {
+                return Err(wrong(format!("Comment {number} is too long.")));
             }
             comments.push(comment);
         }

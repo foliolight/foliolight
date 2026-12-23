@@ -14,5 +14,6 @@ pub use anchor::{Anchor, Finder, Keyed, Kind, Made, Resolved, State, make, point
 pub use fingerprint::{excerpt, fingerprint};
 pub use share::{Shared, to_csv, to_json, to_markdown};
 pub use store::{
-    API_VERSION, Comment, MAX_TEXT, Scope, Seen, Severity, Status, Store, StoreError, new_id,
+    API_VERSION, Comment, MAX_BYTES, MAX_TEXT, Scope, Seen, Severity, Status, Store, StoreError,
+    new_id,
 };

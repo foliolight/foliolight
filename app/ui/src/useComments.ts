@@ -41,9 +41,12 @@ export function useComments(status: Status | null, file: string | null): Comment
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [refusals, setRefusals] = useState<Record<string, Problem>>({})
   const [move, setMove] = useState<{ session: number; comment: ReviewComment } | null>(null)
-  const { value, problem } = useAnswer<CommentsAnswer>('comments', readable && session !== null ? { session, again } : null)
-  // The answer for the last file stays until the next one comes.
-  const mine = readable ? value : null
+  const open = readable ? session : null
+  const { value: mine, problem } = useAnswer<CommentsAnswer>(
+    'comments',
+    open === null ? null : { session: open, again },
+    open,
+  )
   const key = file ?? ''
   const reload = useCallback(() => setAgain((n) => n + 1), [])
   const setDraft = useCallback(
@@ -62,7 +65,7 @@ export function useComments(status: Status | null, file: string | null): Comment
   )
   return useMemo(
     () => ({
-      session: readable ? session : null,
+      session: open,
       answer: mine,
       comments: mine?.comments ?? NONE,
       problem,
@@ -74,7 +77,7 @@ export function useComments(status: Status | null, file: string | null): Comment
       moving: move && move.session === session ? move.comment : null,
       setMoving,
     }),
-    [drafts, key, mine, move, problem, readable, refusals, reload, session, setDraft, setMoving, setRefused],
+    [drafts, key, mine, move, open, problem, refusals, reload, session, setDraft, setMoving, setRefused],
   )
 }
 

@@ -586,8 +586,10 @@ fn comments_are_listed_with_their_state_in_the_newest_version() {
     }
     let none = ["comments", "list", "sample", "--type", "SSP"];
     assert_eq!(run(set.path(), &none).out, "0 comments\n");
-    let wrong = ["comments", "list", "sample", "--csp", "Nobody"];
-    assert_eq!(run(set.path(), &wrong).exit, 5);
+    for name in ["Nobody", "", ".", "..", "Cobalt/..", "/"] {
+        let wrong = ["comments", "list", "sample", "--csp", name];
+        assert_eq!(run(set.path(), &wrong).exit, 5, "{name}");
+    }
     assert_eq!(run(set.path(), &["comments", "list", "nope"]).exit, 5);
 
     let (exit, value) = run_json(set.path(), &["library", "verify", "sample"]);
@@ -628,6 +630,15 @@ fn exported_comments_are_safe_to_open_and_replace_nothing() {
     assert!(text.contains("'=1+1") && !text.contains("Kept words"));
     assert_eq!(run(set.path(), &args).exit, 7);
     assert_eq!(std::fs::read_to_string(&out).unwrap(), text);
+
+    // A policy that turns exporting off holds here too.
+    let policy = set.path().join("shared/Foliolight");
+    std::fs::create_dir_all(&policy).unwrap();
+    let text = "apiVersion: foliolight/policy/v1\nlocked: {export.enabled: false}\n";
+    std::fs::write(policy.join("foliolight-policy.yaml"), text).unwrap();
+    std::fs::remove_file(&out).unwrap();
+    assert_eq!(run_with_policy(set.path(), &args), Some(6));
+    assert!(!out.exists());
 
     let other = folder.path().join("out.md");
     let args = [

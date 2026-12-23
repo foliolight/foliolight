@@ -14,6 +14,9 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 const LOOK: usize = 50;
+/// Nodes looked at to find where items of one sort are. A large plan has some
+/// hundred other elements before its first control.
+const LEAD: usize = 100_000;
 const TIME: Duration = Duration::from_millis(500);
 /// Neighbours looked at when an item without an identity has moved.
 const NEAR: usize = 2000;
@@ -173,14 +176,15 @@ fn concrete(document: &Document, source: &str) -> Result<Option<String>, ReadErr
     let names: Vec<&str> = source.split('/').skip(1).collect();
     let root = document.root()?;
     let mut path = String::new();
+    let mut left = LEAD;
     let found = if document.format == Format::Xml {
         if names.first() != Some(&local(&root)) {
             return Ok(None);
         }
         path = format!("/{}", root.name.as_deref().unwrap_or_default());
-        lead(document, &root, &names[1..], &mut path)?
+        lead(document, &root, &names[1..], &mut path, &mut left)?
     } else {
-        lead(document, &root, &names, &mut path)?
+        lead(document, &root, &names, &mut path, &mut left)?
     };
     Ok(found.then_some(path))
 }
@@ -190,32 +194,49 @@ fn lead(
     node: &Node,
     names: &[&str],
     path: &mut String,
+    left: &mut usize,
 ) -> Result<bool, ReadError> {
     let Some((first, rest)) = names.split_first() else {
         return Ok(true);
     };
     let length = path.len();
-    for child in document.children(node.at, 0, LOOK * 4, TIME)?.items {
-        let name = child.name.as_deref().unwrap_or_default();
-        let list = child.kind == node::Kind::Array && singular(name) == *first;
-        if !list && local(&child) != *first {
-            continue;
+    let mut seen = 0;
+    while *left > 0 {
+        let page = document.children(node.at, seen, LOOK * 4, TIME)?;
+        if page.items.is_empty() {
+            break;
         }
-        path.push('/');
-        path.push_str(name);
-        let inner = if list {
-            path.push_str("/*");
-            document.children(child.at, 0, LOOK, TIME)?.items
-        } else {
-            vec![child]
-        };
-        // The first of them may not have what the others have.
-        for item in inner {
-            if lead(document, &item, rest, path)? {
+        seen += page.items.len() as u64;
+        *left = left.saturating_sub(page.items.len());
+        for child in page.items {
+            // The items of a list have no names, and any of them may lead on.
+            if node.kind == node::Kind::Array {
+                if child.kind != node::Kind::Array && lead(document, &child, names, path, left)? {
+                    return Ok(true);
+                }
+                continue;
+            }
+            let name = child.name.as_deref().unwrap_or_default();
+            let list = child.kind == node::Kind::Array && singular(name) == *first;
+            if !list && local(&child) != *first {
+                continue;
+            }
+            path.push('/');
+            path.push_str(name);
+            let found = if list && !rest.is_empty() {
+                path.push_str("/*");
+                lead(document, &child, rest, path, left)?
+            } else if list {
+                path.push_str("/*");
+                !document.children(child.at, 0, 1, TIME)?.items.is_empty()
+            } else {
+                lead(document, &child, rest, path, left)?
+            };
+            if found {
                 return Ok(true);
             }
+            path.truncate(length);
         }
-        path.truncate(length);
     }
     Ok(false)
 }
@@ -318,7 +339,7 @@ pub fn make(
         } else {
             String::new()
         };
-        anchor = Anchor {
+        let candidate = Anchor {
             value,
             source,
             key,
@@ -327,28 +348,39 @@ pub fn make(
             fallback: place.clone(),
             ..Anchor::new(kind)
         };
-        break;
+        // One that is used twice does not say which one is meant. In a damaged
+        // file that cannot be known, and it is still the best there is.
+        if finder.items(&candidate).map_or(true, |all| all.len() == 1) {
+            anchor = candidate;
+            break;
+        }
     }
     if anchor.source.is_empty() {
+        let mut nearest = 0;
         for records in keyed {
             let (source, key) = (records.source.as_str(), records.key.as_str());
-            let known = finder.index(source, key)?;
+            // Damage further on does not stop a comment on what can be read.
+            let Ok(known) = finder.index(source, key) else {
+                continue;
+            };
             let hit = known.iter().find_map(|(value, places)| {
                 let is_one = |n: &Node| places.iter().any(|p| starts(document, n, p.0, p.1));
                 let end = way.iter().position(|(_, n)| is_one(n))?;
                 // A key that is used twice does not say which one is meant.
                 (places.len() == 1).then(|| (value.clone(), end + 1))
             });
-            if let Some((value, end)) = hit {
+            if let Some((value, end)) = hit
+                && end > nearest
+            {
+                nearest = end;
                 anchor = Anchor {
                     value,
                     source: source.to_owned(),
                     key: key.to_owned(),
                     inside: pointer(&way[end..]),
-                    fallback: place,
+                    fallback: place.clone(),
                     ..Anchor::new(Kind::SchemaKey)
                 };
-                break;
             }
         }
     }
@@ -494,6 +526,10 @@ impl<'d> Finder<'d> {
             }
             changed.get_or_insert((place, now));
         }
+        // An item that was found is the one, whatever is at its old position.
+        if let (false, Some((way, now))) = (positional, &changed) {
+            return Ok(done(State::Changed, way.clone(), Some(now.clone())));
+        }
         // By content: at the old position, or near it.
         let old = if positional {
             &anchor.value
@@ -535,8 +571,17 @@ impl<'d> Finder<'d> {
         if !matches!(list.kind, node::Kind::Array | node::Kind::Element) {
             return Ok(None);
         }
-        let page = self.document.children(list.at, 0, NEAR, TIME)?;
-        for (index, child) in (0..).zip(page.items) {
+        // Look on both sides of where it was. An old position that is gone
+        // was near the end of what is there now, or its number says where.
+        let number = |step: &str| -> Option<u64> {
+            let digits = step.rsplit_once('[').map_or(step, |(_, d)| d);
+            digits.trim_end_matches(']').parse().ok()
+        };
+        let was = way.last().map(|(index, _)| *index);
+        let was = was.or_else(|| number(old.rsplit('/').next().unwrap_or_default()));
+        let first = was.unwrap_or(0).saturating_sub(NEAR as u64 / 2);
+        let page = self.document.children(list.at, first, NEAR, TIME)?;
+        for (index, child) in (first..).zip(page.items) {
             let mut way = parent.clone();
             way.push((index, child));
             // One that is too large to read is not the one.

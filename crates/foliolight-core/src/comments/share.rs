@@ -88,11 +88,69 @@ fn state(of: &Shared) -> &'static str {
     }
 }
 
+/// Characters that change the direction of the text around them.
+fn turns(c: char) -> bool {
+    matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// The comments without any words of the document, unless they are wanted.
+fn wanted(all: &[Shared], excerpts: bool) -> Vec<Shared> {
+    let mut all = all.to_vec();
+    if !excerpts {
+        for one in &mut all {
+            one.comment.excerpt = None;
+            one.comment.anchor.label.clear();
+        }
+    }
+    all
+}
+
+/// The text of a comment. Lists, bold text and code stay as they were
+/// written. Everything that could make a heading, a link, a picture or HTML
+/// becomes text, because the file may be opened anywhere.
+fn body(text: &str) -> String {
+    let mut out = String::new();
+    let mut lines = text.trim_end().lines();
+    while let Some(line) = lines.next() {
+        let clean = |line: &str| -> String {
+            let line = line.chars().filter(|c| !turns(*c));
+            line.map(|c| if c.is_control() { ' ' } else { c }).collect()
+        };
+        if line.trim().starts_with("```") {
+            let code = lines.by_ref().take_while(|l| !l.trim().starts_with("```"));
+            let code: Vec<String> = code.map(clean).collect();
+            // Longer than anything inside, so that it ends where it should.
+            let inside = code.iter().map(|l| l.matches('`').count()).max();
+            let fence = "`".repeat(inside.unwrap_or(0).max(2) + 1);
+            let _ = writeln!(out, "{fence}\n{}\n{fence}", code.join("\n"));
+            continue;
+        }
+        let line = clean(line);
+        let start = line.trim_start();
+        // Such a line would be a rule, or make the one before it a heading.
+        let ruler = !start.is_empty() && start.chars().all(|c| "=-*_ ".contains(c));
+        out.push_str(&line[..line.len() - start.len()]);
+        if ruler {
+            out.push('\\');
+        }
+        let many = start.contains("```");
+        for c in start.chars() {
+            if matches!(c, '\\' | '<' | '>' | '[' | ']' | '#' | '!' | '~') || (many && c == '`') {
+                out.push('\\');
+            }
+            out.push(c);
+        }
+        out.push('\n');
+    }
+    out
+}
+
 /// Text that stays text, on one line.
 fn plain(text: &str) -> String {
     let mut out = String::new();
     for c in text.chars() {
         match c {
+            c if turns(c) => {}
             c if c.is_control() || c.is_whitespace() => out.push(' '),
             '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '>' | '#' | '|' | '~' | '!' => {
                 out.push('\\');
@@ -108,7 +166,7 @@ fn plain(text: &str) -> String {
 pub fn to_markdown(all: &[Shared], excerpts: bool) -> String {
     let mut out = String::from("# Review comments\n");
     let mut last = (None, None, None);
-    for one in all {
+    for one in &wanted(all, excerpts) {
         let system = Some(&one.system);
         if last.0 != system {
             let _ = write!(out, "\n## {}\n", plain(&one.system));
@@ -141,10 +199,10 @@ pub fn to_markdown(all: &[Shared], excerpts: bool) -> String {
             let tags: Vec<_> = comment.tags.iter().map(|t| plain(t)).collect();
             let _ = writeln!(out, "Tags: {}.", tags.join(", "));
         }
-        if let (true, Some(excerpt)) = (excerpts, &comment.excerpt) {
+        if let Some(excerpt) = &comment.excerpt {
             let _ = write!(out, "\n> {}\n", plain(excerpt));
         }
-        let _ = write!(out, "\n{}\n", comment.text.trim_end());
+        let _ = write!(out, "\n{}", body(&comment.text));
     }
     out
 }
@@ -170,6 +228,7 @@ pub fn to_csv(all: &[Shared], excerpts: bool) -> io::Result<Vec<u8>> {
         headings.push("Excerpt");
     }
     let headings: Vec<String> = headings.into_iter().map(str::to_owned).collect();
+    let all = wanted(all, excerpts);
     let mut rows = all.iter().map(|one| {
         let comment = &one.comment;
         let severity = comment.severity.map_or("", Severity::name);
@@ -200,11 +259,9 @@ pub fn to_csv(all: &[Shared], excerpts: bool) -> io::Result<Vec<u8>> {
 }
 
 pub fn to_json(all: &[Shared], excerpts: bool) -> Value {
+    let all = wanted(all, excerpts);
     let each = all.iter().map(|one| {
         let mut value = serde_json::to_value(&one.comment).unwrap_or_default();
-        if !excerpts && let Value::Object(fields) = &mut value {
-            fields.shift_remove("excerpt");
-        }
         value["resolved"] = json!({
             "csp": one.system,
             "documentType": one.document_type,

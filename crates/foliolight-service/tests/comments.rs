@@ -402,3 +402,88 @@ fn exports_say_where_each_comment_is_now() {
     let asked = app.call("commentExport", &session, asked).unwrap();
     assert_eq!(asked["ask"], "inside-library");
 }
+
+#[test]
+fn a_newer_version_in_a_folder_of_its_own_decides() {
+    let app = start();
+    let old = app.open("Cobalt/POAM/v1.yaml");
+    let new = app.open("Cobalt/POAM/2026-08/v2.yaml");
+    for i in 0..6 {
+        app.add(&old, Some(&format!("{ITEMS}/{i}")), "On an item");
+    }
+    let states = |list: &Value| {
+        let state = |c: &Value| (c["id"].to_string(), c["state"].to_string());
+        let list = list.as_array().unwrap();
+        list.iter()
+            .map(state)
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let shown = states(&app.list(&new)["comments"]);
+    let (_, text) = app.export(&old, json!({"scope": "folder", "format": "json"}));
+    let all: Value = serde_json::from_str(&text).unwrap();
+    let mut lost = 0;
+    for comment in all["comments"].as_array().unwrap() {
+        let resolved = &comment["resolved"];
+        assert_eq!(resolved["file"], "2026-08/v2.yaml");
+        assert_eq!(
+            resolved["state"].to_string(),
+            shown[&comment["id"].to_string()]
+        );
+        lost += usize::from(resolved["state"] == "orphaned");
+    }
+    assert!(lost > 0, "{text}");
+}
+
+#[test]
+fn folders_that_are_not_versions_keep_their_own_state() {
+    let app = start();
+    for (folder, name) in [("High", "a"), ("Low", "b")] {
+        let folder = app.host.root.join("Cobalt/SAR").join(folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let text = format!(r#"{{"items": [{{"name": "{name}"}}]}}"#);
+        std::fs::write(folder.join("report.json"), text).unwrap();
+        let session = app.open(&format!(
+            "Cobalt/SAR/{}/report.json",
+            folder.file_name().unwrap().display()
+        ));
+        app.add(&session, Some("/items/0"), name);
+    }
+    let session = app.open("Cobalt/SAR/Low/report.json");
+    let (_, text) = app.export(&session, json!({"scope": "folder", "format": "json"}));
+    let all: Value = serde_json::from_str(&text).unwrap();
+    for (comment, file) in all["comments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(["High", "Low"])
+    {
+        assert_eq!(comment["resolved"]["state"], "attached", "{text}");
+        assert_eq!(comment["resolved"]["file"], format!("{file}/report.json"));
+    }
+}
+
+#[test]
+fn trying_twice_at_once_is_no_reason_to_refuse() {
+    let app = start();
+    let session = app.open("Cobalt/POAM/v1.yaml");
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                for _ in 0..20 {
+                    app.call("commentStart", &session, json!({})).unwrap();
+                }
+            });
+        }
+    });
+    let left = std::fs::read_dir(app.host.root.join("Cobalt/POAM")).unwrap();
+    assert_eq!(left.count(), 2);
+
+    // A comments file that is marked as read-only is left as it is.
+    app.add(&session, None, "One");
+    let file = app.file("Cobalt/POAM");
+    let mut marked = file.metadata().unwrap().permissions();
+    marked.set_readonly(true);
+    std::fs::set_permissions(&file, marked).unwrap();
+    let refused = app.call("commentStart", &session, json!({}));
+    assert_eq!(refused.unwrap_err(), "comments-denied");
+}

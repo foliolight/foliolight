@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const API_VERSION: &str = "foliolight/config/v1";
 pub const POLICY_VERSION: &str = "foliolight/policy/v1";
@@ -565,6 +566,16 @@ pub fn save(folder: &Path, config: &Config, locked: &[String]) -> io::Result<()>
     write_whole(&folder.join(FILE), to_yaml(&out).as_bytes())
 }
 
+/// A new name next to a file. One that could not be deleted is never in the
+/// way of the next.
+pub fn beside(path: &Path, ending: &str) -> PathBuf {
+    static COUNT: AtomicU64 = AtomicU64::new(0);
+    let count = COUNT.fetch_add(1, Ordering::Relaxed);
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".{}-{count}.{ending}", std::process::id()));
+    path.with_file_name(name)
+}
+
 /// Replace a file in one step, so a crash never leaves half of it.
 pub fn write_whole(path: &Path, bytes: &[u8]) -> io::Result<()> {
     write_through(path, |file| file.write_all(bytes))
@@ -575,9 +586,7 @@ pub fn write_through<T>(
     path: &Path,
     write: impl FnOnce(&mut File) -> io::Result<T>,
 ) -> io::Result<T> {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(format!(".{}.tmp", std::process::id()));
-    let partial = path.with_file_name(name);
+    let partial = beside(path, "tmp");
     let result = (|| {
         let mut file = std::fs::OpenOptions::new()
             .write(true)

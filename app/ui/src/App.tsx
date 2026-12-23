@@ -432,13 +432,16 @@ export function App() {
     [sideFits, sideOpen],
   )
 
+  const saveSetting = useCallback(async (name: string, value: unknown) => {
+    setAbout(await call<About>('changeSettings', { [name]: value }))
+  }, [])
   const changeSetting = useCallback(async (name: string, value: unknown) => {
     try {
-      setAbout(await call<About>('changeSettings', { [name]: value }))
+      await saveSetting(name, value)
     } catch (error) {
       setProblem(asProblem(error))
     }
-  }, [])
+  }, [saveSetting])
 
   const comments = useComments(status, shown && `${shown.library}/${shown.path}`)
   const spot = useMemo<Spot | null>(() => {
@@ -450,6 +453,11 @@ export function App() {
   }, [chosen, recordPlace, selected])
   const { answer: commentsAnswer, draft, setDraft, setRefused, session: commentSession } = comments
   const canComment = commentSession !== null && !!commentsAnswer && !busy && !inReview
+
+  const openSession = useRef(commentSession)
+  useEffect(() => {
+    openSession.current = commentSession
+  }, [commentSession])
 
   const openDraft = useCallback(() => {
     setFirstNotice(false)
@@ -470,6 +478,8 @@ export function App() {
     if (!sideOpen) toggle('side')
     if (draft) return
     const refused = commentsAnswer?.problem ? null : await canWrite(commentSession)
+    // Another file was opened while this was tried.
+    if (openSession.current !== commentSession) return
     setRefused(refused)
     if (refused || commentsAnswer?.problem) return
     if (commentsAnswer?.noticed) openDraft()
@@ -825,7 +835,8 @@ export function App() {
                     loose={!libraries.some((l) => l.id === shown?.library)}
                     onStart={() => void startComment()}
                     onGo={(address) => links?.showAddress(address)}
-                    onSetting={changeSetting}
+                    onSetting={saveSetting}
+                    excerpts={about.settings.comments.storeExcerpts}
                   />
                 </div>
               )}

@@ -32,6 +32,24 @@ pub enum Warning {
     InvalidText,
 }
 
+/// The line of the first tag, such as `!!binary`. Tags are not kept.
+pub fn first_tag(bytes: &[u8]) -> Option<u64> {
+    let text = String::from_utf8_lossy(bytes);
+    let mut parser = Parser::new_from_str(&text);
+    while let Some(Ok((event, span))) = parser.next_event() {
+        if let Event::Scalar(_, _, _, Some(_))
+        | Event::SequenceStart(_, Some(_))
+        | Event::MappingStart(_, Some(_)) = event
+        {
+            return Some(span.start.line() as u64);
+        }
+        if event == Event::StreamEnd {
+            break;
+        }
+    }
+    None
+}
+
 /// A parsed file. Node 0 is the root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tree {

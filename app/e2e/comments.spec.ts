@@ -184,3 +184,27 @@ test('a record in a table gets a comment, and comments are exported', async ({ a
   await expect(page.getByText('Saved 1 comment.')).toBeVisible()
   expect(readFileSync(save, 'utf8')).toContain("'=1+1 is a formula")
 })
+
+test('while the comments of a file are read, those of the last file are gone', async ({ app, page }) => {
+  const { folder } = copy(app)
+  await app.start({}, folder)
+  await app.open(SYSTEM, 'POAM', V1)
+  const add = page.getByRole('button', { name: 'Add comment' })
+  await panel(page).getByRole('tab', { name: 'Comments' }).click()
+  await expect(add).toBeVisible()
+  const gate: (() => void)[] = []
+  const held = new Promise<void>((resolve) => void gate.push(resolve))
+  await page.route('**/call/comments', async (route) => {
+    await held
+    await route.continue()
+  })
+  await app.row(new RegExp(V2)).click()
+  await expect(page.getByRole('heading', { name: V2 })).toBeVisible()
+  await expect(panel(page).getByText('Reading...')).toBeVisible()
+  await expect(add).toBeHidden()
+  // Nor does the key start one on what is not known yet.
+  await page.keyboard.press('ControlOrMeta+Alt+m')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  gate[0]?.()
+  await expect(add).toBeVisible()
+})

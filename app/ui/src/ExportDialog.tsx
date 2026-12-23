@@ -205,7 +205,7 @@ export function SaveDialog(props: {
         )}
         {!!unread && (
           <Status tone="warning">
-            {`${count(unread, 'folder')} could not be read. Comments kept there are missing from the export.`}
+            {`Comments are missing from the export: ${count(unread, 'folder')} or comments files could not be read.`}
           </Status>
         )}
         {problem && <FailurePanel title="Cannot show the folder" code={problem.code} detail={problem.detail} />}

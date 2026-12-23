@@ -30,27 +30,33 @@ export async function ask<T>(
   }
 }
 
-/** Ask whenever the question changes. Only the newest answer is used. */
-export function useAnswer<T>(command: string, args: object | null): Answer<T> {
+const NOTHING = { value: null, read: null, problem: null, old: true }
+
+/**
+ * Ask whenever the question changes. Only the newest answer is used. An answer
+ * about another `subject` is never given, not even while the next one is on
+ * its way.
+ */
+export function useAnswer<T>(command: string, args: object | null, subject: unknown = null): Answer<T> {
   const question = args && JSON.stringify(args)
-  const [answer, setAnswer] = useState<Answer<T>>({ value: null, read: null, problem: null, old: false })
+  const [answer, setAnswer] = useState<Answer<T> & { subject: unknown }>({ ...NOTHING, old: false, subject })
   useEffect(() => {
     if (!question) return
     let stop = false
-    setAnswer((a) => ({ ...a, old: true, problem: null }))
+    setAnswer((a) => (a.subject === subject ? { ...a, old: true, problem: null } : { ...NOTHING, subject }))
     const onWait = (read: number) => {
       if (!stop) setAnswer((a) => ({ ...a, read }))
     }
     ask<T>(command, JSON.parse(question) as object, onWait, () => stop)
       .then((value) => {
-        if (!stop) setAnswer({ value, read: null, problem: null, old: false })
+        if (!stop) setAnswer({ value, read: null, problem: null, old: false, subject })
       })
       .catch((error) => {
-        if (!stop) setAnswer({ value: null, read: null, problem: asProblem(error), old: false })
+        if (!stop) setAnswer({ value: null, read: null, problem: asProblem(error), old: false, subject })
       })
     return () => {
       stop = true
     }
-  }, [command, question])
-  return answer
+  }, [command, question, subject])
+  return answer.subject === subject ? answer : NOTHING
 }

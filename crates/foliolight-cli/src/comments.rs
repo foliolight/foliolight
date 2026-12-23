@@ -7,10 +7,12 @@ use crate::Setup;
 use crate::output::{Outcome, code, counted, write_new};
 use clap::{Args, Subcommand, ValueEnum};
 use foliolight_core::comments::{Shared, State, Status, to_json};
+use foliolight_core::config::FollowLinks;
+use foliolight_core::paths::resolve;
 use foliolight_service::comment_calls::Format;
 use foliolight_service::comments::{Wanted, of_library};
 use serde_json::json;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 #[derive(Subcommand)]
 pub enum Comments {
@@ -97,9 +99,20 @@ fn collect(outcome: &mut Outcome, setup: &Setup, which: &Which) -> Option<Vec<Sh
         outcome.fail(code::NOT_FOUND, "NO_LIBRARY", message, "");
         return None;
     };
+    let is_system = |name: &str| {
+        let mut parts = Path::new(name).components();
+        !name.is_empty()
+            && parts.all(|p| matches!(p, Component::Normal(_)))
+            && resolve(
+                &library.path,
+                name,
+                library.follow_links == FollowLinks::WithinRoot,
+            )
+            .is_ok_and(|p| p.is_dir())
+    };
     if let Some(system) = &which.csp
-        && !library.path.join(system).is_dir()
         && library.path.is_dir()
+        && !is_system(system)
     {
         let message = "There is no system with this name in the library";
         outcome.fail(code::NOT_FOUND, "NO_SYSTEM", message, system);
@@ -180,6 +193,11 @@ fn export(setup: &Setup, which: &Which, format: &str, out: &Path, excerpts: bool
         outcome.fail(code::USAGE, "USAGE", "This format is not known", "");
         return outcome;
     };
+    if !setup.settings.config.export.enabled {
+        let message = "Exporting is turned off in the settings";
+        outcome.fail(code::DENIED, "EXPORT_DISABLED", message, "");
+        return outcome;
+    }
     let Some(comments) = collect(&mut outcome, setup, which) else {
         return outcome;
     };

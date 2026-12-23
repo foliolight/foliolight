@@ -43,9 +43,19 @@ fn list<'t>(
     out.push(close);
 }
 
+/// The name without its prefix, which in XML is only a short name for the
+/// namespace.
+fn local(tree: &Tree) -> &str {
+    let name = tree.name.as_deref().unwrap_or_default();
+    match tree.kind {
+        Kind::Element | Kind::Attribute => name.rsplit(':').next().unwrap_or(name),
+        _ => name,
+    }
+}
+
 /// Order by UTF-16 units, as the RFC asks.
 fn sorted(mut fields: Vec<&Tree>) -> Vec<&Tree> {
-    let units = |t: &Tree| t.name.iter().flat_map(|n| n.encode_utf16()).collect();
+    let units = |t: &Tree| local(t).encode_utf16().collect();
     fields.sort_by_cached_key(|t| -> Vec<u16> { units(t) });
     fields
 }
@@ -54,7 +64,7 @@ fn sorted(mut fields: Vec<&Tree>) -> Vec<&Tree> {
 /// its attributes and its content, without the space between elements.
 fn canonical(tree: &Tree, out: &mut String) {
     let named = |t: &Tree, out: &mut String| {
-        quoted(t.name.as_deref().unwrap_or_default(), out);
+        quoted(local(t), out);
         out.push(':');
         canonical(t, out);
     };
@@ -69,10 +79,8 @@ fn canonical(tree: &Tree, out: &mut String) {
         }
         Kind::Array => list(tree.children.iter(), ('[', ']'), out, canonical),
         Kind::Element => {
-            let name = tree.name.as_deref().unwrap_or_default();
             out.push('[');
-            // The prefix is only a short name for the namespace.
-            quoted(name.rsplit(':').next().unwrap_or(name), out);
+            quoted(local(tree), out);
             out.push(',');
             let (attributes, content): (Vec<_>, Vec<_>) = tree
                 .children
@@ -214,6 +222,10 @@ mod tests {
             Format::Xml,
         );
         assert!(same(a, b));
+        assert!(same(
+            ("<o:a xmlns:o='u' o:k='1' b='2'/>", Format::Xml),
+            ("<p:a xmlns:p='u' b='2' p:k='1'/>", Format::Xml)
+        ));
         assert!(!same(a, ("<a x='1' y='2'><b>u</b></a>", Format::Xml)));
         assert!(!same(a, ("<a x='1' y='3'><b>t</b></a>", Format::Xml)));
     }

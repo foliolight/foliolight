@@ -157,6 +157,11 @@ fn name_key(name: &str, rules: &Versioning) -> Option<NameKey> {
     }
 }
 
+/// Whether a name says which version it is, by a date or a number.
+pub fn names_version(name: &str) -> bool {
+    name_date(name).is_some() || VERSION.is_match(name)
+}
+
 /// The best date there is for a file by itself, for comparing files of
 /// different kinds.
 pub fn date_of(file: &Candidate) -> Option<Millis> {

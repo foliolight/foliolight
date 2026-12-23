@@ -271,3 +271,168 @@ comments:
     assert_eq!(json["comments"][0]["resolved"]["state"], "changed");
     assert!(json["comments"][0].get("excerpt").is_none());
 }
+
+#[test]
+fn an_item_that_changed_is_not_taken_for_its_neighbour() {
+    let old = r#"{"plan": {"items": [{"control-id": "ac-1", "note": "x"}, {"control-id": "ac-2", "note": "ok"}]}}"#;
+    let new = r#"{"plan": {"items": [{"control-id": "ac-2", "note": "now"}, {"control-id": "ac-3", "note": "ok"}]}}"#;
+    let (old, new) = (text(old, Format::Json), text(new, Format::Json));
+    let made = on(&old, "/plan/items/1/note");
+    assert_eq!(made.anchor.kind, Kind::OscalControlId);
+    let found = find(&made, &new);
+    assert_eq!(found, (State::Changed, "plan/items/0/note".into()));
+}
+
+#[test]
+fn an_identity_that_is_used_twice_does_not_count() {
+    let twice = r#"{"plan": {"items": [{"control-id": "ac-2", "note": "a"}, {"control-id": "ac-2", "note": "b"}]}}"#;
+    let made = on(&text(twice, Format::Json), "/plan/items/1");
+    assert_eq!(made.anchor.kind, Kind::JsonPointer);
+    let new = twice.replace("\"b\"", "\"c\"");
+    let found = find(&made, &text(&new, Format::Json));
+    assert_eq!(found, (State::Changed, "plan/items/1".into()));
+}
+
+#[test]
+fn controls_after_many_other_elements_are_found() {
+    let from = |plan: &str| text(plan, Format::Xml);
+    let plan = |parameters: usize| {
+        let before = "<set-parameter param-id='p'/>".repeat(parameters);
+        let one =
+            |id: &str| format!("<requirement control-id='{id}'><by uuid='{id}-by'/></requirement>");
+        // Only the last one has parts.
+        let text = format!(
+            "<plan><all>{before}<requirement control-id='ac-1'/>{}</all></plan>",
+            one("ac-2")
+        );
+        from(&text)
+    };
+    let old = plan(450);
+    let way = |n: usize| format!("/plan[0]/all[0]/requirement[{n}]");
+    for (address, inner) in [(way(451), ""), (way(451) + "/by[0]", "/by[0]")] {
+        let made = on(&old, &address);
+        assert_ne!(made.anchor.kind, Kind::XmlPath, "{address}");
+        assert_eq!(find(&made, &old).0, State::Attached);
+        let found = find(&made, &plan(451));
+        assert_eq!(
+            found,
+            (State::Attached, format!("{}{inner}", &way(452)[1..]))
+        );
+    }
+}
+
+#[test]
+fn rows_far_down_are_found_when_they_move() {
+    let table = |first: usize| {
+        let rows = (first..4000).map(|n| format!("r{n}\n"));
+        text(&format!("Name\n{}", rows.collect::<String>()), Format::Csv)
+    };
+    let made = on(&table(1), "/rows/3004");
+    let found = find(&made, &table(0));
+    assert_eq!(found, (State::Relocated, "rows/3005".into()));
+    // Also when the table is now shorter than its old position.
+    let last = on(&table(0), "/rows/3999");
+    assert_eq!(
+        find(&last, &table(500)),
+        (State::Relocated, "rows/3499".into())
+    );
+}
+
+#[test]
+fn the_nearest_record_with_a_key_is_used() {
+    let document = text(
+        r#"{"groups": [{"gid": "G", "items": [{"iid": "I", "x": 1}]}]}"#,
+        Format::Json,
+    );
+    let path = |p: &str| FPath::parse(p).unwrap();
+    let (outer, gid) = (path("/groups/*"), path("gid"));
+    let (inner, iid) = (path("/groups/*/items/*"), path("iid"));
+    let keyed = [
+        Keyed {
+            source: &outer,
+            key: &gid,
+        },
+        Keyed {
+            source: &inner,
+            key: &iid,
+        },
+    ];
+    let mut finder = Finder::new(&document);
+    let made = make(&mut finder, false, &keyed, "/groups/0/items/0/x");
+    let anchor = made.unwrap().unwrap().anchor;
+    assert_eq!((&*anchor.value, &*anchor.inside), ("I", "/x"));
+}
+
+#[test]
+fn a_file_that_would_lose_something_is_not_read() {
+    let head = "apiVersion: foliolight/comments/v1\nkind: CommentStore\n";
+    let one = |text: &str| {
+        format!(
+            "comments:\n  - id: A\n    anchor: {{kind: file}}\n    author: a\n    created: '1'\n    updated: '1'\n    status: open\n    text: {text}\n"
+        )
+    };
+    let good = head.to_owned() + &one("Fine");
+    Store::read(good.as_bytes()).unwrap();
+    for bad in [
+        good.clone() + &one("Again"),
+        good.clone() + "---\nmore: true\n",
+        head.to_owned() + &one("!mine Fine"),
+        head.to_owned() + &one(&"x".repeat(20_001)),
+    ] {
+        assert!(Store::read(bad.as_bytes()).is_err(), "{bad:.300}");
+    }
+    let bytes = [good.trim_end().as_bytes(), b"\xff\n"].concat();
+    assert!(Store::read(&bytes).is_err());
+}
+
+#[test]
+fn a_shared_page_has_nothing_that_loads_or_misleads() {
+    let mut store = Store::read(
+        b"apiVersion: foliolight/comments/v1
+kind: CommentStore
+comments:
+  - id: A
+    anchor: {kind: oscal-uuid, value: abc, label: Words of the document}
+    author: a
+    created: '1'
+    updated: '1'
+    status: open
+    text: x
+",
+    )
+    .unwrap();
+    store.comments[0].text = "Is **good**\n- one\n\n## Fake\nTitle\n---\n<img src=x> ![p](https://a.example/p) \\<b>\n\u{202e}back\n- ```\n```\n<kept> ## as is".into();
+    let shared = [Shared {
+        system: "S".into(),
+        document_type: "T".into(),
+        file: "f".into(),
+        state: None,
+        address: String::new(),
+        comment: store.comments.remove(0),
+    }];
+    let page = to_markdown(&shared, false);
+    for kept in [
+        "Is **good**\n- one\n",
+        "```\n<kept> ## as is\n```\n",
+        // A backslash in the text cannot undo the one that is put before `<`.
+        r" \\\<b\>",
+    ] {
+        assert!(page.contains(kept), "{page}");
+    }
+    for bad in [
+        "\n## Fake",
+        "\n---",
+        " <img",
+        "![",
+        "p](",
+        "\u{202e}",
+        "- ```",
+    ] {
+        assert!(!page.contains(bad), "{bad:?} in {page}");
+    }
+    let table = String::from_utf8(to_csv(&shared, false).unwrap()).unwrap();
+    for out in [&page, &table, &to_json(&shared, false).to_string()] {
+        assert!(!out.contains("Words of"), "{out}");
+    }
+    assert!(to_markdown(&shared, true).contains("Words of the document"));
+}
