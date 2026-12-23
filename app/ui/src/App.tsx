@@ -314,7 +314,8 @@ export function App() {
         const now = parts.findIndex((p) => p.contains(document.activeElement))
         const step = event.shiftKey ? -1 : 1
         const next = parts[(now + step + parts.length) % parts.length]
-        next?.querySelector<HTMLElement>('[role=tree], input, button, [tabindex="0"]')?.focus()
+        const inside = next?.querySelector<HTMLElement>('[role=tree], input, button, [tabindex="0"]')
+        ;(inside ?? next)?.focus()
       } else if (key === 'escape' && drawer) setDrawer(null)
       else return
       event.preventDefault()
@@ -530,7 +531,7 @@ export function App() {
           )}
         </div>
 
-        <footer className="statusbar">
+        <footer className="statusbar" data-part tabIndex={-1}>
           {shown && !shown.attachment && status
             ? statusText(status).map((text) => <span key={text}>{text}</span>)
             : <span>Ready</span>}

@@ -103,6 +103,7 @@ export class Terms {
 
   group(field: string, group: Group): string {
     if (group.kind === 'not-stated') return NOT_STATED
+    if (group.kind === 'other') return `${Number(group.value).toLocaleString()} other values`
     if (group.kind === 'unreadable') return 'Not in the expected form'
     return this.value(field, group.value)
   }

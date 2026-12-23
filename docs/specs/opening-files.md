@@ -161,7 +161,7 @@ Each refusal reason has its own plain-language sentence, for example:
 ## 6. Folder views (bindings)
 
 - A binding links a view to a document-type folder for one CSP, or to a file name pattern inside it. Bindings are stored in the app config (`schemaBindings`), not in the library, so nothing is written next to package files.
-- The status bar and the view chooser always show which view is in use and why ("chosen for this folder").
+- The view chooser shows which view is in use, and offers to stop using it when it was chosen for this folder.
 - Changing the folder's view later, or clearing it, is available from the view chooser and from the folder's context menu.
 
 ## 7. Accessibility

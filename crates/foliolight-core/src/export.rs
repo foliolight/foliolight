@@ -49,26 +49,48 @@ pub struct Written {
 /// Gives the next row, nothing at the end, or an error to stop.
 pub type Next<'a> = &'a mut dyn FnMut() -> io::Result<Option<Vec<Value>>>;
 
+/// The kind and content of a `data:` address. Prose that happens to start
+/// with "Data:" is not one.
+fn data_address(text: &str) -> Option<(&str, &str)> {
+    let rest = text
+        .get(..5)
+        .filter(|s| s.eq_ignore_ascii_case("data:"))
+        .and(text.get(5..))?;
+    let (kind, data) = rest.split_once(',')?;
+    let plain = kind.len() <= 200 && !kind.contains(char::is_whitespace);
+    plain.then_some((kind, data))
+}
+
 /// Encoded files inside a value would only fill a cell with noise.
 fn without_encoded(text: &str) -> Cow<'_, str> {
-    let (data, what) = match text.strip_prefix("data:").and_then(|t| t.split_once(',')) {
-        Some((kind, _)) if kind.starts_with("image/") => return "[image omitted]".into(),
-        Some((_, data)) => (data, "[attachment omitted]"),
-        None => (text, "[attachment omitted]"),
-    };
-    let is_data = text.starts_with("data:") || data.len() >= 100;
+    if let Some((kind, _)) = data_address(text) {
+        let image = kind
+            .get(..6)
+            .is_some_and(|k| k.eq_ignore_ascii_case("image/"));
+        return if image {
+            "[image omitted]"
+        } else {
+            "[attachment omitted]"
+        }
+        .into();
+    }
     let encoded =
         |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'\n' | b'\r');
     // A long word is not enough: encoded data mixes cases and digits.
-    let bytes = data.as_bytes();
+    let bytes = text.as_bytes();
     let mixed = bytes.iter().any(u8::is_ascii_uppercase)
         && bytes.iter().any(u8::is_ascii_lowercase)
         && bytes.iter().any(u8::is_ascii_digit);
-    if is_data && mixed && bytes.iter().all(|b| encoded(*b)) {
+    if bytes.len() >= 100 && mixed && bytes.iter().all(|b| encoded(*b)) {
         let image = ["iVBORw0KGgo", "/9j/", "R0lGOD"]
             .iter()
-            .any(|m| data.starts_with(m));
-        return if image { "[image omitted]" } else { what }.into();
+            .any(|m| text.starts_with(m));
+        return if image {
+            "[image omitted]"
+        } else {
+            "[attachment omitted]"
+        }
+        .into();
     }
     text.into()
 }
@@ -134,6 +156,8 @@ fn escaped(text: &str) -> String {
     out
 }
 
+const ABOUT: &str = "About this export";
+
 /// A name Excel accepts for a sheet.
 fn sheet_name(name: &str, number: usize) -> String {
     let end = match number {
@@ -160,7 +184,16 @@ fn sheet_name(name: &str, number: usize) -> String {
         cut.push(c);
     }
     let cut = cut.trim();
-    format!("{}{end}", if cut.is_empty() { "Records" } else { cut })
+    // Two sheets cannot share a name, and Excel keeps "History" for itself.
+    let taken = [ABOUT, "History"]
+        .iter()
+        .any(|t| cut.eq_ignore_ascii_case(t));
+    let cut = if cut.is_empty() || taken && end.is_empty() {
+        "Records"
+    } else {
+        cut
+    };
+    format!("{cut}{end}")
 }
 
 const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -359,7 +392,7 @@ fn write_book(
         book.row(&names, true, &mut written)?;
     }
     book.end_sheet()?;
-    let title = "About this export".to_owned();
+    let title = ABOUT.to_owned();
     book.start_sheet(title.clone(), &[26, 90])?;
     let mut ignored = Written::default();
     book.row(&[Value::Text(title), Value::Empty], true, &mut ignored)?;
@@ -564,6 +597,30 @@ mod tests {
         assert_eq!(sheet.matches("[image omitted]").count(), 2);
         assert_eq!(sheet.matches("[attachment omitted]").count(), 1);
         assert!(sheet.contains("https://example.com/a"));
+    }
+
+    #[test]
+    fn data_addresses_are_left_out_but_prose_is_not() {
+        for (given, kept) in [
+            ("DATA:image/svg+xml,<svg/>", "[image omitted]"),
+            ("Data:IMAGE/png;base64,AAAA", "[image omitted]"),
+            ("data:text/html,<p>hi</p>", "[attachment omitted]"),
+            ("data:,embedded%20secret", "[attachment omitted]"),
+            (
+                "Data: logs, metrics and traces",
+                "Data: logs, metrics and traces",
+            ),
+            ("database, backups", "database, backups"),
+        ] {
+            assert_eq!(without_encoded(given), kept, "{given}");
+        }
+    }
+
+    #[test]
+    fn sheet_names_do_not_collide() {
+        assert_eq!(sheet_name("about this export?", 1), "Records");
+        assert_eq!(sheet_name("History", 1), "Records");
+        assert_eq!(sheet_name("History", 2), "History (2)");
     }
 
     #[test]

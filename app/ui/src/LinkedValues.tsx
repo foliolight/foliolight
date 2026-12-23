@@ -50,6 +50,11 @@ interface Found {
 
 /** An identifier, shown as the name of what it stands for. */
 export function ItemLink({ id }: { id: string }) {
+  // Asking for one identifier is not asking for the next one shown here.
+  return <Identifier key={id} id={id} />
+}
+
+function Identifier({ id }: { id: string }) {
   const links = useContext(LinksContext)
   const [asked, setAsked] = useState(false)
   const answer = useAnswer<Found>('lookup', links && { session: links.session, id, asked })

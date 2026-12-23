@@ -174,6 +174,7 @@ fn compare(table: &Table, field: &str, bucket: Option<Bucket>, expected: &Value,
             }
             GroupKind::NotStated => missing = group.rows,
             GroupKind::Unreadable => panic!("{note} {field}: unreadable values"),
+            GroupKind::Other => panic!("{note} {field}: values put together"),
         }
     }
     let by_value = expected["byValue"].as_object().unwrap();

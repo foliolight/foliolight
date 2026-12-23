@@ -5,6 +5,7 @@
 //! thread, so the first page never waits for them.
 
 use crate::failure::{Answer, Failure};
+use crate::lookup::Lookups;
 use crate::tables::Records;
 use foliolight_core::Limits;
 use foliolight_core::dataset::Definition;
@@ -50,6 +51,8 @@ pub struct Session {
     search: AtomicU64,
     /// Records read for views, by view and dataset.
     records: Mutex<HashMap<String, Arc<Records>>>,
+    /// Identifiers already searched for.
+    pub lookups: Mutex<Lookups>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -76,6 +79,7 @@ impl Session {
             cancelled: AtomicBool::new(false),
             search: AtomicU64::new(0),
             records: Mutex::default(),
+            lookups: Mutex::default(),
         });
         let worker = Arc::clone(&session);
         std::thread::Builder::new()

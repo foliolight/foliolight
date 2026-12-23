@@ -241,3 +241,60 @@ fn empty_months_show_as_zero() {
         ]
     );
 }
+
+#[test]
+fn a_listed_number_takes_in_the_ways_of_writing_it() {
+    let table = table(r#"[{"n": 5.0}, {"n": 5}]"#, &[("n", FieldType::Number)]);
+    let by = Grouping {
+        field: "n".into(),
+        bucket: None,
+        order: vec!["5".into()],
+    };
+    let groups = table
+        .groups(&vec![true; 2], &by, None, &Measure::Count)
+        .unwrap();
+    assert_eq!(groups.len(), 1);
+    assert_eq!((groups[0].value.as_str(), groups[0].rows), ("5", 2));
+}
+
+#[test]
+fn many_values_of_a_second_field_are_put_together() {
+    // Sixty values of b, the low ones used more often.
+    let records: Vec<Value> = (0..60)
+        .flat_map(|b| (0..=(59 - b) / 20).map(move |_| json!({"a": "x", "b": format!("v{b}")})))
+        .chain([json!({"a": "y", "b": "v59"})])
+        .collect();
+    let rows = records.len();
+    let table = table(
+        &Value::Array(records).to_string(),
+        &[("a", FieldType::Text), ("b", FieldType::Text)],
+    );
+    let grouping = |field: &str, order: &[&str]| Grouping {
+        field: field.into(),
+        bucket: None,
+        order: order.iter().map(|v| (*v).to_owned()).collect(),
+    };
+    let all = vec![true; rows];
+    let by = grouping("a", &[]);
+    let then = grouping("b", &["v59", "absent"]);
+    let groups = table
+        .groups(&all, &by, Some(&then), &Measure::Count)
+        .unwrap();
+    for group in &groups {
+        let parts = &group.parts;
+        assert_eq!(parts.iter().map(|p| p.rows).sum::<usize>(), group.rows);
+        let other = parts.iter().find(|p| p.kind == GroupKind::Other);
+        if let Some(other) = other {
+            // Sixty values in the file, of which 24 are shown.
+            assert_eq!(other.value, "36");
+            // Its filter opens exactly the rows it counts.
+            let both = Condition::All(vec![group.condition.clone(), other.condition.clone()]);
+            let chosen = table.select(&both).unwrap();
+            assert_eq!(chosen.iter().filter(|c| **c).count(), other.rows);
+        }
+    }
+    assert_eq!(groups[0].parts[0].value, "v59");
+    assert_eq!(groups[0].parts[1].value, "absent");
+    // 24 shown, the listed one with no records, and the rest together.
+    assert_eq!(groups[0].parts.len(), 26);
+}

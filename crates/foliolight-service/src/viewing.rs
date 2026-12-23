@@ -113,6 +113,7 @@ fn group(found: &Group) -> Value {
     json!({
         "kind": match found.kind {
             GroupKind::Value => "value",
+            GroupKind::Other => "other",
             GroupKind::NotStated => "not-stated",
             GroupKind::Unreadable => "unreadable",
         },

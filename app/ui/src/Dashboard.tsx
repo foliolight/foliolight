@@ -23,6 +23,8 @@ interface Drawn {
   filter: Filter
   parts: Drawn[]
   stated: boolean
+  /** How many values are put together here. */
+  stands: number
 }
 
 function drawn(terms: Terms, widget: Widget, groups: Group[], counts: boolean, field: string): Drawn[] {
@@ -37,6 +39,7 @@ function drawn(terms: Terms, widget: Widget, groups: Group[], counts: boolean, f
     filter: group.filter,
     parts: widget.then ? drawn(terms, widget, group.parts, counts, widget.then) : [],
     stated: group.kind === 'value',
+    stands: group.kind === 'other' ? Number(group.value) : 1,
   }))
 }
 
@@ -51,6 +54,7 @@ function rest(shown: Drawn[], groups: number, rows: number): Drawn {
     filter,
     parts: [],
     stated: false,
+    stands: groups,
   }
 }
 
@@ -96,7 +100,8 @@ function Bars({ groups, total, counts, open }: { groups: Drawn[]; total: number;
 }
 
 function Stacks({ groups, open }: { groups: Drawn[]; open: Open }) {
-  const most = Math.max(...groups.map((g) => g.size), 0)
+  // The longest bar fills the track, whatever the sizes of the parts add up to.
+  const most = Math.max(...groups.map((g) => g.parts.reduce((sum, p) => sum + Math.max(0, p.size), 0)), 0)
   const all = kinds(groups)
   return (
     <>
@@ -115,7 +120,7 @@ function Stacks({ groups, open }: { groups: Drawn[]; open: Open }) {
             <span className="bar-track">
               {all.map((kind, i) => {
                 const part = group.parts.find((p) => p.key === kind.key)
-                if (!part || part.size <= 0) return null
+                if (!part || part.size <= 0 || most <= 0) return null
                 const says = `${group.name}, ${part.name}: ${records(part.rows)}`
                 return (
                   <button
@@ -171,10 +176,11 @@ function Donut({ groups, open }: { groups: Drawn[]; open: Open }) {
   const id = useId()
   const whole = groups.reduce((sum, g) => sum + g.size, 0)
   let shown = groups
-  if (groups.length > SLICES + 1) {
-    const kept = groups.slice(0, SLICES)
-    const others = groups.slice(SLICES)
-    const other = rest(kept, others.length, others.reduce((sum, g) => sum + g.rows, 0))
+  if (groups.length > SLICES) {
+    const kept = groups.slice(0, SLICES - 1)
+    const others = groups.slice(SLICES - 1)
+    const values = others.reduce((sum, g) => sum + g.stands, 0)
+    const other = rest(kept, values, others.reduce((sum, g) => sum + g.rows, 0))
     shown = [...kept, { ...other, size: others.reduce((sum, g) => sum + g.size, 0) }]
   }
   // Each slice is part of a circle whose length is 100.
@@ -382,8 +388,11 @@ function Card(props: {
   onExport: ((chart: NonNullable<Exported['chart']>) => void) | undefined
   open: Open
   onRow: (row: number) => void
+  /** Whether a heading of the section stands above the card. */
+  under: boolean
 }) {
   const { widget, answer, terms, asTable, open, onExport } = props
+  const Heading = props.under ? 'h3' : 'h2'
   const id = useId()
   const counts = answer.counts ?? true
   const groups = widget.group ? drawn(terms, widget, answer.groups ?? [], counts, widget.group) : []
@@ -448,7 +457,7 @@ function Card(props: {
   return (
     <div className="card" role="group" aria-labelledby={id} style={{ gridColumn: `span ${props.span}` }}>
       <header>
-        <h3 id={id}>{widget.label}</h3>
+        <Heading id={id}>{widget.label}</Heading>
         {CHARTS.includes(widget.type) && total > 0 && !absent && (
           <IconButton
             small
@@ -508,6 +517,7 @@ export function Dashboard(props: {
   asTables: boolean
   onAsTables: (on: boolean) => void
   onExport: ((what: Exported) => void) | undefined
+  under: boolean
   onOpen: (filters: Filter[]) => void
   onRow: (row: number) => void
 }) {
@@ -610,6 +620,7 @@ export function Dashboard(props: {
                     }
                     open={open}
                     onRow={props.onRow}
+                    under={props.under}
                   />
                 )
               })}

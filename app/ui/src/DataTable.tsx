@@ -75,6 +75,8 @@ function Picker(props: {
   terms: Terms
   field: string
   value: Filter | undefined
+  /** What already narrows the table, so that the counts are of its records. */
+  filters: Filter[]
   onPick: (filter: Filter | null) => void
 }) {
   const { terms, field, value } = props
@@ -85,6 +87,7 @@ function Picker(props: {
     view: props.view,
     dataset,
     field,
+    filters: props.filters,
   })
   const groups = answer.value?.groups ?? []
   const chosen = value ? groups.findIndex((g) => JSON.stringify(g.filter) === JSON.stringify(value)) : -1
@@ -189,7 +192,11 @@ export function DataTable(props: {
   const chips = [
     ...(asked.given ?? []).map((filter, i) => ({
       text: terms.filter(filter),
-      remove: () => onAsk({ ...asked, given: (asked.given ?? []).filter((_, j) => j !== i) }),
+      // Without any, the table is back to its own usual records.
+      remove: () => {
+        const given = (asked.given ?? []).filter((_, j) => j !== i)
+        onAsk({ ...asked, given: given.length > 0 ? given : null })
+      },
     })),
     ...Object.entries(asked.picked).map(([field, filter]) => ({
       text: terms.filter(filter),
@@ -212,7 +219,8 @@ export function DataTable(props: {
       return `${label}, ${down ? 'last to first' : 'first to last'}`
     }
     onExport?.({
-      name: section.label || terms.dataset.label,
+      // A tab's name describes its own records, not ones chosen elsewhere.
+      name: (asked.given && section.filter ? '' : section.label) || terms.dataset.label,
       filters: [...own, ...added],
       short: added.join(', ').replaceAll(': ', ' ').replaceAll('"', ''),
       order: [...(group ? [by(group, false)] : []), ...(sort ? [by(...sort)] : [])].join('; then ') || 'As in the file',
@@ -261,6 +269,10 @@ export function DataTable(props: {
               terms={terms}
               field={field}
               value={asked.picked[field]}
+              filters={[
+                ...(asked.given ?? (section.filter ? [section.filter] : [])),
+                ...Object.entries(asked.picked).flatMap(([other, filter]) => (other === field ? [] : [filter])),
+              ]}
               onPick={(filter) => {
                 const picked = { ...asked.picked }
                 if (filter) picked[field] = filter
@@ -271,7 +283,7 @@ export function DataTable(props: {
           ))}
         </div>
       )}
-      {chips.length > 0 && (
+      {(chips.length > 0 || (asked.given !== null && !!section.filter)) && (
         <div className="chips">
           <ul>
             {chips.map((chip) => (
@@ -284,7 +296,7 @@ export function DataTable(props: {
             ))}
           </ul>
           <button type="button" className="button small" onClick={reset}>
-            Show all records
+            {section.filter ? 'Clear filters' : 'Show all records'}
           </button>
         </div>
       )}
@@ -326,7 +338,12 @@ export function DataTable(props: {
                 const cell = group ? row.cells[columns.length] : undefined
                 const own = JSON.stringify(cell)
                 const before = loaded.rows[at - 1]?.cells[columns.length]
-                const starts = group !== null && (at === 0 || own !== JSON.stringify(before))
+                // Unreadable values share one heading, as they share one count.
+                const same = (other: typeof cell) =>
+                  typeof cell === 'string' || cell === null
+                    ? own === JSON.stringify(other)
+                    : typeof other === 'object' && other !== null
+                const starts = group !== null && (at === 0 || !same(before as typeof cell))
                 const kind = cell === null ? 'not-stated' : typeof cell === 'string' ? 'value' : 'unreadable'
                 const found = groups.value?.groups.find(
                   (g) => g.kind === kind && (kind !== 'value' || g.value === cell),
@@ -343,7 +360,7 @@ export function DataTable(props: {
                   })
                 return [
                   starts && (
-                    <tr key={`group ${own}`} className="group-row">
+                    <tr key={`group ${row.row}`} className="group-row">
                       <th scope="colgroup" colSpan={columns.length}>
                         {name}
                         {found && !search && (

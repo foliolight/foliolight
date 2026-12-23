@@ -18,7 +18,8 @@ use foliolight_core::view::{Body, Dataset, Formatter, NOT_STATED, Section, Shape
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::ffi::OsString;
-use std::io::{self, Write};
+use std::fs::File;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -314,19 +315,37 @@ impl Plan {
                 xlsx(file, &self.name, &self.headings, &mut next, &about)
             });
         }
-        let written = write_through(&job.path, |file| csv(file, &self.headings, &mut next))?;
-        if self.about_file {
-            let lines = self.about(&written, sha256.as_deref());
-            write_through(&about_path(&job.path), |file| {
-                write!(file, "\u{feff}About this export\r\n\r\n")?;
-                for (name, text) in lines {
-                    write!(file, "{name}: {text}\r\n")?;
-                }
-                Ok(())
-            })?;
-        }
-        Ok(written)
+        // The data file takes its name only once its description is saved, so
+        // a failure leaves neither behind.
+        write_through(&job.path, |file| {
+            let written = csv(file, &self.headings, &mut next)?;
+            if self.about_file {
+                let lines = self.about(&written, sha256.as_deref());
+                write_through(&about_path(&job.path), |file| {
+                    write!(file, "{ABOUT_HEAD}\r\n\r\n")?;
+                    for (name, text) in lines {
+                        write!(file, "{name}: {text}\r\n")?;
+                    }
+                    Ok(())
+                })?;
+            }
+            Ok(written)
+        })
     }
+}
+
+/// How every description file begins.
+const ABOUT_HEAD: &str = "\u{feff}About this export";
+
+/// Whether a file is a description written by an earlier export.
+fn is_description(path: &Path) -> bool {
+    let mut start = [0; ABOUT_HEAD.len()];
+    let plain = path.symlink_metadata().is_ok_and(|m| m.is_file());
+    plain
+        && File::open(path)
+            .and_then(|mut f| f.read_exact(&mut start))
+            .is_ok()
+        && start == ABOUT_HEAD.as_bytes()
 }
 
 /// `findings.csv` is described by `findings.about.txt`.
@@ -529,7 +548,9 @@ impl Service {
                 return Err(Failure::new("export-source"));
             }
             // The dialog asked about replacing the name it was given only.
-            let agreed = has_ending && !inside && exists;
+            // The description that went with that file may go with it.
+            let asked = has_ending && !inside && exists;
+            let agreed = asked && (target == &path || is_description(target));
             if target.symlink_metadata().is_ok() && !agreed {
                 let name = target.file_name().unwrap_or_default().to_string_lossy();
                 return Err(Failure::with("export-exists", name));

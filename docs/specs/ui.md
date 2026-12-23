@@ -134,7 +134,7 @@ False positive  ######                  104   NLEV          ############ 226
 Fixed           ####################### 500   Not stated    #              7
 ```
 
-- Every tile, bar, slice, and number in a chart table can be selected. It opens the page that lists those records, filtered to match. Each filter shows as a chip with its own remove button, and **Show all records** clears them.
+- Every tile, bar, slice, and number in a chart table can be selected. It opens the page that lists those records, filtered to match. Each filter shows as a chip with its own remove button, and **Show all records** clears them. On a tab that lists only some records, the button is **Clear filters** and returns to those.
 - **Show all as tables** turns every chart into a table, and the choice is remembered. Each chart also has its own button to switch, and an **Export** button that writes the numbers shown (see [export](export.md)). Ctrl+Shift+E exports the table or chart that has the focus.
 - A chart whose field the file does not have says "Not stated in any of N records".
 - Editing charts and **Chart this column** come with the view builder and are not built yet.

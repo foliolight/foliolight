@@ -252,7 +252,7 @@ export function Viewer(props: {
         </div>
       )}
 
-      <div className="notices">
+      <div className="notices" aria-live="polite" aria-relevant="additions">
         {status?.changedOnDisk && (
           <Notice
             tone="warning"

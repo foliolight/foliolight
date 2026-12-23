@@ -12,8 +12,8 @@ use crate::fpath::Path as FPath;
 use crate::parsers::node::{Flow, Kind};
 use crate::tree::Tree;
 use crate::{ReadError, dates};
-use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::cmp::{Ordering, Reverse};
+use std::collections::{HashMap, HashSet};
 
 const DAY: Millis = 86_400_000;
 /// Empty periods are only filled in for charts this long or shorter.
@@ -378,9 +378,11 @@ fn compare(a: &Cell, b: &Cell) -> Ordering {
         (Cell::Number { value: x, .. }, Cell::Number { value: y, .. }) => x.total_cmp(y),
         (Cell::Date { at: x, .. }, Cell::Date { at: y, .. }) => x.cmp(y),
         (Cell::Bool(x), Cell::Bool(y)) => y.cmp(x),
+        // Texts that differ only in case stay apart, so equal ones are together.
         _ => place(a)
             .cmp(&place(b))
-            .then_with(|| natural(a.text(), b.text())),
+            .then_with(|| natural(a.text(), b.text()))
+            .then_with(|| a.text().cmp(b.text())),
     }
 }
 
@@ -407,6 +409,9 @@ pub struct Grouping {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GroupKind {
     Value,
+    /// Every value of a second field that has no place of its own. `value`
+    /// says how many there are.
+    Other,
     NotStated,
     Unreadable,
 }
@@ -424,8 +429,180 @@ pub struct Group {
     pub parts: Vec<Group>,
 }
 
+/// Groups that are split by a second field. Later ones are only counted.
+const MOST_SPLIT: usize = 200;
+/// Values of the second field that keep a place of their own.
+const MOST_SERIES: usize = 24;
+
+/// The different groups of one field, and which of them each value is in.
+struct Slots {
+    /// Kind, name, and the first value with that name.
+    all: Vec<(GroupKind, String, usize)>,
+    /// By the number of a value in its column.
+    of: Vec<usize>,
+}
+
+/// The values of a second field, worked out once for all the groups.
+struct Split<'t> {
+    by: &'t Grouping,
+    column: &'t Column,
+    slots: Slots,
+    kept: Vec<bool>,
+    /// Selects the rows of every value that is not kept.
+    other: Condition,
+    others: usize,
+    /// The same field, listing no more values than are shown.
+    listing: Grouping,
+}
+
 /// Which rows are in, one entry per row.
 pub type Mask = Vec<bool>;
+
+fn chosen(mask: &Mask) -> Vec<u32> {
+    (0u32..)
+        .zip(mask)
+        .filter_map(|(row, fits)| fits.then_some(row))
+        .collect()
+}
+
+fn slots(column: &Column, by: &Grouping) -> Slots {
+    // A number or a yes and no that the view lists goes by the view's name
+    // for it, so that 5.0 counts with "5".
+    let mut listed: HashMap<u64, &String> = HashMap::new();
+    for value in &by.order {
+        if let Ok(number) = value.trim().parse::<f64>() {
+            listed.entry((number + 0.0).to_bits()).or_insert(value);
+        }
+    }
+    let name = |cell: &Cell| match (cell, by.bucket) {
+        (Cell::Date { day, .. }, Some(bucket)) => period(*day, bucket),
+        (Cell::Number { value, .. }, _) => listed
+            .get(&(value + 0.0).to_bits())
+            .map_or_else(|| cell.text().to_owned(), |v| (*v).clone()),
+        (Cell::Bool(value), _) => {
+            let word = if *value { "true" } else { "false" };
+            let found = by.order.iter().find(|v| v.eq_ignore_ascii_case(word));
+            found.map_or_else(|| cell.text().to_owned(), Clone::clone)
+        }
+        _ => cell.text().to_owned(),
+    };
+    // Different values can share a name, such as two times in one month.
+    let mut all: Vec<(GroupKind, String, usize)> = Vec::new();
+    let mut known: HashMap<(u8, String), usize> = HashMap::new();
+    let mut of: Vec<usize> = Vec::with_capacity(column.distinct.len());
+    for (id, cell) in column.distinct.iter().enumerate() {
+        let kind = match cell {
+            Cell::Missing => GroupKind::NotStated,
+            Cell::Unreadable(_) => GroupKind::Unreadable,
+            _ => GroupKind::Value,
+        };
+        let text = if kind == GroupKind::Value {
+            name(cell)
+        } else {
+            String::new()
+        };
+        let slot = *known.entry((kind as u8, text.clone())).or_insert_with(|| {
+            all.push((kind, text, id));
+            all.len() - 1
+        });
+        of.push(slot);
+    }
+    Slots { all, of }
+}
+
+/// Selects the rows of one group.
+fn test(column: &Column, by: &Grouping, kind: GroupKind, value: &str, id: usize) -> Test {
+    match (kind, by.bucket, &column.distinct[id]) {
+        (GroupKind::NotStated, ..) => Test::Missing,
+        (GroupKind::Unreadable, ..) => Test::Unreadable,
+        (_, Some(bucket), Cell::Date { .. }) => Test::Period(bucket, value.to_owned()),
+        (_, _, cell) => Test::is(cell),
+    }
+}
+
+/// A group on the way to the answer, with the number of its first value and
+/// its rows.
+type Held = (usize, Group, Vec<u32>);
+
+/// Add groups that have no rows but are part of the picture: the gaps in a
+/// run of periods, and values the view lists.
+fn fill(column: &Column, by: &Grouping, measure: &Measure, groups: &mut Vec<Held>) {
+    let counts = matches!(measure, Measure::Count | Measure::CountDistinct(_));
+    let empty = |value: String, test: Test| {
+        let group = Group {
+            kind: GroupKind::Value,
+            value,
+            rows: 0,
+            measure: counts.then_some(0.0),
+            condition: Condition::Field {
+                field: by.field.clone(),
+                test,
+            },
+            parts: Vec::new(),
+        };
+        (0, group, Vec::new())
+    };
+    let values = groups.iter().filter(|g| g.1.kind == GroupKind::Value);
+    let mut there: HashSet<String> = values.map(|g| g.1.value.clone()).collect();
+    if let Some(bucket) = by.bucket {
+        let days = groups
+            .iter()
+            .filter_map(|(id, ..)| match column.distinct[*id] {
+                Cell::Date { day, .. } => Some(day),
+                _ => None,
+            });
+        let (first, last) = days.fold((i64::MAX, i64::MIN), |(a, b), d| (a.min(d), b.max(d)));
+        let mut names: Vec<String> = Vec::new();
+        // A mistyped year must not turn into thousands of columns.
+        if first < last && last - first <= MAX_DAYS {
+            for day in first..=last {
+                let name = period(day, bucket);
+                if names.last() != Some(&name) {
+                    names.push(name);
+                }
+            }
+        }
+        if names.len() <= MAX_PERIODS {
+            for value in names {
+                if there.insert(value.clone()) {
+                    let test = Test::Period(bucket, value.clone());
+                    groups.push(empty(value, test));
+                }
+            }
+        }
+    }
+    for value in &by.order {
+        if there.insert(value.clone()) {
+            groups.push(empty(value.clone(), Test::Equals(value.clone())));
+        }
+    }
+}
+
+/// Listed values first, in the view's order, and not stated last.
+fn arrange(column: &Column, by: &Grouping, groups: &mut [Held]) {
+    let mut order: HashMap<&str, usize> = HashMap::new();
+    for (i, value) in by.order.iter().enumerate() {
+        order.entry(value).or_insert(i);
+    }
+    let place = |g: &Group| match g.kind {
+        GroupKind::Value => order
+            .get(g.value.as_str())
+            .copied()
+            .unwrap_or(by.order.len()),
+        GroupKind::Other => usize::MAX - 2,
+        GroupKind::Unreadable => usize::MAX - 1,
+        GroupKind::NotStated => usize::MAX,
+    };
+    groups.sort_by(|(i, a, _), (j, b, _)| {
+        place(a).cmp(&place(b)).then_with(|| {
+            if by.bucket.is_some() {
+                a.value.cmp(&b.value)
+            } else {
+                compare(&column.distinct[*i], &column.distinct[*j])
+            }
+        })
+    });
+}
 
 impl Table {
     /// Read every record. `progress` gets the number read so far and can stop
@@ -594,31 +771,29 @@ impl Table {
     }
 
     pub fn measure(&self, mask: &Mask, measure: &Measure) -> Result<Option<f64>, QueryError> {
-        let chosen = || mask.iter().enumerate().filter(|(_, fits)| **fits);
+        self.measure_rows(&chosen(mask), measure)
+    }
+
+    fn measure_rows(&self, rows: &[u32], measure: &Measure) -> Result<Option<f64>, QueryError> {
         let (Measure::CountDistinct(field)
         | Measure::Sum(field)
         | Measure::Min(field)
         | Measure::Max(field)
         | Measure::Average(field)) = measure
         else {
-            return Ok(Some(chosen().count() as f64));
+            return Ok(Some(rows.len() as f64));
         };
         let column = self.column(field)?;
+        let cells = rows.iter().map(|row| column.cells[*row as usize]);
         if matches!(measure, Measure::CountDistinct(_)) {
-            let mut seen = vec![false; column.distinct.len()];
-            for (row, _) in chosen() {
-                seen[column.cells[row] as usize] = true;
-            }
             // Not stated is not a value.
-            return Ok(Some(seen.iter().skip(1).filter(|s| **s).count() as f64));
+            let seen: HashSet<u32> = cells.filter(|id| *id != 0).collect();
+            return Ok(Some(seen.len() as f64));
         }
-        let numbers =
-            chosen().filter_map(
-                |(row, _)| match column.distinct[column.cells[row] as usize] {
-                    Cell::Number { value, .. } => Some(value),
-                    _ => None,
-                },
-            );
+        let numbers = cells.filter_map(|id| match column.distinct[id as usize] {
+            Cell::Number { value, .. } => Some(value),
+            _ => None,
+        });
         let (mut count, mut sum) = (0usize, 0.0);
         let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
         for number in numbers {
@@ -644,159 +819,153 @@ impl Table {
         then: Option<&Grouping>,
         measure: &Measure,
     ) -> Result<Vec<Group>, QueryError> {
-        let column = self.column(&by.field)?;
-        let name = |cell: &Cell| match (cell, by.bucket) {
-            (Cell::Date { day, .. }, Some(bucket)) => period(*day, bucket),
-            _ => cell.text().to_owned(),
+        let rows = chosen(mask);
+        let split = match then {
+            Some(then) => Some(self.split(&rows, then)?),
+            None => None,
         };
-        // Different values can share a name, such as two times in one month.
-        let mut slots: Vec<(GroupKind, String, usize)> = Vec::new();
-        let mut known: HashMap<(u8, String), usize> = HashMap::new();
-        let mut slot_of: Vec<usize> = Vec::with_capacity(column.distinct.len());
-        for (id, cell) in column.distinct.iter().enumerate() {
-            let kind = match cell {
-                Cell::Missing => GroupKind::NotStated,
-                Cell::Unreadable(_) => GroupKind::Unreadable,
-                _ => GroupKind::Value,
-            };
-            let text = if kind == GroupKind::Value {
-                name(cell)
-            } else {
-                String::new()
-            };
-            let slot = *known.entry((kind as u8, text.clone())).or_insert_with(|| {
-                slots.push((kind, text, id));
-                slots.len() - 1
-            });
-            slot_of.push(slot);
-        }
-        let mut masks: Vec<Option<Mask>> = vec![None; slots.len()];
-        let mut counts = vec![0usize; slots.len()];
-        let plain = then.is_none() && *measure == Measure::Count;
-        for (row, _) in mask.iter().enumerate().filter(|(_, fits)| **fits) {
-            let slot = slot_of[column.cells[row] as usize];
-            counts[slot] += 1;
-            if !plain {
-                masks[slot].get_or_insert_with(|| vec![false; mask.len()])[row] = true;
-            }
+        let column = self.column(&by.field)?;
+        let slots = slots(column, by);
+        let mut held: Vec<Vec<u32>> = vec![Vec::new(); slots.all.len()];
+        for row in rows {
+            held[slots.of[column.cells[row as usize] as usize]].push(row);
         }
         let mut groups = Vec::new();
-        for (slot, (kind, value, id)) in slots.into_iter().enumerate() {
+        for ((kind, value, id), rows) in slots.all.into_iter().zip(held) {
             let listed = kind == GroupKind::Value && by.order.contains(&value);
-            if counts[slot] == 0 && !listed {
+            if rows.is_empty() && !listed {
                 continue;
             }
-            let test = match (kind, by.bucket, &column.distinct[id]) {
-                (GroupKind::NotStated, ..) => Test::Missing,
-                (GroupKind::Unreadable, ..) => Test::Unreadable,
-                (_, Some(bucket), Cell::Date { .. }) => Test::Period(bucket, value.clone()),
-                (_, _, cell) => Test::is(cell),
-            };
-            let rows = masks[slot].take();
-            let measured = match &rows {
-                Some(rows) => self.measure(rows, measure)?,
-                None if *measure == Measure::Count => Some(counts[slot] as f64),
-                None => None,
-            };
-            let parts = match (then, &rows) {
-                (Some(then), Some(rows)) => self.groups(rows, then, None, measure)?,
-                _ => Vec::new(),
-            };
-            groups.push((
-                id,
-                Group {
-                    kind,
-                    value,
-                    rows: counts[slot],
-                    measure: measured,
-                    condition: Condition::Field {
-                        field: by.field.clone(),
-                        test,
-                    },
-                    parts,
-                },
-            ));
+            let group = self.group(column, by, (kind, value, id), &rows, measure)?;
+            groups.push((id, group, rows));
         }
-        // A gap in time is part of the picture, so empty periods show too.
-        if let Some(bucket) = by.bucket {
-            let days = groups
-                .iter()
-                .filter_map(|(id, _)| match column.distinct[*id] {
-                    Cell::Date { day, .. } => Some(day),
-                    _ => None,
-                });
-            let (first, last) = days.fold((i64::MAX, i64::MIN), |(a, b), d| (a.min(d), b.max(d)));
-            let mut names: Vec<String> = Vec::new();
-            // A mistyped year must not turn into thousands of columns.
-            if first < last && last - first <= MAX_DAYS {
-                for day in first..=last {
-                    let name = period(day, bucket);
-                    if names.last() != Some(&name) {
-                        names.push(name);
-                    }
-                }
-            }
-            if names.len() <= MAX_PERIODS {
-                let is_new = |n: &String| !groups.iter().any(|(_, g)| g.value == *n);
-                let new: Vec<String> = names.into_iter().filter(is_new).collect();
-                groups.extend(new.into_iter().map(|value| {
-                    let field = by.field.clone();
-                    let test = Test::Period(bucket, value.clone());
-                    let counts = matches!(measure, Measure::Count | Measure::CountDistinct(_));
-                    let empty = Group {
-                        kind: GroupKind::Value,
-                        value,
-                        rows: 0,
-                        measure: counts.then_some(0.0),
-                        condition: Condition::Field { field, test },
-                        parts: Vec::new(),
-                    };
-                    (0, empty)
-                }));
+        fill(column, by, measure, &mut groups);
+        arrange(column, by, &mut groups);
+        if let Some(split) = &split {
+            for (_, group, rows) in groups.iter_mut().take(MOST_SPLIT) {
+                group.parts = self.parts(split, rows, measure)?;
             }
         }
-        // Listed values that no record has still show, as zero.
-        for value in &by.order {
-            if !groups
-                .iter()
-                .any(|(_, g)| g.kind == GroupKind::Value && g.value == *value)
-            {
-                groups.push((
-                    0,
-                    Group {
-                        kind: GroupKind::Value,
-                        value: value.clone(),
-                        rows: 0,
-                        measure: matches!(measure, Measure::Count | Measure::CountDistinct(_))
-                            .then_some(0.0),
-                        condition: Condition::Field {
-                            field: by.field.clone(),
-                            test: Test::Equals(value.clone()),
-                        },
-                        parts: Vec::new(),
-                    },
-                ));
-            }
+        Ok(groups.into_iter().map(|(_, g, _)| g).collect())
+    }
+
+    fn group(
+        &self,
+        column: &Column,
+        by: &Grouping,
+        (kind, value, id): (GroupKind, String, usize),
+        rows: &[u32],
+        measure: &Measure,
+    ) -> Result<Group, QueryError> {
+        Ok(Group {
+            kind,
+            rows: rows.len(),
+            measure: self.measure_rows(rows, measure)?,
+            condition: Condition::Field {
+                field: by.field.clone(),
+                test: test(column, by, kind, &value, id),
+            },
+            value,
+            parts: Vec::new(),
+        })
+    }
+
+    /// Choose which values of the second field are shown by themselves: the
+    /// listed ones first, then those with the most rows.
+    fn split<'t>(&'t self, rows: &[u32], by: &'t Grouping) -> Result<Split<'t>, QueryError> {
+        let column = self.column(&by.field)?;
+        let slots = slots(column, by);
+        let mut counts = vec![0usize; slots.all.len()];
+        for row in rows {
+            counts[slots.of[column.cells[*row as usize] as usize]] += 1;
         }
-        let place = |g: &Group| match g.kind {
-            GroupKind::Value => by
-                .order
-                .iter()
-                .position(|v| *v == g.value)
-                .unwrap_or(by.order.len()),
-            GroupKind::Unreadable => usize::MAX - 1,
-            GroupKind::NotStated => usize::MAX,
+        let listed = |slot: usize| {
+            let (kind, value, _) = &slots.all[slot];
+            let order = by.order.iter().position(|v| v == value);
+            order.filter(|_| *kind == GroupKind::Value)
         };
-        groups.sort_by(|(i, a), (j, b)| {
-            place(a).cmp(&place(b)).then_with(|| {
-                if by.bucket.is_some() {
-                    a.value.cmp(&b.value)
-                } else {
-                    compare(&column.distinct[*i], &column.distinct[*j])
-                }
-            })
+        let mut best: Vec<usize> = (0..counts.len())
+            .filter(|&slot| counts[slot] > 0 || listed(slot).is_some())
+            .collect();
+        best.sort_by_key(|&slot| {
+            let listed = listed(slot).unwrap_or(usize::MAX);
+            (listed, Reverse(counts[slot]))
         });
-        Ok(groups.into_iter().map(|(_, g)| g).collect())
+        let mut kept = vec![false; counts.len()];
+        for &slot in best.iter().take(MOST_SERIES) {
+            kept[slot] = true;
+        }
+        let shown = best.iter().take(MOST_SERIES).map(|&slot| {
+            let (kind, value, id) = &slots.all[slot];
+            Condition::Field {
+                field: by.field.clone(),
+                test: test(column, by, *kind, value, *id),
+            }
+        });
+        let other = Condition::Not(Box::new(Condition::Any(shown.collect())));
+        let others = best.len().saturating_sub(MOST_SERIES);
+        Ok(Split {
+            by,
+            column,
+            slots,
+            kept,
+            other,
+            others,
+            listing: Grouping {
+                order: by.order.iter().take(MOST_SERIES).cloned().collect(),
+                ..by.clone()
+            },
+        })
+    }
+
+    /// One group, split by the second field.
+    fn parts(
+        &self,
+        split: &Split<'_>,
+        rows: &[u32],
+        measure: &Measure,
+    ) -> Result<Vec<Group>, QueryError> {
+        let Split {
+            by, column, slots, ..
+        } = split;
+        let mut held: HashMap<usize, Vec<u32>> = HashMap::new();
+        let mut rest = Vec::new();
+        for &row in rows {
+            let slot = slots.of[column.cells[row as usize] as usize];
+            if split.kept[slot] {
+                held.entry(slot).or_default().push(row);
+            } else {
+                rest.push(row);
+            }
+        }
+        let mut parts = Vec::new();
+        for (slot, (kind, value, id)) in slots.all.iter().enumerate() {
+            let listed = *kind == GroupKind::Value && by.order.contains(value);
+            let rows = held.remove(&slot).unwrap_or_default();
+            if split.kept[slot] && (!rows.is_empty() || listed) {
+                let found = (*kind, value.clone(), *id);
+                let part = self.group(column, by, found, &rows, measure)?;
+                parts.push((*id, part, rows));
+            }
+        }
+        fill(column, &split.listing, measure, &mut parts);
+        arrange(column, by, &mut parts);
+        let mut parts: Vec<Group> = parts.into_iter().map(|(_, g, _)| g).collect();
+        if !rest.is_empty() {
+            let at = parts
+                .iter()
+                .position(|p| !matches!(p.kind, GroupKind::Value));
+            let other = Group {
+                kind: GroupKind::Other,
+                value: split.others.to_string(),
+                rows: rest.len(),
+                measure: self.measure_rows(&rest, measure)?,
+                condition: split.other.clone(),
+                parts: Vec::new(),
+            };
+            parts.insert(at.unwrap_or(parts.len()), other);
+        }
+        Ok(parts)
     }
 }
 

@@ -47,7 +47,7 @@ export function CellValue({ cell, shape }: { cell: Cell; shape: Shape }) {
   if (typeof cell !== 'string') {
     return (
       <span title="This value is not in the form this view expects. It is shown as written.">
-        <WarningIcon className="odd" weight="fill" aria-label="Not in the expected form" /> {cell.unreadable}
+        <WarningIcon className="odd" weight="fill" role="img" aria-label="Not in the expected form" /> {cell.unreadable}
       </span>
     )
   }

@@ -248,7 +248,13 @@ impl Shelf {
         }
         // The user's own first, then by priority, trust and name.
         views.sort_by_cached_key(|v| {
-            let place = (v.pack.is_some(), Reverse(v.view.priority), v.trust);
+            // The user's own, then installed packs, then the views that come
+            // with the app.
+            let tier = (
+                v.pack.is_some(),
+                v.pack.is_some() && v.trust == Trust::BuiltIn,
+            );
+            let place = (tier, Reverse(v.view.priority), v.trust);
             (place, v.pack.clone(), v.view.id.clone())
         });
         Self {

@@ -272,3 +272,20 @@ fn cancelled_or_turned_off_leaves_nothing() {
     let refused = app.export("out/big.csv", json!({}));
     assert_eq!(refused, Err("export-off".into()));
 }
+
+#[test]
+fn only_its_own_description_is_replaced_with_a_file() {
+    let app = start(&report());
+    let out = app.folder.path().join("out");
+    let first = app.export("out/list.csv", json!({"about": true})).unwrap();
+    app.finish(&first).unwrap();
+    // Saving over the same file again replaces both.
+    let again = app.export("out/list.csv", json!({"about": true})).unwrap();
+    app.finish(&again).unwrap();
+    assert!(app.read("out/list.about.txt").contains("About this export"));
+
+    std::fs::write(out.join("list.about.txt"), "notes someone wrote").unwrap();
+    let refused = app.export("out/list.csv", json!({"about": true}));
+    assert_eq!(refused, Err("export-exists".into()));
+    assert_eq!(app.read("out/list.about.txt"), "notes someone wrote");
+}

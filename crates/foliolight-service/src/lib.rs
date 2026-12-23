@@ -206,9 +206,10 @@ impl Service {
             "image" => self.image(&read(args)?),
             "link" => self.link(args),
             "lookup" => {
+                let session = self.session(&args)?;
                 let document = self.document(&args)?;
                 let args: Lookup = read(args)?;
-                lookup::lookup(&document, &args.id, args.asked)
+                lookup::remembered(&session.lookups, &document, &args.id, args.asked)
             }
             "openOutside" => self.open_outside(&read(args)?),
             "reveal" => {

@@ -138,7 +138,7 @@ export interface ViewsAnswer {
 }
 
 export interface Group {
-  kind: 'value' | 'not-stated' | 'unreadable'
+  kind: 'value' | 'other' | 'not-stated' | 'unreadable'
   value: string
   rows: number
   measure: number | null

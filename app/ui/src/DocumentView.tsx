@@ -120,11 +120,13 @@ export function DocumentView(props: {
 
   /** Where the records of a dataset are listed. */
   const tableOf = (dataset: string | null) => {
-    for (const p of pages) {
-      const table = flat(p.sections).find((s) => s.layout === 'table' && s.dataset === dataset)
-      if (table) return { page: p, table }
-    }
-    return null
+    const tables = pages.flatMap((p) =>
+      flat(p.sections)
+        .filter((s) => s.layout === 'table' && s.dataset === dataset)
+        .map((table) => ({ page: p, table })),
+    )
+    // A table of every record is the better place to land.
+    return tables.find((t) => !t.table.filter) ?? tables[0] ?? null
   }
 
   const open = (section: Section, filters: Filter[]) => {
@@ -150,6 +152,7 @@ export function DocumentView(props: {
           view={id}
           section={section}
           terms={own}
+          under={!!named || depth > 0}
           textScale={props.textScale}
           asTables={props.asTables}
           onAsTables={props.onAsTables}

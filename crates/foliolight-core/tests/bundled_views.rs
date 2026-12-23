@@ -160,6 +160,7 @@ fn compare(table: &Table, widget: &Widget, expected: &Value) {
             GroupKind::NotStated => &expected["missing"],
             GroupKind::Value => &expected["byValue"][&found.value],
             GroupKind::Unreadable => panic!("{}: a value could not be read", widget.label),
+            GroupKind::Other => panic!("{}: values were put together", widget.label),
         };
         // A value listed in the view that no record has is shown as zero.
         let wanted = wanted.as_u64().unwrap_or(0);
@@ -335,4 +336,19 @@ fn every_bundled_view_passes_its_author_checks() {
         }
     }
     assert_eq!(checked, 24);
+}
+
+#[test]
+fn an_installed_pack_comes_before_the_views_of_the_app() {
+    let mut signed = pack("fedramp-json");
+    signed.trust = Trust::Signed;
+    let shelf = Shelf::new(&[pack("oscal"), signed], &[]);
+    let trusts: Vec<_> = shelf.views.iter().map(|v| v.trust).collect();
+    let first_built_in = trusts.iter().position(|t| *t == Trust::BuiltIn).unwrap();
+    assert!(first_built_in > 0);
+    assert!(
+        trusts[first_built_in..]
+            .iter()
+            .all(|t| *t == Trust::BuiltIn)
+    );
 }

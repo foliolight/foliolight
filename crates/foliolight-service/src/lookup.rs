@@ -8,6 +8,8 @@ use crate::failure::Answer;
 use foliolight_core::document::{Document, Hit, Node};
 use foliolight_core::parsers::node::{Flow, Kind};
 use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 /// Names under which an item states its own identifier.
@@ -19,6 +21,16 @@ const MAX_ID: usize = 200;
 const TIME: Duration = Duration::from_millis(500);
 /// Each search reads the whole file, so larger files are searched on request.
 const SEARCH_UNASKED: u64 = 20 * 1024 * 1024;
+/// A page can show hundreds of identifiers. Past this much reading for one
+/// open file, the rest are searched on request.
+const UNASKED_BUDGET: u64 = 200 * 1024 * 1024;
+
+/// What has been searched for in one open file.
+#[derive(Default)]
+pub struct Lookups {
+    found: HashMap<String, Value>,
+    read_unasked: u64,
+}
 
 /// Whether the text before a hit reads like an item naming itself, as in
 /// `"uuid": "`, `id="` or `uuid: `. A reference reads `"party-uuid": "`.
@@ -71,6 +83,34 @@ fn title(document: &Document, item: &Node) -> Answer<Option<String>> {
     Ok(found)
 }
 
+/// As [`lookup`], answering each identifier once and keeping the searches
+/// nobody asked for within a budget.
+pub fn remembered(
+    lookups: &Mutex<Lookups>,
+    document: &Document,
+    id: &str,
+    asked: bool,
+) -> Answer<Value> {
+    let lock = || lookups.lock().unwrap_or_else(PoisonError::into_inner);
+    {
+        let mut kept = lock();
+        if let Some(found) = kept.found.get(id) {
+            return Ok(found.clone());
+        }
+        if !asked && id.len() <= MAX_ID && document.len() <= SEARCH_UNASKED {
+            if kept.read_unasked + document.len() > UNASKED_BUDGET {
+                return Ok(json!({"found": null, "title": null, "address": null}));
+            }
+            kept.read_unasked += document.len();
+        }
+    }
+    let found = lookup(document, id, asked)?;
+    if !found["found"].is_null() && id.len() <= MAX_ID {
+        lock().found.insert(id.to_owned(), found.clone());
+    }
+    Ok(found)
+}
+
 /// The item with this identifier: its title, if it has one, and its address.
 pub fn lookup(document: &Document, id: &str, asked: bool) -> Answer<Value> {
     if id.is_empty() || id.len() > MAX_ID {
@@ -106,4 +146,30 @@ pub fn lookup(document: &Document, id: &str, asked: bool) -> Answer<Value> {
         }
     }
     Ok(json!({"found": false, "title": null, "address": null}))
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+
+    use super::*;
+    use foliolight_core::Limits;
+    use foliolight_core::document::{Format, from_text};
+
+    #[test]
+    fn searches_nobody_asked_for_stay_within_a_budget() {
+        let text = r#"{"a": [{"uuid": "one", "title": "First"}]}"#;
+        let document = from_text(text, Format::Json, &Limits::default()).unwrap();
+        let lookups = Mutex::new(Lookups::default());
+        let found = remembered(&lookups, &document, "one", false).unwrap();
+        assert_eq!(found["title"], "First");
+        lookups.lock().unwrap().read_unasked = UNASKED_BUDGET;
+        // What was found before still answers, and new ones wait to be asked.
+        let again = remembered(&lookups, &document, "one", false).unwrap();
+        assert_eq!(again, found);
+        let other = remembered(&lookups, &document, "two", false).unwrap();
+        assert_eq!(other["found"], Value::Null);
+        let asked = remembered(&lookups, &document, "two", true).unwrap();
+        assert_eq!(asked["found"], false);
+    }
 }

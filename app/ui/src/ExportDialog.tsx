@@ -187,9 +187,7 @@ export function ExportDialog(props: {
     const { path, rows, shortened } = step.progress
     body = (
       <>
-        <div role="status">
-          <Status tone="matches">{`Saved ${count(rows, 'row')}.`}</Status>
-        </div>
+        <Status tone="matches">{`Saved ${count(rows, 'row')}.`}</Status>
         <p className="path">{path}</p>
         {!!shortened && (
           <Status tone="warning">
@@ -286,9 +284,20 @@ export function ExportDialog(props: {
       </>
     )
   }
+  // Said by a screen reader as each step comes. The box is always there, so
+  // that a change in it is noticed.
+  const announced =
+    step.at === 'writing'
+      ? 'Saving the export.'
+      : step.at === 'done'
+        ? `Export complete, ${count(step.progress.rows, 'row')} written.`
+        : ''
   return (
     <Dialog title={what.chart ? 'Export chart data' : 'Export'} onClose={close} footer={footer}>
       {body}
+      <p className="sr-only" role="status">
+        {announced}
+      </p>
     </Dialog>
   )
 }
