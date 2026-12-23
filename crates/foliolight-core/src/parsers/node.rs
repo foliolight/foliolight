@@ -97,7 +97,7 @@ pub struct Request {
 pub(super) const STRIDE: u64 = 1000;
 /// Containers deeper than this are found on demand.
 const INDEX_DEPTH: usize = 4;
-/// Containers with fewer children are quick to rescan, so are not recorded.
+/// Containers with fewer children are not recorded, except the outermost.
 const MIN_CHILDREN: u64 = 64;
 
 #[derive(Debug, Clone, Default)]
@@ -168,7 +168,7 @@ impl<'a> IndexBuilder<'a> {
     pub fn close(&mut self, depth: usize) {
         if depth <= INDEX_DEPTH
             && let Some((start, mut container)) = self.open.pop()
-            && container.children >= MIN_CHILDREN
+            && (depth == 0 || container.children >= MIN_CHILDREN)
         {
             container.checkpoints.shrink_to_fit();
             self.index.containers.insert(start, container);

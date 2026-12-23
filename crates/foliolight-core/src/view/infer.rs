@@ -92,7 +92,14 @@ fn step(name: &str) -> String {
 /// Attributes that say something about the record. One whose name XML does not
 /// allow cannot be named in a path. The outline still shows it.
 fn is_shown(attribute: &str) -> bool {
-    !attribute.starts_with("xmlns") && step(attribute) == attribute
+    !attribute.starts_with("xmlns") && step(attribute) == attribute && is_usable(attribute)
+}
+
+/// Whether a view can name this place and what is in it. Names can be so long
+/// that a path to them is not allowed. A list and a field in it are joined to
+/// one path, so each may take half.
+fn is_usable(path: &str) -> bool {
+    path.len() <= 500 && super::FPath::parse(path).is_ok()
 }
 
 fn is_markup(name: Option<&str>) -> bool {
@@ -292,7 +299,8 @@ impl Profile {
     /// The field at a path. A record with more names than anyone could choose
     /// from has none after the first many.
     fn field(&mut self, path: &str, name: &str, holds: Holds) -> Option<&mut Found> {
-        if self.fields.len() >= DIFFERENT_FIELDS && !self.places.contains_key(path) {
+        let is_new = !self.places.contains_key(path);
+        if is_new && (self.fields.len() >= DIFFERENT_FIELDS || !is_usable(path)) {
             return None;
         }
         let at = *self.places.entry(path.to_owned()).or_insert_with(|| {
@@ -328,7 +336,12 @@ impl Profile {
             let name = child.name.as_deref().unwrap_or_default();
             elements.entry(name).or_default().push(child);
         }
-        for child in &tree.children {
+        // A key used twice counts once, as its last value.
+        let keys = tree.children.iter().enumerate();
+        let last: HashMap<&str, usize> = keys
+            .filter_map(|(i, c)| Some((c.name.as_deref()?, i)))
+            .collect();
+        for (i, child) in tree.children.iter().enumerate() {
             let Some(name) = child.name.as_deref() else {
                 continue;
             };
@@ -339,7 +352,8 @@ impl Profile {
                 }
                 continue;
             }
-            if !seen.insert(name) {
+            let is_element = child.kind == Kind::Element;
+            if (!is_element && last.get(name) != Some(&i)) || !seen.insert(name) {
                 continue;
             }
             let path = format!("{before}{}", step(name));
@@ -513,6 +527,10 @@ impl Drafting<'_> {
         if !self.has_room() {
             return Ok(());
         }
+        if !is_usable(path) {
+            self.partial = true;
+            return Ok(());
+        }
         let at = self.sections.len();
         let children = self.children(node, CHILDREN)?;
         self.partial |= children.len() == CHILDREN;
@@ -533,14 +551,21 @@ impl Drafting<'_> {
         for name in children.iter().filter_map(|c| c.name.as_deref()) {
             *times.entry(name).or_default() += 1;
         }
-        for child in &children {
+        for (i, child) in children.iter().enumerate() {
             let Some(name) = child.name.as_deref() else {
                 continue;
             };
-            if !seen.insert(name) {
+            // A key used twice counts once, as its last value.
+            let same = |c: &Node| c.name.as_deref() == Some(name);
+            let is_hidden = !self.is_xml() && times[name] > 1 && children[i + 1..].iter().any(same);
+            if is_hidden || !seen.insert(name) {
                 continue;
             }
             let whole = format!("{base}/{}", step(name));
+            if !is_usable(&whole) {
+                self.partial = true;
+                continue;
+            }
             match child.kind {
                 Kind::Object => parts.push((child, whole, false)),
                 Kind::Array => {

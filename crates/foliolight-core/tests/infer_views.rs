@@ -319,11 +319,38 @@ fn odd_files_get_a_view_that_can_be_read() {
             Format::Json,
         ),
         (r#"{"a": "text", "a": [{"b": 1}, {"b": 2}]}"#, Format::Json),
+        (
+            r#"{"l": [{"g": {"b": 1}, "g": {"c": 2}}], "o": {"p": 1}, "o": {"q": {"r": 1}}}"#,
+            Format::Json,
+        ),
         ("ID\nA-1,more,still more\nA-2\n", Format::Csv),
         ("ID,Never used,Notes\n1,,x\n2\n", Format::Csv),
     ];
     for (text, format) in odd {
         from(text, format);
+    }
+    // Names too long for a path are left to the outline.
+    let long = "n".repeat(1000);
+    for (text, format) in [
+        (format!(r#"{{"a": 1, "{long}": "x"}}"#), Format::Json),
+        (
+            format!(r#"{{"a": [{{"b": 1, "{long}": 2}}], "{long}": [{{"c": 1}}]}}"#),
+            Format::Json,
+        ),
+        (
+            format!("<r {long}=\"1\" a=\"2\"><{long}/><b/></r>"),
+            Format::Xml,
+        ),
+        (format!("ID,{long}\n1,2\n"), Format::Csv),
+    ] {
+        let document = from_text(&text, format, &Limits::default()).unwrap();
+        let made = view::infer(&document, "local/sample", "Sample").unwrap();
+        let (_, report) = view::parse(&made.view);
+        assert_eq!(report, view::Report::default(), "{:#}", made.view);
+        // Rules to recognize a file may use such a name; what is shown may not.
+        for part in ["datasets", "sections", "fit"] {
+            assert!(!made.view[part].to_string().contains(&long), "{part}");
+        }
     }
 }
 

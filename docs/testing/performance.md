@@ -8,6 +8,43 @@ Reproduce with:
 cargo run --release --example measure -- <folder> 200
 ```
 
+The second set, below, needs no folder. It makes its own files:
+
+```
+cargo run --release -p foliolight-service --example budgets
+```
+
+## Version 1: everything behind the window
+
+These times are for the whole service: the same calls the window makes, from the call to its answer. They leave out drawing. The files are generated, on the local SSD, and were just written, so the file cache was warm. Another program was using one processor core during the run.
+
+| Measure | Budget | Result |
+| --- | --- | --- |
+| First level of a library of 10,000 files | 500 ms | 1 ms |
+| Order 50 versions by the dates in them | 300 ms | 2 ms |
+| Every folder of the library | 2,000 ms | 276 ms |
+| 10 MB OSCAL SSP to its first page as a document | 1,000 ms | 204 ms |
+| 100 MB JSON to the first page of the outline | 3,000 ms | 240 ms |
+| 300 MB XML to the first page of the outline | 5,000 ms | 1,082 ms |
+| Read and hash a report of 200,000 records | none | 419 ms |
+| Fit check of the same report | 200 ms | 37 ms |
+| Read its 200,000 records into a table | none | 1,567 ms |
+| Every chart again after a filter, 200,000 records | 100 ms | 3 ms |
+| Go back to a file that is already open | 200 ms | under 1 ms |
+| Export 200,000 rows as CSV | 5,000 ms | 206 ms |
+| Export 200,000 rows as XLSX | 5,000 ms | 556 ms |
+
+Memory of a new process that shows one file. The web view of the window is not in these numbers.
+
+| File | Memory |
+| --- | --- |
+| A small file | 16 MB |
+| 300 MB XML, in the outline | 17 MB |
+| 100 MB JSON, in the outline | 16 MB |
+| Report of 200,000 records, as a table | 450 MB |
+
+Machine: Apple M4 Pro, 14 cores, 48 GB RAM, macOS 27.3, 2026-12-23. Not measured on Windows.
+
 ## Phase 0: large files, core only
 
 Generated files of 200 MB, read from local SSD shortly after being written, so the operating system file cache was warm. These times cover the core, not the user interface.

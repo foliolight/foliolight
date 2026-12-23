@@ -6,16 +6,17 @@
 
 use crate::fpath::{Path as FPath, Step};
 use crate::parsers::csv::{self, Encoding};
-use crate::parsers::node::{Child, Flow, Kind, OffsetIndex, Request};
+use crate::parsers::node::{Child, Flow, Kind, OffsetIndex, Page, Request};
 use crate::parsers::root_scan::{Budget, RootField, RootFields, root_fields};
 use crate::parsers::{json_index, xml, yaml};
 use crate::source::{Source, Stamp, stamp};
 use crate::tree::{self, Tree};
 use crate::{Limits, ReadError, Reason};
+use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 
 const SNIFF: u64 = 64 * 1024;
 /// Longest value text sent with a listing.
@@ -24,6 +25,7 @@ const PREVIEW: usize = 4096;
 const MAX_TREE_BYTES: u64 = 64 * 1024 * 1024;
 const PAGE: usize = 200;
 const NO_HURRY: Duration = Duration::from_secs(3600);
+const ROOT_TIME: Duration = Duration::from_millis(50);
 /// Table cells are numbered from here, below the largest exact number in
 /// JavaScript.
 const CELLS: u64 = 1 << 50;
@@ -139,7 +141,15 @@ pub struct Document {
     limits: Limits,
     /// Offset of every 1000th line.
     lines: OnceLock<(Vec<u64>, u64)>,
+    /// Lists that took long to read, because something large is in them. The
+    /// top level of a file is asked for again and again.
+    slow: Mutex<VecDeque<(PageAt, Page)>>,
 }
+
+/// Start of a container, first child and number of children.
+type PageAt = (u64, u64, usize);
+const SLOW: Duration = Duration::from_millis(10);
+const MOST_SLOW: usize = 8;
 
 fn read_error(error: &std::io::Error) -> ReadError {
     let too_large = error.kind() == std::io::ErrorKind::FileTooLarge;
@@ -371,6 +381,7 @@ impl Document {
             body,
             limits: limits.clone(),
             lines: OnceLock::new(),
+            slow: Mutex::default(),
         }))
     }
 
@@ -458,7 +469,12 @@ impl Document {
         match &self.body {
             Body::Indexed(_) if self.format == Format::Xml => {
                 let mut reader = self.source.reader();
-                let page = xml::root(&mut reader, self.index(), NO_HURRY, &self.limits)?;
+                let mut read = |hurry| xml::root(&mut reader, self.index(), hurry, &self.limits);
+                // Its start says enough. Its end can be very far away.
+                let mut page = read(ROOT_TIME)?;
+                if page.items.is_empty() && page.partial {
+                    page = read(NO_HURRY)?;
+                }
                 let child = page
                     .items
                     .into_iter()
@@ -625,7 +641,13 @@ impl Document {
         first: u64,
         count: usize,
         budget: Duration,
-    ) -> Result<crate::parsers::node::Page, ReadError> {
+    ) -> Result<Page, ReadError> {
+        let key = (of.id, first, count);
+        let slow = || self.slow.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, page)) = slow().iter().find(|(k, _)| *k == key) {
+            return Ok(page.clone());
+        }
+        let started = Instant::now();
         let mut reader = self.source.reader();
         let request = Request {
             container: of.id,
@@ -634,10 +656,18 @@ impl Document {
             count,
             budget,
         };
-        match self.format {
+        let page = match self.format {
             Format::Xml => xml::children(&mut reader, self.index(), request, &self.limits),
             _ => json_index::children(&mut reader, self.index(), request, &self.limits),
+        }?;
+        // Only what can no longer change.
+        let whole = self.is_indexed() && !page.partial && page.damage.is_none();
+        if whole && started.elapsed() >= SLOW {
+            let mut slow = slow();
+            slow.truncate(MOST_SLOW - 1);
+            slow.push_front((key, page.clone()));
         }
+        Ok(page)
     }
 
     fn node(&self, child: Child, index: u64) -> Result<Node, ReadError> {
@@ -1489,6 +1519,30 @@ mod tests {
             );
             assert_eq!(all(&document, "/\"a/b\"/items/*").len(), 2);
             assert_eq!(all(&document, "/n"), [json!("é")]);
+        }
+    }
+
+    #[test]
+    fn a_list_that_was_slow_to_read_is_kept_and_stays_the_same() {
+        let json = format!(
+            "{{\"a\": [{}1], \"b\": 2, \"c\": 3}}",
+            "{\"x\": 1}, ".repeat(100_000)
+        );
+        let xml = format!("<r><a>{}</a><b/><c/></r>", "<x/>".repeat(200_000));
+        for (text, format) in [(json, Format::Json), (xml, Format::Xml)] {
+            let document = open(&text, format);
+            document.build_index(&mut |_| Flow::Continue).unwrap();
+            let root = document.root().unwrap();
+            let ask = |first| {
+                let page = document.children(root.at, first, 2, NO_HURRY).unwrap();
+                let steps = page.items.into_iter().map(|n| (n.step, n.start));
+                steps.collect::<Vec<_>>()
+            };
+            let (start, end) = (ask(0), ask(1));
+            assert_eq!((start.len(), end.len()), (2, 2));
+            assert_eq!(start[1], end[0]);
+            assert_eq!((ask(0), ask(1)), (start, end));
+            assert!(document.slow.lock().unwrap().len() <= MOST_SLOW);
         }
     }
 

@@ -204,6 +204,10 @@ pub(crate) fn walk<R: Read, S: Sink>(
                     let detail = "data is nested too deeply";
                     return Err(fail(Reason::TooDeep, start, at.line, detail));
                 }
+                if tag.name().as_ref().is_empty() {
+                    let detail = "an element has no name";
+                    return Err(fail(Reason::Syntax, start, at.line, detail));
+                }
                 if tag.name().as_ref().len() > limits.max_name_bytes {
                     let detail = "element name is too long";
                     return Err(fail(Reason::NameTooLong, start, at.line, detail));
@@ -586,6 +590,8 @@ mod tests {
         assert_eq!(reason("<a/>text"), Reason::Syntax);
         assert_eq!(reason("<a x=\"1\" x=\"2\"/>"), Reason::Syntax);
         assert_eq!(reason("</a>"), Reason::Syntax);
+        assert_eq!(reason("< a=\"1\"/>"), Reason::Syntax);
+        assert_eq!(reason("<a>< b=\"1\"/></a>"), Reason::Syntax);
     }
 
     #[test]
