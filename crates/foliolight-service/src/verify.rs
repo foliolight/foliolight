@@ -3,9 +3,12 @@
 
 //! Walks a whole library and reports what a reviewer should know about it.
 
+use crate::comments::{Wanted, of_library};
 use crate::failure::Failure;
 use crate::libraries::{Dates, Place, list};
+use foliolight_core::comments::{Shared, State};
 use foliolight_core::config::{Config, Library};
+use foliolight_core::library::COMMENTS_FILE;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -25,6 +28,10 @@ pub struct Report {
     pub document_types: usize,
     pub files: usize,
     pub unmapped: usize,
+    /// Files with comments.
+    pub sidecars: usize,
+    /// Comments about something the newest version does not have.
+    pub orphaned_comments: usize,
     #[serde(skip)]
     pub warnings: Vec<Finding>,
     #[serde(skip)]
@@ -168,10 +175,33 @@ pub fn verify(library: &Library, config: &Config) -> Report {
         }
     }
     report.document_types = types.len();
+    count_comments(library, config, &mut report);
     // The order folders are read in is not the order to report them in.
     report.warnings.sort_by(|a, b| a.path.cmp(&b.path));
     report.errors.sort_by(|a, b| a.path.cmp(&b.path));
     report
+}
+
+/// Folders that cannot be read were reported already.
+fn count_comments(library: &Library, config: &Config, report: &mut Report) {
+    let Ok(found) = of_library(library, config, &Wanted::default()) else {
+        return;
+    };
+    report.sidecars = found.files;
+    let orphaned = |c: &&Shared| c.state == Some(State::Orphaned);
+    report.orphaned_comments = found.comments.iter().filter(orphaned).count();
+    for (path, failure) in found.unread {
+        if path.ends_with(COMMENTS_FILE) {
+            let message = match failure.code.as_str() {
+                "comments-broken" => "This comments file is damaged",
+                "comments-link" => "This comments file is a link, and links are not followed",
+                _ => "This comments file cannot be read",
+            };
+            report
+                .errors
+                .push(finding("LIB_COMMENTS_UNREAD", message, &path));
+        }
+    }
 }
 
 /// Used by the command line to print a report as JSON.

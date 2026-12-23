@@ -6,6 +6,7 @@
 use foliolight_service::verify::Finding;
 use serde_json::{Value, json};
 use std::io::{self, Write};
+use std::path::Path;
 
 /// Exit codes, as documented in the command line spec.
 pub mod code {
@@ -65,6 +66,15 @@ impl Outcome {
         });
     }
 
+    /// Say why a file could not be made.
+    pub fn not_written(&mut self, error: &io::Error, path: &str) {
+        let message = match error.kind() {
+            io::ErrorKind::AlreadyExists => "There is already a file with this name".to_owned(),
+            _ => error.to_string(),
+        };
+        self.fail(code::NOT_WRITABLE, "NOT_WRITABLE", message, path);
+    }
+
     pub fn print(&self, as_json: bool, quiet: bool) -> io::Result<()> {
         let mut out = io::stdout().lock();
         let mut err = io::stderr().lock();
@@ -92,6 +102,19 @@ impl Outcome {
         }
         Ok(())
     }
+}
+
+pub fn counted(count: usize, one: &str) -> String {
+    match count {
+        1 => format!("1 {one}"),
+        _ => format!("{count} {one}s"),
+    }
+}
+
+/// Create a file. One that exists is never replaced.
+pub fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = std::fs::File::create_new(path)?;
+    file.write_all(bytes)
 }
 
 fn describe(finding: &Finding) -> String {

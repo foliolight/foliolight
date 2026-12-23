@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use crate::Setup;
-use crate::output::{Outcome, code};
+use crate::output::{Outcome, code, counted};
 use crate::views;
 use clap::Args;
 use foliolight_core::config::FILE;
@@ -296,6 +296,14 @@ pub fn verify(setup: &Setup, id: Option<&str>) -> Outcome {
             "{}: {} systems, {} document types, {} files, {} folders not mapped",
             library.name, report.csps, report.document_types, report.files, report.unmapped
         ));
+        if report.sidecars > 0 {
+            outcome.line(format!(
+                "{}: {}, {} not found in the newest version",
+                library.name,
+                counted(report.sidecars, "comments file"),
+                counted(report.orphaned_comments, "comment"),
+            ));
+        }
         let mut data = verify::data(&report);
         data["id"] = json!(library.id);
         results.push(data);

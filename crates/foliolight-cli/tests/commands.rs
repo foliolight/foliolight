@@ -520,3 +520,122 @@ fn a_policy_that_forbids_unsigned_packs_is_obeyed() {
         assert_eq!(done.status.code(), Some(6), "{args:?}");
     }
 }
+
+/// One system with two versions, and comments made on the first of them.
+fn commented() -> (tempfile::TempDir, tempfile::TempDir) {
+    let folder = tempfile::tempdir().unwrap();
+    let poam = folder.path().join("Cobalt/POAM");
+    std::fs::create_dir_all(&poam).unwrap();
+    let from = library().join("Cobalt Example Systems/POAM");
+    for name in ["poam-v1-2026-07.yaml", "poam-v2-2026-08.yaml"] {
+        std::fs::copy(from.join(name), poam.join(name)).unwrap();
+    }
+    let one = |id: &str, anchor: &str, status: &str, text: &str| {
+        format!(
+            "  - id: {id}\n    anchor: {anchor}\n    status: {status}\n    author: A. Reviewer\n    \
+             created: 2026-08-03T10:00:00Z\n    updated: 2026-08-03T10:00:00Z\n    text: {text}\n    \
+             excerpt: Kept words\n    seenIn:\n      - {{file: poam-v1-2026-07.yaml, sha256: \"\", state: attached, at: 2026-08-03T10:00:00Z}}\n"
+        )
+    };
+    let text = [
+        "apiVersion: foliolight/comments/v1\nkind: CommentStore\ncomments:\n".to_owned(),
+        one("c1", "{kind: file}", "open", "\"=1+1\""),
+        one(
+            "c2",
+            "{kind: json-pointer, value: /no/such/place}",
+            "resolved",
+            "Gone",
+        ),
+    ];
+    std::fs::write(poam.join(".foliolight-comments.yaml"), text.concat()).unwrap();
+    let set = settings(folder.path());
+    (folder, set)
+}
+
+#[test]
+fn comments_are_listed_with_their_state_in_the_newest_version() {
+    let (folder, set) = commented();
+    let (exit, value) = run_json(set.path(), &["comments", "list", "sample"]);
+    assert_eq!(exit, 0, "{value}");
+    let all = value["data"]["comments"].as_array().unwrap();
+    let state = |i: usize| all[i]["resolved"]["state"].as_str().unwrap();
+    assert_eq!((all.len(), state(0), state(1)), (2, "attached", "orphaned"));
+    assert_eq!(all[0]["resolved"]["file"], "poam-v2-2026-08.yaml");
+    assert!(all[0].get("excerpt").is_none());
+
+    for (args, found) in [
+        (vec!["--state", "orphaned"], "c2"),
+        (vec!["--status", "open"], "c1"),
+        (
+            vec!["--csp", "Cobalt", "--type", "POAM", "--status", "resolved"],
+            "c2",
+        ),
+    ] {
+        let args = [vec!["comments", "list", "sample"], args].concat();
+        let ran = run(set.path(), &args);
+        assert_eq!(ran.exit, 0, "{}", ran.err);
+        assert!(ran.out.contains(found) && ran.out.contains("1 comment\n"));
+    }
+    let none = ["comments", "list", "sample", "--type", "SSP"];
+    assert_eq!(run(set.path(), &none).out, "0 comments\n");
+    let wrong = ["comments", "list", "sample", "--csp", "Nobody"];
+    assert_eq!(run(set.path(), &wrong).exit, 5);
+    assert_eq!(run(set.path(), &["comments", "list", "nope"]).exit, 5);
+
+    let (exit, value) = run_json(set.path(), &["library", "verify", "sample"]);
+    let report = &value["data"]["libraries"][0];
+    assert_eq!(exit, 0, "{value}");
+    assert_eq!(
+        (&report["sidecars"], &report["orphanedComments"]),
+        (&json!(1), &json!(1))
+    );
+
+    // A damaged file is an error, not "no comments".
+    let sidecar = folder.path().join("Cobalt/POAM/.foliolight-comments.yaml");
+    std::fs::write(sidecar, "comments: [").unwrap();
+    let (exit, value) = run_json(set.path(), &["comments", "list", "sample"]);
+    assert_eq!(
+        (exit, &value["errors"][0]["code"]),
+        (1, &json!("COMMENTS_UNREAD"))
+    );
+    let (exit, value) = run_json(set.path(), &["library", "verify", "sample"]);
+    assert_eq!(
+        (exit, &value["errors"][0]["code"]),
+        (3, &json!("LIB_COMMENTS_UNREAD"))
+    );
+}
+
+#[test]
+fn exported_comments_are_safe_to_open_and_replace_nothing() {
+    let (folder, set) = commented();
+    let out = folder.path().join("out.csv");
+    let shown = out.to_str().unwrap();
+    let args = [
+        "comments", "export", "sample", "--format", "csv", "--out", shown,
+    ];
+    let ran = run(set.path(), &args);
+    assert_eq!(ran.exit, 0, "{}", ran.err);
+    assert!(ran.out.starts_with("Exported 2 comments to "));
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert!(text.contains("'=1+1") && !text.contains("Kept words"));
+    assert_eq!(run(set.path(), &args).exit, 7);
+    assert_eq!(std::fs::read_to_string(&out).unwrap(), text);
+
+    let other = folder.path().join("out.md");
+    let args = [
+        "comments",
+        "export",
+        "sample",
+        "--format",
+        "md",
+        "--excerpts",
+        "--out",
+        other.to_str().unwrap(),
+    ];
+    assert_eq!(run(set.path(), &args).exit, 0);
+    assert!(
+        std::fs::read_to_string(&other)
+            .unwrap()
+            .contains("Kept words")
+    );
+}

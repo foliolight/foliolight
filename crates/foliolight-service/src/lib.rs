@@ -6,7 +6,7 @@
 //! the interface exercise the real code.
 
 mod builder;
-mod comment_calls;
+pub mod comment_calls;
 pub mod comments;
 mod exports;
 mod failure;

@@ -5,13 +5,13 @@
 
 use crate::Setup;
 use crate::commands::{cannot_open, open};
-use crate::output::{Outcome, code};
+use crate::output::{Outcome, code, counted, write_new};
 use foliolight_core::document::Document;
 use foliolight_core::view::{Problem, check, humanize, id_from};
 use foliolight_core::yaml_write::to_yaml_with;
 use foliolight_service::{inspect, shelf};
 use serde_json::{Value, json};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 #[derive(clap::Args)]
@@ -172,13 +172,6 @@ fn read(path: &Path) -> std::io::Result<Option<Vec<u8>>> {
     Ok((bytes.len() as u64 <= MAX_VIEW_BYTES).then_some(bytes))
 }
 
-fn counted(count: usize, one: &str) -> String {
-    match count {
-        1 => format!("1 {one}"),
-        _ => format!("{count} {one}s"),
-    }
-}
-
 fn described(problems: &[Problem]) -> Vec<Value> {
     let each = problems.iter();
     each.map(|p| json!({"line": p.line, "column": p.column, "at": p.at, "message": p.message}))
@@ -264,12 +257,6 @@ pub fn validate(setup: &Setup, files: &[PathBuf], strict: bool) -> Outcome {
     outcome
 }
 
-/// Create a file. One that exists is never replaced.
-fn write_new(path: &Path, text: &str) -> std::io::Result<()> {
-    let mut file = std::fs::File::create_new(path)?;
-    file.write_all(text.as_bytes())
-}
-
 pub fn infer(setup: &Setup, args: &Infer) -> Outcome {
     let mut outcome = Outcome::new("schema infer");
     let Some(document) = open(&mut outcome, setup, &args.sample) else {
@@ -293,14 +280,8 @@ pub fn infer(setup: &Setup, args: &Infer) -> Outcome {
         return outcome;
     }
     let text = to_yaml_with(&draft.view, &draft.notes);
-    if let Err(error) = write_new(&args.out, &text) {
-        let out = args.out.display().to_string();
-        let message = if error.kind() == std::io::ErrorKind::AlreadyExists {
-            "There is already a file with this name".to_owned()
-        } else {
-            error.to_string()
-        };
-        outcome.fail(code::NOT_WRITABLE, "NOT_WRITABLE", message, &out);
+    if let Err(error) = write_new(&args.out, text.as_bytes()) {
+        outcome.not_written(&error, &args.out.display().to_string());
         return outcome;
     }
     let sections = list(&draft.view, "sections");

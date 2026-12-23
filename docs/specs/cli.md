@@ -2,7 +2,7 @@
 
 Status: Draft v0.1.
 
-Built so far: `detect` (with `--fit`), `schema infer`, `schema validate`, `pack`, `trust`, `hash`, `library list`, `library verify`, and `doctor`, with `--config`, `--json`, `--quiet`, `--version`, and `--help`. The other commands and options are added in their phases (see [PLAN](../PLAN.md)). A command that is not built yet is a usage error, never a silent success.
+Built so far: `detect` (with `--fit`), `schema infer`, `schema validate`, `pack`, `trust`, `hash`, `library list`, `library verify`, `comments`, and `doctor`, with `--config`, `--json`, `--quiet`, `--version`, and `--help`. The other commands and options are added in their phases (see [PLAN](../PLAN.md)). A command that is not built yet is a usage error, never a silent success.
 
 ## 1. Overview
 
@@ -198,11 +198,17 @@ Installed example-publisher/oscal-ssp-compact 2.1.0
 ### comments
 
 ```
-foliolight-cli comments list <library-id> [--csp <name>] [--type <doc-type>] [--state attached|changed|orphaned] [--status open|resolved|...]
-foliolight-cli comments export <library-id> [--csp <name>] [--type <doc-type>] [--status ...] --format md|csv|json --out <file>
+foliolight-cli comments list <library-id> [--csp <name>] [--type <doc-type>] [--state attached|changed|orphaned] [--status open|resolved|accepted-risk|info]...
+foliolight-cli comments export <library-id> [--csp <name>] [--type <doc-type>] [--status ...]... --format md|csv|json --out <file> [--excerpts]
 ```
 
 The CLI reads comments but does not create or edit them in v1 (comment authoring is a GUI activity).
+
+- The state is the one in the newest version. `attached` includes comments whose place moved. `list` prints one line for each comment, and "not checked" when the document could not be read.
+- `--csp` is the name of the system's folder. One that does not exist exits with 5.
+- `--excerpts` also writes the text that was kept from the documents.
+- `export` never replaces a file (exit code 7).
+- A folder or a comments file that cannot be read is an error with exit code 1. The rest is still listed or written.
 
 ```
 > foliolight-cli comments export main --csp "Aster Example Cloud" --status open --format csv --out aster-open.csv

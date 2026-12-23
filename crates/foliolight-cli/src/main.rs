@@ -5,6 +5,7 @@
 //! never writes to package files.
 
 mod commands;
+mod comments;
 mod output;
 mod packs;
 mod views;
@@ -66,6 +67,9 @@ enum Command {
     /// Work with the libraries in the settings
     #[command(subcommand)]
     Library(Library),
+    /// Read the comments of a library
+    #[command(subcommand)]
+    Comments(comments::Comments),
     /// Report where settings are and whether libraries can be reached
     Doctor,
 }
@@ -129,6 +133,7 @@ fn main() -> ExitCode {
         Command::Hash(args) => commands::hash(args),
         Command::Library(Library::List) => commands::list_libraries(&setup),
         Command::Library(Library::Verify { id }) => commands::verify(&setup, id.as_deref()),
+        Command::Comments(command) => comments::run(&setup, command),
         Command::Doctor => commands::doctor(&setup),
     };
     // A closed pipe, as in `| head`, is not worth a message.
