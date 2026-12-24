@@ -268,7 +268,7 @@ Reports the version, the mode (portable or per-user), the settings file, the pol
 $cli = "C:\Tools\Foliolight\foliolight-cli.exe"
 & $cli library add "\\fileserver\ato\Packages" --id ato --name "ATO packages"
 & $cli csp scaffold ato "Delta Example Services"
-& $cli pack install "\\fileserver\ato\packs\example-publisher.oscal-ssp-compact"
+& $cli pack install "\\fileserver\ato\packs\example-publisher.vuln-report-dashboard"
 $result = & $cli library verify ato --json | ConvertFrom-Json
 if (-not $result.ok) { exit 3 }
 ```

@@ -534,12 +534,6 @@ Not built as of 2026-12-23:
 - Release provenance attestation, which depends on a build service.
 - Everything that needs people: the moderated sessions and builder tests, screen reader walkthroughs, Windows 10 and Server testing, code signing, the external security review, the conformance report, and tagging 1.0.
 
-Not built as of 2026-12-23:
-
-- The update check and the download-and-verify flow (Phases 1, 6 and 7). They need the release address and signing keys. `update verify` checks a downloaded release without a network.
-- Release provenance attestation, which depends on a build service.
-- Everything that needs people: the moderated sessions and builder tests, screen reader walkthroughs, Windows 10 and Server testing, code signing, the external security review, the conformance report, and tagging 1.0.
-
 Post-1.0 candidates: macOS and Linux builds, MSI and winget, Mermaid or draw.io rendering, OSCAL assessment-results export of comments, localization.
 
 ## 15. Risk register

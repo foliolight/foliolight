@@ -155,6 +155,10 @@ Any failure (offline, DNS, proxy, TLS, timeout, HTTP error, bad signature) sets 
 | Comment fingerprints and file hashes | SHA-256 | Change detection only, not a security function. |
 | Encryption at rest | None in v1 | Rely on OS volume encryption and NTFS permissions. |
 
-## IT administrator guide (to be written in Phase 1)
+## IT administrator guide
 
-Contents: what the app does and does not do, files and folders it writes, network behavior and host names, policy file reference, AppLocker and WDAC rule examples, hashes and signature verification, WebView2 requirements, uninstall (delete the folder and the `%APPDATA%\Foliolight` and `%LOCALAPPDATA%\Foliolight` folders).
+See the [IT administrator guide](it-administrator-guide.md). Host names for the update check are added when it is built.
+
+## Building the files
+
+`scripts/package` builds a zip for one platform with the two programs, the README, the license files, the third-party notices, and a CycloneDX list of what is inside, then writes `SHA256SUMS`. It signs nothing.
