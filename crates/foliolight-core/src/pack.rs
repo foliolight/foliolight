@@ -8,6 +8,7 @@ use crate::condition::Mistake;
 use crate::detect::{Known, SchemaSet};
 use crate::parsers::yaml;
 use crate::view::{self, Facts, View};
+use crate::xsd::Xsd;
 use semver::Version;
 use serde_json::Value;
 use std::cmp::Reverse;
@@ -35,6 +36,8 @@ pub struct Described {
     pub name: String,
     /// The schema's own `$id`.
     pub schema_id: String,
+    /// The XML Schema for its XML form, as written.
+    pub xml: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -150,6 +153,18 @@ pub fn read(files: &Files<'_>, trust: Trust) -> Result<Pack, Vec<Mistake>> {
             fail(&at, "A format needs an id, a name and a file.");
             continue;
         };
+        let xml = match part("xml") {
+            Some(path) => {
+                let text = files.get(path).and_then(|b| std::str::from_utf8(b).ok());
+                let read = text.filter(|t| Xsd::parse(t.as_bytes(), &Limits::default()).is_some());
+                if read.is_none() {
+                    let at = format!("/formats/{i}/xml");
+                    fail(&at, "This file is missing, or is not an XML Schema.");
+                }
+                read.map(str::to_owned)
+            }
+            None => None,
+        };
         let schema = files.get(file).and_then(|b| read_value(file, b).ok());
         let own = schema.as_ref().and_then(|s| s.get("$id")?.as_str());
         match own {
@@ -157,6 +172,7 @@ pub fn read(files: &Files<'_>, trust: Trust) -> Result<Pack, Vec<Mistake>> {
                 id: id.to_owned(),
                 name: name.to_owned(),
                 schema_id: own.to_owned(),
+                xml,
             }),
             None => fail(
                 &format!("/formats/{i}/file"),
@@ -234,14 +250,21 @@ impl Shelf {
         }
         let mut problems = Vec::new();
         let mut formats = Vec::new();
+        let mut xml_schemas = Vec::new();
         for described in packs.iter().flat_map(|p| &p.formats) {
             let Described {
                 id,
                 name,
                 schema_id,
+                xml,
             } = described;
             match schemas.format(schema_id, id, name) {
-                Some(format) => formats.push(format),
+                Some(format) => {
+                    formats.push(format);
+                    if let Some(xsd) = xml {
+                        xml_schemas.push((id, xsd));
+                    }
+                }
                 None => problems.push((
                     schema_id.clone(),
                     vec![mistake("", "This schema does not list its fields.")],
@@ -285,9 +308,13 @@ impl Shelf {
             let place = (tier, Reverse(v.view.priority), v.trust);
             (place, v.pack.clone(), v.view.id.clone())
         });
+        let mut known = Known::new(schemas, formats);
+        for (id, xsd) in xml_schemas {
+            known.add_xml(id, xsd);
+        }
         Self {
             views,
-            known: Known::new(schemas, formats),
+            known,
             problems,
         }
     }

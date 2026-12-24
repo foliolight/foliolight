@@ -447,9 +447,11 @@ A view may name the published schema the file is supposed to follow, so Foliolig
 
 ```yaml
 structureSchema:
-  kind: json-schema                       # json-schema | xsd (OSCAL XML, Phase 7)
+  kind: json-schema                       # json-schema | xsd
   file: schemas/vuln-report-1.2.schema.json   # shipped inside the app or the pack, never downloaded
   appliesWhen: { jsonSchemaId: "https://example.org/schemas/*/vuln-report*.json" }
 ```
+
+This version accepts the field and does not act on it. The check compares a file with the structure of the [format a pack describes](schema-pack.md#3-manifest) that the file is recognized as; for XML, the format whose XML Schema the first element belongs to.
 
 Built-in OSCAL views reference bundled OSCAL schemas. The bundled FedRAMP pack's views reference the bundled copies of the published FedRAMP JSON schemas, including their Common Definitions file for `$ref` resolution. Pack views may ship their own schema files; JSON Schema files are an allowed pack file type (see [schema-pack](schema-pack.md#allowed-file-types)).

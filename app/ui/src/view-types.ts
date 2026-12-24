@@ -141,6 +141,8 @@ export interface Recognition {
 
 export interface ViewsAnswer {
   recognition: Recognition
+  /** The format whose published structure the file can be compared with. */
+  check: string | null
   /** Views made for this kind of file, best first. */
   matching: string[]
   all: ViewAbout[]

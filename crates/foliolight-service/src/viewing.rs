@@ -530,7 +530,18 @@ impl Service {
                 })
             })
         };
+        // What the file can be compared with: for XML, told by its first
+        // element; otherwise, the format it looks like.
+        let check = match (shelf.known.xml_format(&document)?, &findings.recognition) {
+            (Some(format), _) => Some(format.to_owned()),
+            (None, Recognition::Matches { format }) => Some(format.clone()),
+            (None, Recognition::LooksLike { candidates, .. }) => {
+                candidates.first().map(|c| c.format.clone())
+            }
+            _ => None,
+        };
         Ok(json!({
+            "check": check,
             "recognition": describe_findings(&shelf, &findings),
             "matching": matching.iter().map(|v| &v.view.id).collect::<Vec<_>>(),
             "all": shelf.views.iter().map(describe_view).collect::<Vec<_>>(),
@@ -809,14 +820,15 @@ impl Service {
     fn structure(&self, session: &Session, asked: &CheckAsked) -> Answer<Value> {
         let document = session.document()?;
         let shelf = self.shelf();
-        let format = shelf.known.format(&asked.format);
-        let format = format.ok_or_else(|| Failure::with("no-view", &asked.format))?;
-        let checker = shelf.known.checker(&asked.format);
-        let checker = checker.ok_or_else(|| Failure::with("no-view", &asked.format))?;
-        let report = checker.check(&document, Effort::FULL)?;
+        let missing = || Failure::with("no-view", &asked.format);
+        let format = shelf.known.format(&asked.format).ok_or_else(missing)?;
+        let report = shelf
+            .known
+            .compare(&document, &asked.format, Effort::FULL)?;
+        let report = report.ok_or_else(missing)?;
         Ok(json!({
             "name": format.name,
-            "source": format.schema_id,
+            "source": shelf.known.source(&document, &asked.format),
             "issues": report.issues.iter().map(issue).collect::<Vec<_>>(),
             "more": report.more,
             "sampled": report.sampled,

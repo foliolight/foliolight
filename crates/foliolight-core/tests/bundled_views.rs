@@ -14,6 +14,7 @@ use foliolight_core::document::Document;
 use foliolight_core::pack::{Files, Pack, Shelf, Trust, read};
 use foliolight_core::parsers::node::Flow;
 use foliolight_core::parsers::root_scan::Budget;
+use foliolight_core::structure::Effort;
 use foliolight_core::view::{Body, Chart, Facts, Section, View, Widget};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -397,4 +398,49 @@ fn an_installed_pack_comes_before_the_views_of_the_app() {
             .iter()
             .all(|t| *t == Trust::BuiltIn)
     );
+}
+
+/// The same files pass and fail here as with `xmllint --schema`.
+#[test]
+fn xml_files_are_compared_with_the_published_xml_schemas() {
+    let shelf = Shelf::new(&[pack("oscal")], &[]);
+    assert_eq!(shelf.problems, []);
+    let library = root().join("fixtures/library/Brightwater Example Hosting");
+    let cases = [
+        ("01 - System Security Plan/ssp_v4.xml", "oscal-ssp", 3),
+        ("POA and M/poam_v1.xml", "oscal-poam", 0),
+        (
+            "Assessment/2026-Q1/Plan/sap_v1.xml",
+            "oscal-assessment-plan",
+            0,
+        ),
+        (
+            "Assessment/2026-Q1/Results/sar_v1.xml",
+            "oscal-assessment-results",
+            1,
+        ),
+        ("Other/catalog-baseline.xml", "oscal-catalog", 0),
+        ("Other/profile-moderate.xml", "oscal-profile", 0),
+        (
+            "Other/component-definition.xml",
+            "oscal-component-definition",
+            0,
+        ),
+    ];
+    for (file, format, differences) in cases {
+        let document = open(&library.join(file));
+        let found = shelf.known.xml_format(&document).unwrap();
+        assert_eq!(found, Some(format), "{file}");
+        let report = shelf
+            .known
+            .compare(&document, format, Effort::FULL)
+            .unwrap()
+            .unwrap();
+        assert!(!report.incomplete_schema && !report.sampled, "{file}");
+        let found = report.issues;
+        assert_eq!(found.len(), differences, "{file}: {found:#?}");
+        for issue in found {
+            assert!(document.find(&issue.address).unwrap().is_some(), "{file}");
+        }
+    }
 }

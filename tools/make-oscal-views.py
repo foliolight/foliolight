@@ -8,7 +8,7 @@ views. Both come from one file here, so they cannot drift apart.
 
   tools/make-oscal-views.py            Write packs/bundled/oscal.
   tools/make-oscal-views.py --check    Fail if what is there is out of date.
-  tools/make-oscal-views.py --fetch    Download the published JSON schemas.
+  tools/make-oscal-views.py --fetch    Download the published JSON and XML schemas.
 """
 
 import hashlib
@@ -278,8 +278,8 @@ metadata:
   version: 1.0.0
   description: >-
     Views for the seven OSCAL models, with unmodified copies of the JSON
-    schemas NIST publishes for OSCAL {VERSION}. Foliolight is not affiliated
-    with or endorsed by NIST. A difference from a schema is not a statement
+    and XML schemas NIST publishes for OSCAL {VERSION}. Foliolight is not
+    affiliated with or endorsed by NIST. A difference from a schema is not a statement
     about what any program requires.
   license: Apache-2.0
   publisher:
@@ -292,6 +292,7 @@ formats:
         title = re.search(r"^name: (.*)$", body(SOURCE / f"{name}.yaml"), re.MULTILINE)[1]
         text += f"  - id: oscal-{name}\n    name: OSCAL {title}\n"
         text += f"    file: structure/oscal_{schema}_schema.json\n"
+        text += f"    xml: structure/oscal_{schema}_schema.xsd\n"
     text += "schemas:\n"
     for name in MODELS:
         text += f"  - path: views/{name}.view.yaml\n  - path: views/{name}-xml.view.yaml\n"
@@ -309,14 +310,22 @@ def provenance() -> str:
             f'    id: "{json.loads(data)["$id"]}"',
             f'    sha256: "{hashlib.sha256(data).hexdigest()}"',
         ]
+    for schema in MODELS.values():
+        file = f"oscal_{schema}_schema.xsd"
+        data = (PACK / "structure" / file).read_bytes()
+        lines += [
+            f'  - file: "structure/{file}"',
+            f'    sourceUrl: "{RELEASE}/{file}"',
+            f'    sha256: "{hashlib.sha256(data).hexdigest()}"',
+        ]
     return "\n".join(lines) + "\n"
 
 
 def main() -> int:
     if "--fetch" in sys.argv:
         (PACK / "structure").mkdir(parents=True, exist_ok=True)
-        for schema in MODELS.values():
-            file = f"oscal_{schema}_schema.json"
+        for schema, ending in ((s, e) for s in MODELS.values() for e in ("json", "xsd")):
+            file = f"oscal_{schema}_schema.{ending}"
             with urllib.request.urlopen(f"{RELEASE}/{file}", timeout=60) as response:
                 (PACK / "structure" / file).write_bytes(response.read())
     made = {"pack.yaml": manifest()}

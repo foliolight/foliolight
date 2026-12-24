@@ -149,3 +149,17 @@ for (const [theme, width, height, scale] of [
     await shot('poam')
   })
 }
+
+test('an OSCAL XML file is compared with the XML schema, and a difference leads to its line', async ({ app, page }) => {
+  await app.start()
+  await app.open('Brightwater Example Hosting', '01 - System Security Plan', 'ssp_v4.xml')
+  await page.getByRole('button', { name: /^(Check structure|Structure:)/ }).click()
+  await expect(page.getByRole('button', { name: 'Structure: 3 differences' })).toBeAttached()
+  const dialog = page.getByRole('dialog', { name: 'Structure check' })
+  await expect(dialog).toContainText('The required element "system-information" is missing from "system-characteristics".')
+  await expect(dialog).toContainText('http://csrc.nist.gov/ns/oscal/1.0 (version 1.1.3)')
+  await app.checkAccessible()
+  if (process.env.LOOK) await page.screenshot({ path: 'test-results/look/xml-structure.png' })
+  await dialog.getByRole('button', { name: /^Line 26/ }).first().click()
+  await expect(page.locator('.line.marked')).toContainText('<system-characteristics>')
+})

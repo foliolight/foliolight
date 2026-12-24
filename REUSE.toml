@@ -25,7 +25,7 @@ SPDX-FileCopyrightText = "Published by FedRAMP; see PROVENANCE.yaml"
 SPDX-License-Identifier = "LicenseRef-FedRAMP-Published-Schemas"
 
 [[annotations]]
-path = "packs/bundled/oscal/structure/*.json"
+path = ["packs/bundled/oscal/structure/*.json", "packs/bundled/oscal/structure/*.xsd"]
 precedence = "override"
 SPDX-FileCopyrightText = "NONE"
 SPDX-License-Identifier = "CC0-1.0"

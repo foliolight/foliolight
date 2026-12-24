@@ -77,12 +77,16 @@ pub fn inspect(
         result["new"] = new.collect();
         found["fit"] = result;
     }
-    let format = found["recognition"]["formats"][0]["id"].as_str();
-    if let Some(format) = format.map(str::to_owned)
+    let format = match shelf.known.xml_format(document)? {
+        Some(format) => Some(format.to_owned()),
+        None => found["recognition"]["formats"][0]["id"]
+            .as_str()
+            .map(str::to_owned),
+    };
+    if let Some(format) = format
         && let Some(known) = shelf.known.format(&format)
-        && let Some(checker) = shelf.known.checker(&format)
+        && let Some(report) = shelf.known.compare(document, &format, Effort::FULL)?
     {
-        let report = checker.check(document, Effort::FULL)?;
         let issues = report.issues.iter();
         found["check"] = json!({
             "name": known.name,

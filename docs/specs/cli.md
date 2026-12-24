@@ -121,7 +121,7 @@ Matches: OSCAL System Security Plan
 Views:   builtin:oscal/ssp 1.0.0 (would be used)
 ```
 
-`detect --fit` also runs the quick fit check and the informational structure check from [opening-files](opening-files.md) and reports new, missing, and required fields. Both are information only and do not change the exit code. The structure check is for JSON and YAML files.
+`detect --fit` also runs the quick fit check and the informational structure check from [opening-files](opening-files.md) and reports new, missing, and required fields. Both are information only and do not change the exit code. The structure check is for JSON, YAML and OSCAL XML files.
 
 ### hash
 

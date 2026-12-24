@@ -16,7 +16,7 @@ use serde_json::Value;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-const MAX_ISSUES: usize = 200;
+pub(crate) const MAX_ISSUES: usize = 200;
 /// Longest piece of a file's own value repeated in a message.
 const QUOTED: usize = 80;
 /// Records are checked in groups, so a long check can stop part way.

@@ -6,14 +6,15 @@
 //! in packs. A result describes structure only, never whether a file is
 //! acceptable to anyone.
 
-use crate::ReadError;
 use crate::document::{Document, Format as FileFormat};
 use crate::parsers::node::Kind;
 use crate::parsers::root_scan::{Budget, RootFields};
-use crate::structure::{Checker, Effort, Issue};
+use crate::structure::{Checker, Effort, Issue, Report};
+use crate::xsd::Xsd;
+use crate::{Limits, ReadError};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 /// `$ref` chains longer than this are treated as unknown.
 const MAX_REFS: usize = 16;
@@ -296,6 +297,8 @@ pub struct Known {
     pub schemas: Arc<SchemaSet>,
     pub formats: Vec<Format>,
     checkers: Mutex<BTreeMap<String, Option<Arc<Checker>>>>,
+    /// XML Schemas of the formats that have one, read when first needed.
+    xml: BTreeMap<String, (String, OnceLock<Option<Xsd>>)>,
 }
 
 /// What a file looks like, after comparing its top level and a sample of its
@@ -322,7 +325,66 @@ impl Known {
             schemas: Arc::new(schemas),
             formats,
             checkers: Mutex::default(),
+            xml: BTreeMap::new(),
         }
+    }
+
+    /// Say what the XML form of a format is compared with.
+    pub fn add_xml(&mut self, format: &str, schema: &str) {
+        let kept = (schema.to_owned(), OnceLock::new());
+        self.xml.insert(format.to_owned(), kept);
+    }
+
+    fn xsd(&self, format: &str) -> Option<&Xsd> {
+        let (text, parsed) = self.xml.get(format)?;
+        let read = || Xsd::parse(text.as_bytes(), &Limits::default());
+        parsed.get_or_init(read).as_ref()
+    }
+
+    /// The format an XML file is written in, told by its first element.
+    pub fn xml_format(&self, document: &Document) -> Result<Option<&str>, ReadError> {
+        if document.format != FileFormat::Xml {
+            return Ok(None);
+        }
+        for id in self.xml.keys() {
+            if let Some(schema) = self.xsd(id)
+                && schema.describes(document)?
+            {
+                return Ok(Some(id));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Compare a document with the published structure of a format. `None`
+    /// when there is nothing to compare this kind of file with.
+    pub fn compare(
+        &self,
+        document: &Document,
+        format: &str,
+        effort: Effort,
+    ) -> Result<Option<Report>, ReadError> {
+        match document.format {
+            FileFormat::Xml => {
+                let schema = self.xsd(format);
+                schema.map(|s| s.check(document, effort)).transpose()
+            }
+            FileFormat::Csv => Ok(None),
+            _ => {
+                let checker = self.checker(format);
+                checker.map(|c| c.check(document, effort)).transpose()
+            }
+        }
+    }
+
+    /// Where the published structure of a format comes from.
+    pub fn source(&self, document: &Document, format: &str) -> Option<String> {
+        if document.format == FileFormat::Xml {
+            let schema = self.xsd(format)?;
+            let version = schema.version.as_deref().unwrap_or_default();
+            return Some(format!("{} (version {version})", schema.namespace));
+        }
+        self.format(format).map(|f| f.schema_id.clone())
     }
 
     pub fn format(&self, id: &str) -> Option<&Format> {

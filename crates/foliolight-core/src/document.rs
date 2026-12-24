@@ -782,6 +782,15 @@ impl Document {
         })
     }
 
+    /// The whole text, from its start.
+    pub(crate) fn reader(&self) -> crate::source::SourceReader {
+        self.source.reader()
+    }
+
+    pub(crate) fn limits(&self) -> &Limits {
+        &self.limits
+    }
+
     fn bytes(&self, start: u64, length: u64) -> Result<Vec<u8>, ReadError> {
         self.source.slice(start, length).map_err(|e| read_error(&e))
     }

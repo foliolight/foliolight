@@ -15,7 +15,7 @@ fn files(folder: &Path, out: &mut Vec<PathBuf>) -> io::Result<()> {
             files(&entry.path(), out)?;
         } else if matches!(
             entry.path().extension().and_then(|e| e.to_str()),
-            Some("yaml" | "json")
+            Some("yaml" | "json" | "xsd")
         ) {
             out.push(entry.path());
         }

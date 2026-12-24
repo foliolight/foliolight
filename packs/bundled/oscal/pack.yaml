@@ -9,8 +9,8 @@ metadata:
   version: 1.0.0
   description: >-
     Views for the seven OSCAL models, with unmodified copies of the JSON
-    schemas NIST publishes for OSCAL 1.1.3. Foliolight is not affiliated
-    with or endorsed by NIST. A difference from a schema is not a statement
+    and XML schemas NIST publishes for OSCAL 1.1.3. Foliolight is not
+    affiliated with or endorsed by NIST. A difference from a schema is not a statement
     about what any program requires.
   license: Apache-2.0
   publisher:
@@ -21,24 +21,31 @@ formats:
   - id: oscal-ssp
     name: OSCAL System Security Plan
     file: structure/oscal_ssp_schema.json
+    xml: structure/oscal_ssp_schema.xsd
   - id: oscal-poam
     name: OSCAL Plan of Action and Milestones
     file: structure/oscal_poam_schema.json
+    xml: structure/oscal_poam_schema.xsd
   - id: oscal-assessment-results
     name: OSCAL Assessment Results
     file: structure/oscal_assessment-results_schema.json
+    xml: structure/oscal_assessment-results_schema.xsd
   - id: oscal-assessment-plan
     name: OSCAL Assessment Plan
     file: structure/oscal_assessment-plan_schema.json
+    xml: structure/oscal_assessment-plan_schema.xsd
   - id: oscal-catalog
     name: OSCAL Catalog
     file: structure/oscal_catalog_schema.json
+    xml: structure/oscal_catalog_schema.xsd
   - id: oscal-profile
     name: OSCAL Profile
     file: structure/oscal_profile_schema.json
+    xml: structure/oscal_profile_schema.xsd
   - id: oscal-component-definition
     name: OSCAL Component Definition
     file: structure/oscal_component_schema.json
+    xml: structure/oscal_component_schema.xsd
 schemas:
   - path: views/ssp.view.yaml
   - path: views/ssp-xml.view.yaml

@@ -210,8 +210,7 @@ export function Viewer(props: {
     }
   }
   const notNow = (what: string) => setLater((l) => [...l, what])
-  const recognized = views.value?.recognition
-  const format = recognized?.result === 'not-recognized' ? undefined : recognized?.formats[0]?.id
+  const format = views.value?.check
   const { dismissedFields } = settings.openChecks
   const build = (from: string | null, add = false) => {
     props.onChoose(null)

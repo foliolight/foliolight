@@ -85,6 +85,7 @@ Rules:
 
 - Every schema's `metadata.id` must start with the pack's `publisher/` namespace.
 - A view matches a listed format with the rule `structure: <format id>` (see [view-schema](view-schema.md#4-match-rules)).
+- A format may also name an XML Schema for its XML form with `xml: <file>`. It is used for the [informational structure check](opening-files.md#4-informational-structure-check). Only the packs that come with the app carry one: `.xsd` is not an allowed file type in an installed pack.
 - The `publisher` segments `builtin`, `foliolight` and `local` are reserved.
 
 ## 4. Namespacing, versions, and conflicts

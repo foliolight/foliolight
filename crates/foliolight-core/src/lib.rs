@@ -35,6 +35,7 @@ pub mod trust;
 pub mod versions;
 pub mod view;
 pub mod workbook;
+pub mod xsd;
 pub mod yaml_write;
 
 pub use error::{ReadError, Reason};
