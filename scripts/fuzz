@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 seconds=60
 if [[ "${1:-}" =~ ^[0-9]+$ ]]; then seconds="$1"; shift; fi
 targets=("$@")
-[ $# -gt 0 ] || targets=(json xml yaml csv path view pack comments archive text)
+[ $# -gt 0 ] || targets=(json xml yaml csv path view pack comments archive text xsd)
 
 seeds=target/fuzz-seeds
 python3 fuzz/seeds.py "$seeds"

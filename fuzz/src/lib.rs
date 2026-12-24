@@ -14,6 +14,8 @@ use foliolight_core::parsers::node::{Flow, Kind};
 use foliolight_core::parsers::root_scan::Budget;
 use foliolight_core::paths::segments;
 use foliolight_core::source::{Source, Stamp};
+use foliolight_core::structure::Effort;
+use foliolight_core::xsd::Xsd;
 use foliolight_core::{Limits, dates, detect, oscal, view, yaml_write};
 use std::collections::BTreeMap;
 use std::io::Cursor;
@@ -223,6 +225,23 @@ pub fn pack(bytes: &[u8]) {
     let files = files.iter().map(|(n, b)| (n.clone(), &b[..])).collect();
     if let Err(mistakes) = pack::read(&files, Trust::Unsigned) {
         assert!(!mistakes.is_empty());
+    }
+}
+
+/// An XML Schema, then `== doc` on a line of its own, then a document to
+/// compare with it. Whatever either says, the comparison ends.
+pub fn xsd(bytes: &[u8]) {
+    const MARK: &[u8] = b"\n== doc\n";
+    let Some(at) = bytes.windows(MARK.len()).position(|w| w == MARK) else {
+        return;
+    };
+    let limits = Limits::default();
+    let Some(schema) = Xsd::parse(&bytes[..at], &limits) else {
+        return;
+    };
+    if let Some(document) = open(&bytes[at + MARK.len()..], Format::Xml) {
+        let _ = schema.describes(&document);
+        let _ = schema.check(&document, Effort::FULL);
     }
 }
 

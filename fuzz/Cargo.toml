@@ -92,3 +92,10 @@ path = "fuzz_targets/archive.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "xsd"
+path = "fuzz_targets/xsd.rs"
+test = false
+doc = false
+bench = false
