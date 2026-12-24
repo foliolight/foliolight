@@ -528,6 +528,12 @@ Phases are sized by scope, not dates, for a team of 1 to 3 part-time contributor
 | 6. Full CLI | Remaining commands (`library add`, `csp scaffold`, `config`, `update check`, `update verify`), stable JSON envelope, exit codes, documentation. | Golden tests cover every command and JSON output. Scripts run unattended with no prompts. |
 | 7. Polish and 1.0 | Download-and-verify update flow, XLSX viewer, SARIF, CycloneDX and SPDX views, read-only zip archive support with strict limits, informational structure check for OSCAL XML (XSD), side-by-side version compare, performance tuning, published ACR, full docs. | ACR published. External security review or community audit completed and findings addressed. All open questions marked critical are decided. 1.0 tagged by two maintainers. |
 
+Not built as of 2026-12-23:
+
+- The update check and the download-and-verify flow (Phases 1, 6 and 7). They need the release address and signing keys. `update verify` checks a downloaded release without a network.
+- Release provenance attestation, which depends on a build service.
+- Everything that needs people: the moderated sessions and builder tests, screen reader walkthroughs, Windows 10 and Server testing, code signing, the external security review, the conformance report, and tagging 1.0.
+
 Post-1.0 candidates: macOS and Linux builds, MSI and winget, Mermaid or draw.io rendering, OSCAL assessment-results export of comments, localization.
 
 ## 15. Risk register
