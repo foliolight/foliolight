@@ -10,6 +10,8 @@ const files = [
   { name: 'parts.json', from: 'cyclonedx/valid.json', view: 'CycloneDX Bill of Materials', tile: /^Components 36/, table: 'Components' },
   { name: 'parts.xml', from: 'cyclonedx-xml/valid.xml', view: 'CycloneDX Bill of Materials (XML)', tile: /^Components 36/, table: 'Components' },
   { name: 'packages.json', from: 'spdx/valid.json', view: 'SPDX Document', tile: /^Packages 24/, table: 'Packages' },
+  { name: 'changes.json', from: 'significant-change-list/valid.json', view: 'Significant Change Notifications (list)', tile: /^Notifications 12/, table: null },
+  { name: 'keys.json', from: 'json-web-key-set/valid.json', view: 'JSON Web Key Set', tile: null, table: null },
 ]
 
 for (const { name, from, view, tile, table } of files) {
@@ -23,7 +25,7 @@ for (const { name, from, view, tile, table } of files) {
       await app.open('Example', 'Tools', name)
       await expect(page.getByRole('heading', { name: view }).first()).toBeVisible()
       await page.getByRole('button', { name: 'Just this file' }).click()
-      await expect(page.locator('.tile', { hasText: tile }).or(page.getByRole('button', { name: tile })).first()).toBeVisible()
+      if (tile) await expect(page.locator('.tile', { hasText: tile }).or(page.getByRole('button', { name: tile })).first()).toBeVisible()
       await app.checkAccessible()
       await app.checkFit()
       const look = (part: string) =>
@@ -36,7 +38,8 @@ for (const { name, from, view, tile, table } of files) {
         await app.checkFit()
         await look(((await tab.textContent()) ?? '').toLowerCase().replaceAll(' ', '-'))
       }
-      await page.locator('.pages').getByRole('tab', { name: table, exact: true }).click()
+      // A short view is one page, with its table below.
+      if (table) await page.locator('.pages').getByRole('tab', { name: table, exact: true }).click()
       await page.locator('.row-button').first().click()
       await expect(page.locator('.details .field-list')).toBeVisible()
       await app.checkAccessible()

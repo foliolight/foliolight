@@ -26,7 +26,7 @@ Foliolight is a **stopgap and a demonstration**. It shows how much easier review
 ## What it does
 
 - Browses a folder of packages arranged by provider and document type. Listing reads only names. Opening a document type reads the start of each of its files, for the date, and new folders are sampled to suggest a view.
-- Shows JSON, XML, YAML, CSV and XLSX files as an outline, the source, or a document with tables and charts. It has views for the six OSCAL document types, and for SARIF, CycloneDX and SPDX files. It also shows Markdown files and reads zip archives.
+- Shows JSON, XML, YAML, CSV and XLSX files as an outline, the source, or a document with tables and charts. It has views for the six OSCAL document types, and for SARIF, CycloneDX, SPDX and JSON Web Key Set files. It also shows Markdown files and reads zip archives.
 - Lets you build your own views for other files, and load view packs from others, signed or not. A pack of views for the JSON schemas that FedRAMP publishes comes bundled, copied from the public schema repository, and can be switched off. Those schemas are suggested formats. Foliolight is not affiliated with or endorsed by FedRAMP.
 - Says where a file differs from its published structure, for information only.
 - Compares two versions of a file.

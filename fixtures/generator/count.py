@@ -336,6 +336,19 @@ def count_spdx(path: Path, rel: str) -> dict[str, Any]:
     }
 
 
+def count_change_list(path: Path, rel: str) -> dict[str, Any]:
+    changes = json.loads(path.read_text(encoding="utf-8"))["notifications"]
+    return {
+        "source": rel,
+        "changes": _group(
+            changes,
+            type=lambda c: c.get("changeType"),
+            start=lambda c: _month_from_iso(c["planAndTimeline"].get("plannedStart")),
+        ),
+        "tiles": {"Notifications": len(changes)},
+    }
+
+
 def compute_all_expected(fixtures_dir: Path) -> dict[str, str]:
     lib = fixtures_dir / "library"
     fmt = fixtures_dir / "formats"
@@ -393,6 +406,9 @@ def compute_all_expected(fixtures_dir: Path) -> dict[str, str]:
             fmt / "cyclonedx" / "valid.json", "formats/cyclonedx/valid.json"
         ),
         "format-spdx.json": count_spdx(fmt / "spdx" / "valid.json", "formats/spdx/valid.json"),
+        "format-significant-change-list.json": count_change_list(
+            fmt / "significant-change-list" / "valid.json", "formats/significant-change-list/valid.json"
+        ),
     }
 
     # Verify the JSON report and its CSV twin produce identical counts across every chart field.

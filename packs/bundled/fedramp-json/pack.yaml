@@ -57,6 +57,7 @@ schemas:
   - path: views/certification-package-overview.view.yaml
   - path: views/ongoing-certification-report.view.yaml
   - path: views/significant-change-notifications.view.yaml
+  - path: views/significant-change-list.view.yaml
   - path: views/incident-report.view.yaml
   - path: views/advisor-information.view.yaml
   - path: views/assessor-information.view.yaml

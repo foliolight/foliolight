@@ -1,12 +1,14 @@
 # SPDX-FileCopyrightText: The Foliolight Contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Files that scanners and build tools write: SARIF, CycloneDX and SPDX.
+"""Files that scanners and build tools write: SARIF, CycloneDX and SPDX. Also a
+list of change notifications and a set of public keys.
 
 Every name, version and finding here is made up.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 from typing import Any
@@ -306,6 +308,53 @@ def _spdx() -> dict[str, Any]:
     }
 
 
+def _change_list() -> dict[str, Any]:
+    """Several change notifications in one file, each with the published fields."""
+    changes = []
+    for i in range(12):
+        name = COMPONENTS[i % len(COMPONENTS)]
+        month = i % 4 + 1
+        change: dict[str, Any] = {
+            "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+            "changeType": "Transformative" if i % 3 == 2 else "Adaptive",
+            "changeTypeExplanation": f"The example service {name} keeps its boundary.",
+            "changeDescription": f"Move the example service {name} to a newer release.",
+            "reason": "The older release is no longer maintained.",
+            "customerImpact": "None expected. A short pause is possible.",
+            "planAndTimeline": {
+                "summary": "First the test system, then the rest over two weeks.",
+                "plannedStart": f"2026-{month:02d}-05",
+                "plannedCompletion": f"2026-{month:02d}-19",
+                "milestones": [
+                    {"milestoneDescription": "Test system finished", "targetDate": f"2026-{month:02d}-09"},
+                    {"milestoneDescription": "All systems finished", "targetDate": f"2026-{month:02d}-19"},
+                ],
+            },
+            "impactedControls": ["CM-3", "SI-2"] if i % 2 else ["CM-3"],
+            "impactAnalysis": "Low risk. The older release can be put back for 14 days.",
+        }
+        if i % 5 == 0:
+            change["relatedVulnerability"] = f"EX-VDR-{i:04d}"
+        changes.append(change)
+    return {"notifications": changes}
+
+
+def _key_set() -> dict[str, Any]:
+    """Public keys in form only: the numbers are random and belong to no key."""
+    rng = make_rng("keys")
+
+    def number(size: int) -> str:
+        return base64.urlsafe_b64encode(rng.randbytes(size)).decode("ascii").rstrip("=")
+
+    return {
+        "keys": [
+            {"kty": "EC", "use": "sig", "alg": "ES256", "kid": "example-key-1", "crv": "P-256", "x": number(32), "y": number(32)},
+            {"kty": "OKP", "use": "sig", "alg": "EdDSA", "kid": "example-key-2", "crv": "Ed25519", "x": number(32)},
+            {"kty": "RSA", "use": "enc", "alg": "RSA-OAEP-256", "kid": "example-key-3", "n": number(256), "e": "AQAB"},
+        ]
+    }
+
+
 def generate_tool_fixtures(formats_dir: Path) -> None:
     """Write one sound file for each format."""
     bom = _cyclonedx()
@@ -314,6 +363,8 @@ def generate_tool_fixtures(formats_dir: Path) -> None:
         "cyclonedx/valid.json": json.dumps(bom, indent=2) + "\n",
         "cyclonedx-xml/valid.xml": _cyclonedx_xml(bom),
         "spdx/valid.json": json.dumps(_spdx(), indent=2) + "\n",
+        "significant-change-list/valid.json": json.dumps(_change_list(), indent=2) + "\n",
+        "json-web-key-set/valid.json": json.dumps(_key_set(), indent=2) + "\n",
     }
     for name, text in texts.items():
         path = formats_dir / name

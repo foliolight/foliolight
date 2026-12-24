@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/json-web-key-set
+  name: JSON Web Key Set
+  version: 1.0.0
+  description: The public keys that signatures can be checked with, as RFC 7517 describes them.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - rootKey: keys
+    - exists: "/keys/*/kty"
+datasets:
+  - id: keys
+    label: Keys
+    source: "/keys/*"
+    key: id
+    fields:
+      id: { path: kid, label: Key ID }
+      type: { path: kty, label: Key type }
+      use: { path: use, label: Use }
+      algorithm: { path: alg, label: Algorithm }
+      curve: { path: crv, label: Curve }
+sections:
+  - id: keys-table
+    label: Keys
+    layout: table
+    dataset: keys
+    emptyText: This file lists no keys.
+    columns:
+      - { field: id, width: wide }
+      - { field: type, width: narrow }
+      - { field: use, width: narrow }
+      - { field: algorithm, width: narrow }
+      - { field: curve, width: narrow }
+    filters:
+      - { field: type }
+      - { field: use }
+    detail:
+      fields:
+        - { path: kid, label: Key ID, format: code }
+        - { path: kty, label: Key type }
+        - { path: use, label: Use, format: enum-label, enumLabels: { sig: Signatures (sig), enc: Encryption (enc) } }
+        - { path: "key_ops/*", label: Operations, format: list }
+        - { path: alg, label: Algorithm }
+        - { path: crv, label: Curve }
+        - { path: x, label: X coordinate or public key (x), format: code }
+        - { path: "y", label: Y coordinate (y), format: code }
+        - { path: "n", label: Modulus (n), format: code }
+        - { path: e, label: Exponent (e), format: code }
+        - { path: x5u, label: Certificate address, format: url }
+        - { path: "x5c/*", label: Certificates, format: code }
+        - { path: x5t, label: Certificate thumbprint (SHA-1), format: code }
+        - { path: "x5t#S256", label: Certificate thumbprint (SHA-256), format: code }
+fit:
+  required:
+    - { path: /keys, kind: array }
+  expected: []
+  newFields:
+    watch: "/keys/*"

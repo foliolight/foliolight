@@ -1,0 +1,337 @@
+{
+  "notifications": [
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Adaptive",
+      "changeTypeExplanation": "The example service api-gateway keeps its boundary.",
+      "changeDescription": "Move the example service api-gateway to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-01-05",
+        "plannedCompletion": "2026-01-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-01-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-01-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days.",
+      "relatedVulnerability": "EX-VDR-0000"
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Adaptive",
+      "changeTypeExplanation": "The example service auth-broker keeps its boundary.",
+      "changeDescription": "Move the example service auth-broker to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-02-05",
+        "plannedCompletion": "2026-02-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-02-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-02-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3",
+        "SI-2"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days."
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Transformative",
+      "changeTypeExplanation": "The example service batch-worker keeps its boundary.",
+      "changeDescription": "Move the example service batch-worker to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-03-05",
+        "plannedCompletion": "2026-03-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-03-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-03-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days."
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Adaptive",
+      "changeTypeExplanation": "The example service config-service keeps its boundary.",
+      "changeDescription": "Move the example service config-service to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-04-05",
+        "plannedCompletion": "2026-04-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-04-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-04-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3",
+        "SI-2"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days."
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Adaptive",
+      "changeTypeExplanation": "The example service data-ingest keeps its boundary.",
+      "changeDescription": "Move the example service data-ingest to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-01-05",
+        "plannedCompletion": "2026-01-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-01-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-01-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days."
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Transformative",
+      "changeTypeExplanation": "The example service edge-proxy keeps its boundary.",
+      "changeDescription": "Move the example service edge-proxy to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-02-05",
+        "plannedCompletion": "2026-02-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-02-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-02-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3",
+        "SI-2"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days.",
+      "relatedVulnerability": "EX-VDR-0005"
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Adaptive",
+      "changeTypeExplanation": "The example service log-collector keeps its boundary.",
+      "changeDescription": "Move the example service log-collector to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-03-05",
+        "plannedCompletion": "2026-03-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-03-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-03-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days."
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Adaptive",
+      "changeTypeExplanation": "The example service metrics-store keeps its boundary.",
+      "changeDescription": "Move the example service metrics-store to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-04-05",
+        "plannedCompletion": "2026-04-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-04-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-04-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3",
+        "SI-2"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days."
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Transformative",
+      "changeTypeExplanation": "The example service policy-engine keeps its boundary.",
+      "changeDescription": "Move the example service policy-engine to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-01-05",
+        "plannedCompletion": "2026-01-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-01-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-01-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days."
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Adaptive",
+      "changeTypeExplanation": "The example service report-builder keeps its boundary.",
+      "changeDescription": "Move the example service report-builder to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-02-05",
+        "plannedCompletion": "2026-02-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-02-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-02-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3",
+        "SI-2"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days."
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Adaptive",
+      "changeTypeExplanation": "The example service api-gateway keeps its boundary.",
+      "changeDescription": "Move the example service api-gateway to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-03-05",
+        "plannedCompletion": "2026-03-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-03-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-03-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days.",
+      "relatedVulnerability": "EX-VDR-0010"
+    },
+    {
+      "certificationPackageOverviewUri": "https://example.com/packages/aster/overview.json",
+      "changeType": "Transformative",
+      "changeTypeExplanation": "The example service auth-broker keeps its boundary.",
+      "changeDescription": "Move the example service auth-broker to a newer release.",
+      "reason": "The older release is no longer maintained.",
+      "customerImpact": "None expected. A short pause is possible.",
+      "planAndTimeline": {
+        "summary": "First the test system, then the rest over two weeks.",
+        "plannedStart": "2026-04-05",
+        "plannedCompletion": "2026-04-19",
+        "milestones": [
+          {
+            "milestoneDescription": "Test system finished",
+            "targetDate": "2026-04-09"
+          },
+          {
+            "milestoneDescription": "All systems finished",
+            "targetDate": "2026-04-19"
+          }
+        ]
+      },
+      "impactedControls": [
+        "CM-3",
+        "SI-2"
+      ],
+      "impactAnalysis": "Low risk. The older release can be put back for 14 days."
+    }
+  ]
+}

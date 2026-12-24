@@ -330,6 +330,12 @@ fn files_of_scanners_and_build_tools_find_their_view_and_count_right() {
         // The same content, so the same numbers.
         ("cyclonedx-xml", "cyclonedx-xml/valid.xml", "cyclonedx", 8),
         ("spdx", "spdx/valid.json", "spdx", 7),
+        (
+            "significant-change-list",
+            "significant-change-list/valid.json",
+            "significant-change-list",
+            3,
+        ),
     ] {
         let document = open(&root().join("fixtures/formats").join(file));
         let id = format!("foliolight/{format}");
@@ -410,6 +416,29 @@ fn tool_files_written_other_ways_are_still_read() {
     let filter = tile.next().unwrap().filter.clone().unwrap();
     let chosen = packages.select(&filter).unwrap();
     assert_eq!(chosen, [true, false]);
+
+    // A set of keys, and files that only look a little like one.
+    let keys = open(&root().join("fixtures/formats/json-web-key-set/valid.json"));
+    assert_eq!(views_for(&shelf, &keys), ["foliolight/json-web-key-set"]);
+    let view = &shelf.get("foliolight/json-web-key-set").unwrap().view;
+    assert!(view.fits(&keys).unwrap().missing.is_empty());
+    assert_eq!(table(view, "keys", &keys).len(), 3);
+    let other = open_as("d.json", r#"{"keys": [{"name": "front door"}]}"#);
+    assert!(views_for(&shelf, &other).is_empty());
+}
+
+#[test]
+fn only_a_list_of_change_notifications_gets_the_view_for_one() {
+    let shelf = shelf();
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("a.json");
+    std::fs::write(&path, r#"{"notifications": [{"changeType": "x"}]}"#).unwrap();
+    assert!(views_for(&shelf, &open(&path)).is_empty());
+    let single = root().join("fixtures/formats/significant-change-notifications/valid.json");
+    assert_eq!(
+        views_for(&shelf, &open(&single)),
+        ["foliolight/significant-change-notifications"]
+    );
 }
 
 #[test]
@@ -429,7 +458,7 @@ fn every_bundled_view_passes_its_author_checks() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 28);
+    assert_eq!(checked, 30);
 }
 
 #[test]

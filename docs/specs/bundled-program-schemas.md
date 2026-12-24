@@ -36,7 +36,7 @@ Each schema's `$id` is `https://fedramp.gov/schemas/` plus the file name (no `ww
 | Certification Package Overview | Cloud service offering identification, properties, contacts, supporting documents | Document view |
 | Ongoing Certification Report | Quarterly report covering the period since the previous one | Document view |
 | Security Decision Record | Provider system submission | Document view |
-| Significant Change Notification | Information for a significant change notification | Document view |
+| Significant Change Notification | Information for a significant change notification | Document view. A second view shows files that hold a list of them under `notifications`: counts, a table, and each one in full. The published schema describes one notification, so such a list is not compared with it. |
 | Incident Report | Initial, ongoing, and final incident reports in one schema | Document view with the report type shown |
 | Advisor Information | Public information an advisory service publishes | Document view |
 | Assessor Information | Public information an independent assessment service publishes | Document view |

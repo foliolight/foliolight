@@ -1,0 +1,29 @@
+{
+  "keys": [
+    {
+      "kty": "EC",
+      "use": "sig",
+      "alg": "ES256",
+      "kid": "example-key-1",
+      "crv": "P-256",
+      "x": "O_NF4B0SfQUagHV1B-HPl9RQoi364O7TFOAXfPiX5Hw",
+      "y": "WdCnym5UsDy-hCIvDxZ5IqC9Hu5bbiF_je0BpSjVZxQ"
+    },
+    {
+      "kty": "OKP",
+      "use": "sig",
+      "alg": "EdDSA",
+      "kid": "example-key-2",
+      "crv": "Ed25519",
+      "x": "cwbtdd9VJyPtzqGoqCIgwGfBVHHpV1BS-S_X-JVRJ2k"
+    },
+    {
+      "kty": "RSA",
+      "use": "enc",
+      "alg": "RSA-OAEP-256",
+      "kid": "example-key-3",
+      "n": "tIkOtKFcOlC-LERpdL5-MZ3nNMurP2igyZ6IB-aHoJnlHmrxs3I0Vo4SkP7J2cIU6gF5n03b0aQ1VNl0fJd1x4mFtbG5CmZuYA2mdf7AJVNr4J8OOY4ipOryS1nORcXY5wOleD7XH-blUx569IQpi17CpHO_dnxOKcWYx62oH85_SBtpv35sEqqaEPp9DMv99Z9BHKvmI6ILNCoim5SQfFeCPaaVgvduxjnhsfzG_MtvPjmb6Df05mI5LwwJpJGnMYSD9ThLi-BKEG5KgrVFqKcAOZGXtACUGX4q9b2SDMpXx5yFar7ym6dMJdF2YLzujXuSmZ7c0-5M9D2zPsF_ZA",
+      "e": "AQAB"
+    }
+  ]
+}

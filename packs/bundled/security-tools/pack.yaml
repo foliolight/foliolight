@@ -4,13 +4,14 @@ apiVersion: foliolight/schema-pack/v1
 kind: SchemaPack
 metadata:
   id: foliolight/security-tools
-  name: Views for SARIF, CycloneDX and SPDX
+  name: Views for SARIF, CycloneDX, SPDX and key sets
   version: 1.0.0
   description: >-
     Views for the files that scanners and build tools write: results in SARIF
-    2.1, and lists of software parts in CycloneDX and in SPDX 2. Foliolight is
-    not affiliated with or endorsed by OASIS, OWASP, Ecma or the Linux
-    Foundation.
+    2.1, lists of software parts in CycloneDX and in SPDX 2, and the public
+    keys for checking signatures in JSON Web Key Sets. Foliolight is not
+    affiliated with or endorsed by OASIS, OWASP, Ecma, the Linux Foundation or
+    the IETF.
   license: Apache-2.0
   publisher:
     name: Foliolight
@@ -21,3 +22,4 @@ schemas:
   - path: views/cyclonedx.view.yaml
   - path: views/cyclonedx-xml.view.yaml
   - path: views/spdx.view.yaml
+  - path: views/json-web-key-set.view.yaml
