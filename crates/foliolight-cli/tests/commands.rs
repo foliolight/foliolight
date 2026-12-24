@@ -1084,3 +1084,195 @@ fn a_csv_file_without_a_view_exports_its_plain_table() {
     );
     assert!(!written.contains(",=1+1"), "{written}");
 }
+
+#[test]
+fn types_from_the_library_cannot_name_other_places() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().join("library");
+    std::fs::create_dir(&root).unwrap();
+    let set = settings(&root);
+    for bad in [
+        "CON",
+        "bad.",
+        ".hidden",
+        "../out",
+        r"..\..\out",
+        r"C:\out",
+        "a:b",
+    ] {
+        let rules = json!({"apiVersion": "foliolight/library/v1", "kind": "Library",
+            "documentTypes": [{"type": bad, "match": {"names": ["x"]}}]});
+        std::fs::write(root.join("foliolight-library.yaml"), rules.to_string()).unwrap();
+        let types = format!("SSP,{bad}");
+        let args = ["csp", "scaffold", "sample", "Delta", "--types", &types];
+        assert_eq!(run(set.path(), &args).exit, 3, "{bad}");
+        // Everything is checked before anything is made.
+        assert!(!root.join("Delta").exists(), "{bad}");
+    }
+    assert_eq!(std::fs::read_dir(folder.path()).unwrap().count(), 1);
+}
+
+#[test]
+#[cfg(unix)]
+fn folders_are_not_made_through_a_link_that_the_library_follows() {
+    let folder = tempfile::tempdir().unwrap();
+    std::fs::create_dir(folder.path().join("Real")).unwrap();
+    std::os::unix::fs::symlink("Real", folder.path().join("Delta")).unwrap();
+    let set = settings(folder.path());
+    let rules = "apiVersion: foliolight/library/v1\nfollowLinks: within-root\n";
+    std::fs::write(folder.path().join("foliolight-library.yaml"), rules).unwrap();
+    let args = ["csp", "scaffold", "sample", "Delta"];
+    assert_eq!(run(set.path(), &args).exit, 7);
+    let made = std::fs::read_dir(folder.path().join("Real")).unwrap();
+    assert_eq!(made.count(), 0);
+}
+
+#[test]
+fn policy_is_the_first_reason_given() {
+    let set = tempfile::tempdir().unwrap();
+    let policy = set.path().join("shared/Foliolight");
+    std::fs::create_dir_all(&policy).unwrap();
+    let text = json!({"apiVersion": "foliolight/policy/v1", "locked": {"export.enabled": false, "libraries": []}});
+    std::fs::write(policy.join("foliolight-policy.yaml"), text.to_string()).unwrap();
+    let known = library();
+    let known = known.to_str().unwrap();
+    for args in [
+        &["library", "add", known][..],
+        &["library", "add", "/no/such/folder"],
+        &["library", "remove", "nope"],
+        &[
+            "export",
+            "/no/such",
+            "--dataset",
+            "a",
+            "--format",
+            "csv",
+            "--out",
+            "/no/such/a",
+        ],
+    ] {
+        assert_eq!(run_with_policy(set.path(), args), Some(6), "{args:?}");
+    }
+}
+
+#[test]
+fn an_export_is_in_the_order_of_its_table() {
+    let folder = tempfile::tempdir().unwrap();
+    let control = |id: &str, title: &str| json!({"id": id, "title": title, "class": "SP800-53"});
+    let controls = [
+        control("zz-1", "Alpha"),
+        control("ac-1", "Zeta"),
+        control("zz-2", "Middle"),
+    ];
+    let text = json!({"catalog": {
+        "uuid": "3f2b8b4e-1f0a-4c53-9d53-0d6f0f7f4b11",
+        "metadata": {"title": "Example", "last-modified": "2026-10-01T00:00:00Z",
+            "version": "1", "oscal-version": "1.1.3"},
+        "groups": [{"id": "g", "title": "All", "controls": controls}]}});
+    let file = folder.path().join("catalog.json");
+    std::fs::write(&file, text.to_string()).unwrap();
+    let set = tempfile::tempdir().unwrap();
+    let out = folder.path().join("out");
+    let export = |more: &[&str]| {
+        let args = [
+            "export",
+            file.to_str().unwrap(),
+            "--dataset",
+            "controls",
+            "--format",
+            "csv",
+            "--out",
+            out.to_str().unwrap(),
+        ];
+        run_json(set.path(), &[&args[..], more].concat())
+    };
+    let (exit, value) = export(&["--sort", "title"]);
+    assert_eq!(exit, 0, "{value}");
+    let written = std::fs::read_to_string(folder.path().join("out.csv")).unwrap();
+    let place = |id: &str| written.to_lowercase().find(id).unwrap();
+    assert!(
+        place("ac-1") < place("zz-1") && place("zz-1") < place("zz-2"),
+        "{written}"
+    );
+    let about = std::fs::read_to_string(folder.path().join("out.about.txt")).unwrap();
+    assert!(
+        about.contains("Family, first to last; then Title, first to last"),
+        "{about}"
+    );
+
+    // The ending was added, and the file is found again with it.
+    assert_eq!(export(&[]).0, 7);
+    assert_eq!(export(&["--force"]).0, 0);
+    // A folder is not a file without an ending.
+    std::fs::create_dir(&out).unwrap();
+    assert_eq!(export(&["--force"]).0, 7);
+}
+
+#[test]
+fn a_file_that_opens_slowly_is_waited_for() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut text = String::from("ID,Title,Note\n");
+    for i in 0..400_000 {
+        text += &format!("A-{i},Example,\"A longer text, with a comma\"\n");
+    }
+    let file = folder.path().join("list.csv");
+    std::fs::write(&file, text).unwrap();
+    let out = folder.path().join("out.csv");
+    let set = tempfile::tempdir().unwrap();
+    #[cfg(unix)]
+    let file = {
+        // Through a link, which was named here and so was meant.
+        let link = folder.path().join("latest.csv");
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        link
+    };
+    let args = [
+        "export",
+        file.to_str().unwrap(),
+        "--dataset",
+        "rows",
+        "--format",
+        "csv",
+        "--out",
+        out.to_str().unwrap(),
+    ];
+    let (exit, value) = run_json(set.path(), &args);
+    assert_eq!(
+        (exit, &value["data"]["rows"]),
+        (0, &json!(400_000)),
+        "{value}"
+    );
+}
+
+#[test]
+fn settings_that_mean_nothing_are_refused() {
+    let set = tempfile::tempdir().unwrap();
+    for (args, exit) in [
+        (&["config", "get", "bundledPacks..enabled"][..], 5),
+        (&["config", "set", "bundledPacks..enabled", "false"], 5),
+        (&["config", "set", "export.startFolder", "banana"], 2),
+        (&["config", "set", "export.startFolder", "last-used"], 0),
+    ] {
+        assert_eq!(run(set.path(), args).exit, exit, "{args:?}");
+    }
+}
+
+#[test]
+fn a_view_of_ones_own_is_the_one_that_is_shown() {
+    let set = tempfile::tempdir().unwrap();
+    let id = "builtin:oscal/catalog";
+    let shown = |set: &Path| run_json(set, &["schema", "show", id]).1["data"].clone();
+    let mut view = shown(set.path())["view"].clone();
+    view["metadata"]["version"] = json!("9.9.9");
+    std::fs::create_dir(set.path().join("views")).unwrap();
+    let file = set.path().join("views/own.view.yaml");
+    std::fs::write(&file, view.to_string()).unwrap();
+    let found = shown(set.path());
+    assert_eq!(found["view"]["metadata"]["version"], "9.9.9");
+    assert_eq!(found["pack"], Value::Null);
+    // One with mistakes is not used, so it is not shown either.
+    view["sections"] = json!("nothing");
+    view["pages"] = json!(3);
+    std::fs::write(&file, view.to_string()).unwrap();
+    assert_ne!(shown(set.path())["view"]["metadata"]["version"], "9.9.9");
+}

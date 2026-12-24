@@ -385,8 +385,13 @@ pub fn show(setup: &Setup, id: &str) -> Outcome {
     let is_it = |value: &Value| value["metadata"]["id"].as_str() == Some(id);
     let packs = shelf::packs(&setup.settings, data);
     let own = data.map(shelf::own).unwrap_or_default();
+    // The user's own come first, as they do when a file is opened. One with
+    // mistakes is never used, so it is only shown when there is no other.
+    let installed = shelf::build(&setup.settings, data);
+    let is_own = installed.get(id).is_some_and(|v| v.pack.is_none());
     let from_packs = packs
         .iter()
+        .filter(|_| !is_own)
         .find_map(|p| Some((Some(&p.id), p.view_files().find(|(_, v)| is_it(v))?.1)));
     let mine = || own.iter().find(|(_, v)| is_it(v)).map(|(_, v)| (None, v));
     let Some((pack, value)) = from_packs.or_else(mine) else {

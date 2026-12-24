@@ -60,11 +60,13 @@ fn keys(outcome: &mut Outcome, args: &Verify) -> Option<Vec<String>> {
     key.map(|k| vec![k])
 }
 
-/// The version in a name such as `foliolight-1.2.0-windows-x64.zip`.
+/// The version in a name such as `foliolight-1.2.0-windows-x64.zip`, or in
+/// `foliolight-1.2.0-rc.1-windows-x64.zip`.
 fn version(name: &str) -> Option<&str> {
-    let version = name.strip_prefix("foliolight-")?.split('-').next()?;
+    let (version, _) = name.strip_prefix("foliolight-")?.split_once("-windows-")?;
+    let numbers = version.split('-').next()?;
     let is_one =
-        version.split('.').count() == 3 && version.split('.').all(|n| n.parse::<u32>().is_ok());
+        numbers.split('.').count() == 3 && numbers.split('.').all(|n| n.parse::<u32>().is_ok());
     is_one.then_some(version)
 }
 

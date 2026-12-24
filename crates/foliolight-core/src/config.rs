@@ -270,6 +270,11 @@ impl Default for Config {
     }
 }
 
+fn is_pack_id(id: &str) -> bool {
+    let good = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '/');
+    !id.is_empty() && id.len() <= 100 && id.chars().all(good)
+}
+
 impl Config {
     /// Rules that types alone cannot express.
     fn is_sensible(&self) -> bool {
@@ -283,6 +288,8 @@ impl Config {
             && (1..=60).contains(&self.updates.timeout_seconds)
             && self.updates.interval_hours >= 1
             && matches!(self.updates.channel.as_str(), "stable" | "prerelease")
+            && matches!(self.export.start_folder.as_str(), "downloads" | "last-used")
+            && self.bundled_packs.keys().all(|p| is_pack_id(p))
     }
 
     pub fn limits(&self) -> Limits {
@@ -536,7 +543,9 @@ pub fn is_locked(locked: &[String], name: &str) -> bool {
 pub fn get(config: &Config, name: &str) -> Option<Value> {
     let value = serde_json::to_value(config).ok()?;
     let parts = parts(name);
-    if let ["bundledPacks", pack, "enabled"] = parts[..] {
+    if let ["bundledPacks", pack, "enabled"] = parts[..]
+        && is_pack_id(pack)
+    {
         return Some(json!(config.is_pack_enabled(pack)));
     }
     let found = parts.iter().try_fold(&value, |at, key| at.get(*key));

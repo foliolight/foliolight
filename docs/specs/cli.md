@@ -23,7 +23,7 @@ Design rules:
 | `--config <path>` | Use a specific config file (same resolution as the GUI) |
 | `--json` | Print only the JSON envelope to stdout. Warnings and errors are inside it. Usage errors go to stderr with exit code 2 |
 | `--quiet` | Errors only |
-| `--version` | Print version, commit, and build date |
+| `--version` | Print the version |
 | `--help` | Help for any command |
 
 Output has no color, so there is no option to turn it off.

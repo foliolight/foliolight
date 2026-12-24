@@ -12,8 +12,8 @@ use foliolight_core::config::{self, Config, FILE, Library, POLICY_FILE, is_locke
 use foliolight_core::library::{self, EntryKind, RULES_FILE};
 use foliolight_core::parsers::node::Flow;
 use foliolight_core::parsers::yaml;
-use foliolight_core::paths::{PathError, resolve, segments};
-use foliolight_service::libraries::{Place, describe, forget};
+use foliolight_core::paths::{PathError, read_small, resolve, segments};
+use foliolight_service::libraries::{Place, describe, forget, write_pins};
 use foliolight_service::plain_path;
 use serde_json::{Map, Value, json};
 use std::io;
@@ -21,6 +21,8 @@ use std::path::{Path, PathBuf};
 
 const TYPES: [&str; 5] = ["SSP", "SAP", "SAR", "POAM", "Other"];
 const MAX_NAME: usize = 100;
+/// A rules file larger than this is not one.
+const MAX_RULES: u64 = 1024 * 1024;
 
 #[derive(Args)]
 pub struct Add {
@@ -110,6 +112,10 @@ fn save(outcome: &mut Outcome, setup: &Setup, folder: &Path, changed: &Config) -
 
 pub fn add(setup: &Setup, args: &Add) -> Outcome {
     let mut outcome = Outcome::new("library add");
+    // Policy comes before every other reason, so a script can rely on it.
+    let Some(data) = may_save(&mut outcome, setup, "libraries", None) else {
+        return outcome;
+    };
     let shown = args.path.display().to_string();
     let known = &setup.settings.config.libraries;
     let folder = match args.path.canonicalize() {
@@ -155,9 +161,6 @@ pub fn add(setup: &Setup, args: &Add) -> Outcome {
         outcome.fail(code::GENERAL, "LIBRARY_EXISTS", message, id);
         return outcome;
     }
-    let Some(data) = may_save(&mut outcome, setup, "libraries", None) else {
-        return outcome;
-    };
     let mut library = match describe(folder, known) {
         Ok(library) => library,
         Err(failure) => {
@@ -187,18 +190,22 @@ pub fn add(setup: &Setup, args: &Add) -> Outcome {
 
 pub fn remove(setup: &Setup, id: &str) -> Outcome {
     let mut outcome = Outcome::new("library remove");
-    let Some(library) = find(&mut outcome, setup, id) else {
-        return outcome;
-    };
     let Some(data) = may_save(&mut outcome, setup, "libraries", None) else {
         return outcome;
     };
-    let mut changed = setup.settings.config.clone();
-    if let Err(error) = forget(&mut changed, data, id) {
-        outcome.not_written(&error, &data.display().to_string());
+    let Some(library) = find(&mut outcome, setup, id) else {
         return outcome;
-    }
+    };
+    let mut changed = setup.settings.config.clone();
+    let pins = forget(&mut changed, data, id);
     if save(&mut outcome, setup, data, &changed) {
+        // The pins of a library that is gone do no harm.
+        if let Some(pins) = pins
+            && write_pins(data, &pins).is_err()
+        {
+            let message = "The versions pinned in this library are still in pins.yaml";
+            outcome.warn("NOT_WRITABLE", message, "");
+        }
         outcome.line(format!(
             "Removed library \"{}\" from the settings. Its files were not touched.",
             library.name
@@ -270,6 +277,10 @@ pub fn init(setup: &Setup, id: &str, force: bool) -> Outcome {
         None => write_new(&path, text.as_bytes()),
     };
     if let Err(error) = written {
+        // The old file is still there, so its copy says nothing.
+        if let Some(copy) = &kept {
+            let _ = std::fs::remove_file(copy);
+        }
         outcome.not_written(&error, &shown);
         return outcome;
     }
@@ -283,7 +294,7 @@ pub fn init(setup: &Setup, id: &str, force: bool) -> Outcome {
 
 /// Copy a file next to itself. An older copy is never replaced.
 fn keep(path: &Path) -> io::Result<PathBuf> {
-    let bytes = std::fs::read(path)?;
+    let bytes = read_small(path, MAX_RULES)?;
     for number in 1..100 {
         let mut name = path.as_os_str().to_owned();
         name.push(match number {
@@ -403,6 +414,13 @@ fn scaffold(setup: &Setup, id: &str, name: &str, types: &[String]) -> Outcome {
             outcome.fail(code::USAGE, "UNKNOWN_TYPE", message, of_type);
             return outcome;
         };
+        // The rules can come from anyone who can write in the library.
+        let is_name = segments(id).is_ok_and(|p| p.len() == 1) && !id.starts_with(['.', ' ']);
+        if !is_name {
+            let message = "The rules of this library have a type that cannot be a folder name";
+            outcome.fail(code::INVALID, "INVALID_TYPE", message, id);
+            return outcome;
+        }
         if !wanted.contains(id) {
             wanted.push(id);
         }
@@ -459,16 +477,17 @@ fn scaffold(setup: &Setup, id: &str, name: &str, types: &[String]) -> Outcome {
     outcome
 }
 
-/// Make one folder. `false` when it was there.
+/// Make one folder, and never through a link. `false` when it was there.
 fn make(place: &Place, relative: &str) -> io::Result<bool> {
+    segments(relative).map_err(|_| io::Error::other("this cannot be the name of a folder"))?;
     let (above, name) = relative.rsplit_once('/').unwrap_or(("", relative));
     let not_here = |_: PathError| io::Error::other("this leads out of the library, or is a link");
-    let above = resolve(&place.root, above, place.rules.follow_links).map_err(not_here)?;
+    let above = resolve(&place.root, above, false).map_err(not_here)?;
     let path = above.join(name);
     match std::fs::create_dir(&path) {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-            let path = resolve(&place.root, relative, place.rules.follow_links);
+            let path = resolve(&place.root, relative, false);
             if path.map_err(not_here)?.is_dir() {
                 Ok(false)
             } else {

@@ -398,15 +398,13 @@ pub fn forget_in(config: &mut Config, pins: &mut BTreeMap<String, String>, id: &
     pins.retain(|key, _| !key.starts_with(&prefix));
 }
 
-/// The same without the app running. The settings still have to be saved.
-pub fn forget(config: &mut Config, data: &Path, id: &str) -> io::Result<()> {
+/// The same without the app running. The settings have to be saved, and after
+/// them the pins that are left, if some are gone.
+pub fn forget(config: &mut Config, data: &Path, id: &str) -> Option<BTreeMap<String, String>> {
     let mut pins = read_pins(data);
     let before = pins.len();
     forget_in(config, &mut pins, id);
-    if pins.len() == before {
-        return Ok(());
-    }
-    write_pins(data, &pins)
+    (pins.len() != before).then_some(pins)
 }
 
 /// The saved view for a file: the closest folder wins, and a rule for a file

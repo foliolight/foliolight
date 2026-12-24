@@ -45,6 +45,9 @@ struct Asked {
     /// Also write a text file that says where a CSV came from.
     #[serde(default)]
     about: bool,
+    /// Whether a file with the same name may be replaced. Without this, the
+    /// dialog that chose the name has asked.
+    replace: Option<bool>,
     /// Filters and order in words, as the window shows them.
     #[serde(default)]
     filters: Vec<String>,
@@ -95,6 +98,7 @@ pub struct Plan {
     headings: Vec<String>,
     content: Content,
     about_file: bool,
+    replace: Option<bool>,
     about: Vec<(String, String)>,
 }
 
@@ -546,6 +550,7 @@ impl Service {
             headings,
             content,
             about_file: asked.about && kind == Kind::Csv,
+            replace: asked.replace,
             about,
         };
         self.save_as(&chosen, Work::Table(Box::new(plan)))
@@ -607,6 +612,10 @@ impl Service {
             .filter_map(|r| r.canonicalize().ok())
             .any(|r| folder.starts_with(r));
         let about = about_path(&path);
+        let replace = match work {
+            Work::Table(plan) => plan.replace,
+            Work::Comments(_) => None,
+        };
         let with_about = matches!(work, Work::Table(plan) if plan.about_file);
         let targets = [Some(&path), with_about.then_some(&about)];
         for target in targets.into_iter().flatten() {
@@ -617,7 +626,7 @@ impl Service {
             }
             // The dialog asked about replacing the name it was given only.
             // The description that went with that file may go with it.
-            let asked = has_ending && !inside && exists;
+            let asked = !inside && replace.unwrap_or(has_ending && exists);
             let agreed = asked && (target == &path || is_description(target));
             if target.symlink_metadata().is_ok() && !agreed {
                 let name = target.file_name().unwrap_or_default().to_string_lossy();

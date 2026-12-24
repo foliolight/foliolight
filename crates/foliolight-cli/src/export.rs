@@ -7,11 +7,12 @@
 use crate::Setup;
 use crate::commands::cannot_open;
 use crate::output::{Outcome, code, counted};
-use foliolight_service::{Answer, Failure, Host, Service, inspect};
+use foliolight_service::{Answer, Failure, Host, Service, inspect, plain_path};
 use serde_json::{Value, json};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 #[derive(clap::Args)]
 pub struct Export {
@@ -169,16 +170,34 @@ fn explain(outcome: &mut Outcome, failure: &Failure, args: &Export) {
 
 pub fn export(setup: &Setup, args: &Export) -> Outcome {
     let mut outcome = Outcome::new("export");
+    // Policy comes before every other reason, so a script can rely on it.
+    if !setup.settings.config.export.enabled {
+        explain(&mut outcome, &Failure::new("export-off"), args);
+        return outcome;
+    }
     if let Err(error) = std::fs::metadata(&args.file) {
         cannot_open(&mut outcome, &args.file, &error);
         return outcome;
     }
     let shown = args.out.display().to_string();
-    let out = std::path::absolute(&args.out).unwrap_or_else(|_| args.out.clone());
+    let mut out = std::path::absolute(&args.out).unwrap_or_else(|_| args.out.clone());
     if !out.parent().is_some_and(Path::is_dir) {
         let message = "There is no such folder to save in";
         outcome.fail(code::NOT_WRITABLE, "NOT_WRITABLE", message, &shown);
         return outcome;
+    }
+    if out.is_dir() || shown.ends_with(['/', '\\']) {
+        let message = "This is a folder. Name the file to save";
+        outcome.fail(code::NOT_WRITABLE, "NOT_WRITABLE", message, &shown);
+        return outcome;
+    }
+    let has_ending = out
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(&args.format));
+    if !has_ending {
+        let mut name = out.into_os_string();
+        name.push(format!(".{}", args.format));
+        out = name.into();
     }
     // Before the file is read, which can take a while. The service looks
     // again when it writes.
@@ -188,7 +207,11 @@ pub fn export(setup: &Setup, args: &Export) -> Outcome {
         return outcome;
     }
     let host = Given {
-        file: std::path::absolute(&args.file).unwrap_or_else(|_| args.file.clone()),
+        // A link that was named here is one that was meant.
+        file: args
+            .file
+            .canonicalize()
+            .map_or_else(|_| args.file.clone(), plain_path),
         out,
     };
     let service = Service::new(Arc::new(host), setup.folders.clone());
@@ -201,15 +224,17 @@ pub fn export(setup: &Setup, args: &Export) -> Outcome {
 /// Everything after the checks of the paths. Mistakes in what was asked for
 /// are in the outcome, and what the service refuses is the error.
 fn run(outcome: &mut Outcome, setup: &Setup, service: &Service, args: &Export) -> Answer<()> {
-    if !setup.settings.config.export.enabled {
-        return Err(Failure::new("export-off"));
-    }
     // In a library the description also names the system and document type.
     let place = match inspect::in_library(&setup.settings.config, &args.file) {
         Some((library, path)) => json!({"library": library, "path": path}),
         None => service.call("chooseFile", json!({}))?,
     };
-    let session = service.call("open", place)?["session"].clone();
+    let mut status = service.call("open", place)?;
+    let session = status["session"].clone();
+    while status["phase"] == "opening" {
+        std::thread::sleep(Duration::from_millis(50));
+        status = service.call("status", json!({"session": session}))?;
+    }
     let Some(view) = choose_view(outcome, service, &session, args)? else {
         return Ok(());
     };
@@ -251,11 +276,13 @@ fn run(outcome: &mut Outcome, setup: &Setup, service: &Service, args: &Export) -
         "raw": args.raw,
         "allFields": args.columns == "all",
         "about": !args.no_about,
+        "replace": args.force,
         "filters": filter_words,
         "order": order,
         "section": table["id"],
         "question": {
             "view": view, "dataset": args.dataset, "filters": filters, "sort": sort,
+            "group": table["groupBy"],
         },
     });
     let mut started = ask(service, "export", &asked)?;
@@ -374,6 +401,13 @@ fn order(
     table: &Value,
     given: Option<&str>,
 ) -> Option<(Value, String)> {
+    let group = match table["groupBy"].as_str() {
+        Some(group) => Some(format!(
+            "{}, first to last",
+            label(outcome, dataset, group)?
+        )),
+        None => None,
+    };
     let (field, down) = match given {
         Some(given) => match given.rsplit_once(':') {
             Some((field, "desc")) => (field, true),
@@ -382,7 +416,10 @@ fn order(
         },
         None => match table["sort"][0].as_str() {
             Some(field) => (field, table["sort"][1] == true),
-            None => return Some((Value::Null, "As in the file".to_owned())),
+            None => {
+                let order = group.unwrap_or_else(|| "As in the file".to_owned());
+                return Some((Value::Null, order));
+            }
         },
     };
     let label = label(outcome, dataset, field)?;
@@ -391,5 +428,6 @@ fn order(
     } else {
         "first to last"
     };
-    Some((json!([field, down]), format!("{label}, {way}")))
+    let group = group.map(|g| g + "; then ").unwrap_or_default();
+    Some((json!([field, down]), format!("{group}{label}, {way}")))
 }

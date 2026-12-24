@@ -98,14 +98,20 @@ fn read<T: DeserializeOwned>(args: Value) -> Answer<T> {
 }
 
 /// Without the `\\\\?\\` that Windows puts before a full path, which many
-/// programs cannot open.
+/// programs cannot open. Paths that only work with it keep it.
 pub fn plain_path(path: PathBuf) -> PathBuf {
     let plain = path.to_str().and_then(|text| {
         let rest = text.strip_prefix(r"\\?\")?;
-        Some(match rest.strip_prefix(r"UNC\") {
+        let plain = match rest.strip_prefix(r"UNC\") {
             Some(share) => format!(r"\\{share}"),
-            None => rest.to_owned(),
-        })
+            None => {
+                let mut start = rest.chars();
+                let is_drive = start.next().is_some_and(|c| c.is_ascii_alphabetic())
+                    && start.as_str().starts_with(r":\");
+                is_drive.then(|| rest.to_owned())?
+            }
+        };
+        (plain.encode_utf16().count() < 260).then_some(plain)
     });
     plain.map_or(path, PathBuf::from)
 }
@@ -328,9 +334,12 @@ impl Service {
     fn remove_library(&self, id: &str) -> Answer<Value> {
         let mut state = self.state();
         let mut config = state.settings.config.clone();
+        let pins = state.pins.len();
         libraries::forget_in(&mut config, &mut state.pins, id);
-        self.save_pins(&mut state);
         self.store(&mut state, config);
+        if state.pins.len() != pins && !state.save_problem {
+            self.save_pins(&mut state);
+        }
         Ok(Value::Null)
     }
 
