@@ -92,10 +92,9 @@ Shown in the main area for new systems ([opening-files Section 3A](opening-files
 ### Document view (schema-driven)
 
 ```
-Aster Example Cloud > SSP
-ssp-2026-10.json   [# SHA-256 ending 41ab 9c03]
-[Document] [Outline] [Source]     View [OSCAL System Security Plan v] [Stop using for this folder]
-                                                                      [Structure: no differences]
+Aster Example Cloud / SSP / ssp-2026-10.json            [# SHA-256 ending 41ab 9c03]
+[Document] [Outline] [Source]                           [Find in this file        ]
+View [OSCAL System Security Plan v] [... Options]  [Structure: no differences] [Compare...]
 -------------------------------------------------------------------------------
 System overview
     System name     Aster Example Cloud Platform
@@ -116,8 +115,8 @@ Control implementations
 > Back matter
 ```
 
-- **View** lists **None**, the views made for this kind of file, and then the others. **Use this view for the folder** saves the choice, and **Stop using for this folder** removes it. A file opened on its own has no folder to save a view for.
-- [Views that come with the package](schema-pack.md#5a-packs-that-come-with-a-package) are listed first, under **Suggested by the provider**, and offered in a notice. While one that is not signed is shown, **From the package, not signed** stands beside **View**. It cannot be saved for the folder or changed, so the button says **Build a view**.
+- **View** lists **None**, the views made for this kind of file, and then the others. Under **Options**, **Use for this folder** saves the choice, **Stop using for this folder** removes it, and **Change this view** opens the builder. A file opened on its own has no folder to save a view for.
+- [Views that come with the package](schema-pack.md#5a-packs-that-come-with-a-package) are listed first, under **Suggested by the provider**, and offered in a notice. While one that is not signed is shown, **From the package, not signed** stands beside **View**. It cannot be saved for the folder or changed, so **Build a view** stands in place of **Options**.
 - A CSV file without a view opens as a **Plain table** of all its columns, with the headings, order and text of the file, and **View** lists it under None. It is not saved for a folder. The first 500 rows decide what kind of value a column holds. A later value of another kind is shown as it is and marked "Not in the expected form".
 - A view can split a file into pages, shown as tabs inside the Document view, and can mark a section as closed to start with.
 - A table has a search box, a **Filters** button that opens one list of values per filter, a count, and **Export...**. Column headings sort: first to last, last to first, then as in the file. A table can group its rows under headings with a count.

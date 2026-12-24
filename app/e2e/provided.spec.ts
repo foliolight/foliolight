@@ -61,9 +61,8 @@ test("the provider's view is offered and used only when chosen", async ({ app, p
   await expect(page.locator('.page')).toContainText('Weekly scan')
   await expect(offered).toHaveCount(0)
   await expect(page.getByText('From the package, not signed')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Use for this folder' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Build a view' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Change this view' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'View options' })).toHaveCount(0)
   await app.checkAccessible()
 })
 

@@ -90,7 +90,12 @@ for (const theme of ['light', 'dark']) {
       test(`${name} views`, async ({ app, page }) => {
         await page.setViewportSize({ width, height })
         const folder = join(app.data, 'packages')
-        for (const format of ['vulnerability-detail-report', 'security-decision-record', 'incident-report']) {
+        for (const format of [
+          'vulnerability-detail-report',
+          'security-decision-record',
+          'incident-report',
+          'accepted-vulnerability-info',
+        ]) {
           mkdirSync(join(folder, 'Example', format), { recursive: true })
           cpSync(join(root, 'fixtures/formats', format, 'valid.json'), join(folder, 'Example', format, `${format}.json`))
         }
@@ -147,6 +152,12 @@ for (const theme of ['light', 'dark']) {
         await expect(page.getByText(/^Saved/)).toBeVisible()
         await page.screenshot({ path: out(`${name}-export-done`) })
         await page.getByRole('button', { name: 'Done' }).click()
+        await page.keyboard.press('Escape')
+        await open('accepted-vulnerability-info')
+        await page.getByRole('button', { name: 'Just this file' }).click()
+        await expect(page.locator('.tile').first()).toBeVisible()
+        await page.getByRole('button', { name: 'View options' }).click()
+        await page.screenshot({ path: out(`${name}-accepted`) })
         await page.keyboard.press('Escape')
         await open('security-decision-record')
         await page.getByRole('button', { name: 'Just this file' }).click()

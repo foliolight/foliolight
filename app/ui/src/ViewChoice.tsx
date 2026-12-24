@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useId, useState } from 'react'
-import { ListChecksIcon } from './icons'
-import { Dialog, Notice, Status } from './parts'
+import { useCallback, useId, useState } from 'react'
+import { DotsThreeIcon, ListChecksIcon } from './icons'
+import { Dialog, Menu, type MenuItem, Notice, Status } from './parts'
 import { useAnswer } from './useAnswer'
 import type { Check, Fit, Provided, Recognition, ViewsAnswer } from './view-types'
 import { differenceText } from './words'
@@ -32,6 +32,19 @@ export function ViewSelect(props: {
   const provided = views.provided?.views ?? []
   // A view from a package cannot be kept for a folder or changed: install it first.
   const theirs = active?.startsWith('provider:') ?? false
+  const changeable = active !== null && active !== views.plain && !theirs
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [setMenu])
+  // Seldom needed, so they do not take room from the file.
+  const items: MenuItem[] = [
+    ...(views.canBind && changeable && active !== views.bound?.view
+      ? [{ label: 'Use for this folder', run: () => props.onBind(active) }]
+      : []),
+    ...(props.onBuild && changeable ? [{ label: 'Change this view', run: props.onBuild }] : []),
+    ...(active !== null && active === views.bound?.view
+      ? [{ label: 'Stop using for this folder', run: () => props.onBind(null) }]
+      : []),
+  ]
   return (
     <div className="view-choice">
       <label htmlFor={id}>View</label>
@@ -43,21 +56,28 @@ export function ViewSelect(props: {
         <optgroup label={matching.length > 0 ? 'Other views' : 'Views'}>{others.map(option)}</optgroup>
       </select>
       {props.unsigned && <Status tone="warning">From the package, not signed</Status>}
-      {views.canBind && !theirs && active !== null && active !== views.plain && active !== views.bound?.view && (
-        <button type="button" className="button small" onClick={() => props.onBind(active)}>
-          Use for this folder
-        </button>
-      )}
-      {active !== null && active === views.bound?.view && (
-        <button type="button" className="button small" onClick={() => props.onBind(null)}>
-          Stop using for this folder
-        </button>
-      )}
-      {props.onBuild && (
+      {props.onBuild && !changeable && (
         <button type="button" className="button small" onClick={props.onBuild}>
-          {active === null || active === views.plain || theirs ? 'Build a view' : 'Change this view'}
+          Build a view
         </button>
       )}
+      {items.length > 0 && (
+        <button
+          type="button"
+          className="button small"
+          aria-label="View options"
+          aria-haspopup="menu"
+          aria-expanded={menu !== null}
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect()
+            setMenu({ x: box.left, y: box.bottom + 4 })
+          }}
+        >
+          <DotsThreeIcon aria-hidden />
+          Options
+        </button>
+      )}
+      {menu && <Menu label="View options" at={menu} items={items} onClose={closeMenu} />}
     </div>
   )
 }
@@ -201,28 +221,30 @@ export function FitNotice(props: {
   if (fresh.length === 0 && fit.blank.length === 0) return null
   return (
     <Notice
+      compact
       tone="info"
-      title={fresh.length > 0 ? 'This file has fields this view does not show' : 'Some fields are not stated in this file'}
+      title={fresh.length > 0 ? 'This file has fields this view does not show' : 'Not stated in this file'}
+      onDismiss={props.onLater}
       actions={
-        <>
-          {fresh.length > 0 && props.onAdd && (
-            <button type="button" className="button small" onClick={props.onAdd}>
-              Add the new fields to this view
-            </button>
-          )}
-          <button type="button" className="button small" onClick={props.onLater}>
-            Not now
-          </button>
-          {fresh.length > 0 && props.onNever && (
-            <button type="button" className="button small" onClick={props.onNever}>
-              Don't show again for these fields
-            </button>
-          )}
-        </>
+        fresh.length > 0 &&
+        (props.onAdd || props.onNever) && (
+          <>
+            {props.onAdd && (
+              <button type="button" className="button small" onClick={props.onAdd}>
+                Add the new fields to this view
+              </button>
+            )}
+            {props.onNever && (
+              <button type="button" className="button small" onClick={props.onNever}>
+                Don't show again for these fields
+              </button>
+            )}
+          </>
+        )
       }
     >
       {fresh.length > 0 && <p>{`Not shown: ${fresh.map((f) => f.label).join(', ')}. Outline shows them.`}</p>}
-      {fit.blank.length > 0 && <p>{`Not stated: ${fit.blank.join(', ')}.`}</p>}
+      {fit.blank.length > 0 && <p>{`${fresh.length > 0 ? 'Not stated: ' : ''}${fit.blank.join(', ')}.`}</p>}
     </Notice>
   )
 }

@@ -271,6 +271,8 @@ export function DocumentView(props: {
     // The heading would only repeat the page name.
     const named = section.label && !(alone && section.label === page?.label)
     const Heading = depth === 0 ? 'h2' : 'h3'
+    // A dashboard draws its own heading. A closed section has it in the summary.
+    const headed = section.layout === 'dashboard' && !!own && !!named && !section.collapsed
     let body
     if (section.layout === 'dashboard' && own) {
       body = (
@@ -279,6 +281,7 @@ export function DocumentView(props: {
           view={id}
           section={section}
           terms={own}
+          heading={headed && <Heading>{section.label}</Heading>}
           under={!!named || depth > 0}
           textScale={props.textScale}
           asTables={props.asTables}
@@ -336,7 +339,7 @@ export function DocumentView(props: {
       </details>
     ) : (
       <section key={section.id} className={alone && section.layout === 'table' ? 'view-section fill' : 'view-section'}>
-        {named && <Heading>{section.label}</Heading>}
+        {named && !headed && <Heading>{section.label}</Heading>}
         {body}
         {inside}
       </section>

@@ -5,7 +5,7 @@ Status: v1.0. Source of truth for UI tokens (`app/ui/src/styles/tokens.css`), co
 ## 1. Principles
 
 1. **Quiet document reader.** The package content is the main event. Use warm-neutral greys, hairline 1px borders, almost no elevation shadow, and restrained motion so long review sessions stay calm.
-2. **One amber accent, strictly scoped.** Amber appears only on the primary button, current selection, keyboard focus, and active tab. Never use it for decorative flourishes, chart ramps, or warnings.
+2. **One amber accent, strictly scoped.** Amber appears only on buttons (solid for the primary one, a light tint for the others), current selection, keyboard focus, and active tab. Never use it for decorative flourishes, chart ramps, or warnings.
 3. **Never color alone.** Every status, chart series, and state pairs color with an icon shape or fill pattern and plain words.
 4. **Honest structure, plain language.** State what is in the file without inventing judgements. Every empty, loading, error, and read-only state explains what happened and offers one clear next step.
 5. **Keyboard, screen reader, and zoom first.** Every control works by keyboard, announces state cleanly, honors Windows High Contrast (`forced-colors`), supports 90% to 160% in-app text scaling through one token, and reflows cleanly up to 400% browser zoom with no sideways page scroll.
@@ -38,7 +38,7 @@ All tokens are declared in `app/ui/src/styles/tokens.css` for light mode (`:root
 
 ### 2.2 Accent (Amber — Scoped Strictly)
 
-Amber is permitted ONLY on: (1) primary button, (2) selected row/item, (3) keyboard focus indicator, and (4) active tab indicator/links. Light mode never places `#F59E0B` as text on white or as an unbordered light-surface stroke; it pairs dark ink `#1C1917` on `#F59E0B`, adds a `#B45309` boundary around primary buttons, and uses deep burnt orange `#9A3412` for links and focus rings.
+Amber is permitted ONLY on: (1) buttons, solid for the primary one and a light tint (`--action-*`) for the others, (2) selected row/item, (3) keyboard focus indicator, and (4) active tab indicator/links. Light mode never places `#F59E0B` as text on white or as an unbordered light-surface stroke; it pairs dark ink `#1C1917` on `#F59E0B`, adds a `#B45309` boundary around primary buttons, and uses deep burnt orange `#9A3412` for links and focus rings.
 
 | Token | Light | Dark | Role |
 | --- | --- | --- | --- |
@@ -430,7 +430,7 @@ Text inputs, selects, checkboxes, radios, and segmented controls.
 
 ### 10.16 Buttons
 - **Primary (`confirm`, main CTA):** `--accent-fill` (`#F59E0B`), dark text `--accent-on-fill` (`#1C1917` light / `#161412` dark), `1px solid var(--accent-border)` (guarantees >= 3:1 edge contrast in light mode). Maximum ONE primary button per screen or dialog.
-- **Secondary:** `--bg-surface`, `--text-primary`, `1px solid var(--border-strong)`.
+- **Secondary:** `--action-bg`, `--action-text`, `1px solid var(--action-border)`: a light tint with text in the color of links. White boxes with a grey edge are only for fields and lists to choose from, so a button never looks like one.
 - **Ghost:** Transparent fill, `--text-primary`, hover `--bg-surface-hover`.
 - **Danger:** `--status-danger-bg`, `--status-danger-text`, `1px solid var(--status-danger-border)` (plus icon on destructive confirm).
 - **Icon-only:** Square `min-width: var(--control-height); min-height: var(--control-height);`, mandatory `aria-label` and matching tooltip.

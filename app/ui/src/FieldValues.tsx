@@ -114,7 +114,7 @@ function Any({ value, shape, depth = 0 }: { value: Json; shape: Shape; depth?: n
     return (
       <span className="url">
         <span>{text}</span>
-        <CopyButton small text={text} label="Copy link" />
+        <CopyButton small bare text={text} label="Copy link" />
       </span>
     )
   }

@@ -42,6 +42,13 @@
   --accent-selection-bg: #FEF3D9;
   --focus-ring: #9A3412;
 
+  /* --- Buttons that are not the main one: tinted, so they do not look like fields --- */
+  --action-bg: #FDF1E4;
+  --action-bg-hover: #FAE1C8;
+  --action-bg-active: #F5CFA8;
+  --action-text: #9A3412;
+  --action-border: #B45309;
+
   /* --- Status: Matches / Success --- */
   --status-matches-bg: #ECFDF5;
   --status-matches-text: #065F46;
@@ -153,6 +160,12 @@
   --accent-selection-bg: #3A2B14;
   --focus-ring: #FBBF24;
 
+  --action-bg: #33271A;
+  --action-bg-hover: #453318;
+  --action-bg-active: #573F1B;
+  --action-text: #FBBF24;
+  --action-border: #B7812A;
+
   /* --- Status: Matches / Success --- */
   --status-matches-bg: #102A1F;
   --status-matches-text: #6EE7B7;
@@ -260,6 +273,12 @@
     --accent-border: #F59E0B;
     --accent-selection-bg: #3A2B14;
     --focus-ring: #FBBF24;
+
+    --action-bg: #33271A;
+    --action-bg-hover: #453318;
+    --action-bg-active: #573F1B;
+    --action-text: #FBBF24;
+    --action-border: #B7812A;
 
     --status-matches-bg: #102A1F;
     --status-matches-text: #6EE7B7;
@@ -472,6 +491,12 @@
     --accent-border: Highlight;
     --accent-selection-bg: Highlight;
     --focus-ring: Highlight;
+
+    --action-bg: ButtonFace;
+    --action-bg-hover: ButtonFace;
+    --action-bg-active: ButtonFace;
+    --action-text: ButtonText;
+    --action-border: ButtonText;
 
     --status-matches-bg: Canvas;
     --status-matches-text: CanvasText;

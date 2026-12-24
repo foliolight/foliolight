@@ -40,7 +40,14 @@ test('a view is offered, used for the folder, and remembered', async ({ app, pag
   await page.reload()
   await app.open('Example', 'vulnerability-detail-report', 'valid.json')
   await expect(page.getByRole('button', { name: /^Records/ })).toBeVisible()
-  await page.getByRole('button', { name: 'Stop using for this folder' }).click()
+  await page.getByRole('button', { name: 'View options' }).click()
+  await app.checkAccessible()
+  await page.getByRole('menuitem', { name: 'Stop using for this folder' }).click()
+  // Saved once the menu offers the opposite.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'View options' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Use for this folder' })).toBeVisible({ timeout: 500 })
+  }).toPass()
   await page.reload()
   await app.open('Example', 'vulnerability-detail-report', 'valid.json')
   await expect(page.getByRole('heading', { name: /^Matches/ })).toBeVisible()

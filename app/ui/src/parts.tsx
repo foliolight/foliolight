@@ -44,11 +44,13 @@ export function Notice(props: {
   children?: ReactNode
   actions?: ReactNode
   onDismiss?: (() => void) | undefined
+  /** On one line where it fits, for what is good to know and no more. */
+  compact?: boolean
 }) {
   const Icon = TONES[props.tone]
   const id = useId()
   return (
-    <section className={`notice notice-${props.tone}`} aria-labelledby={id}>
+    <section className={`notice notice-${props.tone}${props.compact ? ' compact' : ''}`} aria-labelledby={id}>
       <Icon className="notice-icon" weight="fill" aria-hidden />
       <div className="notice-body">
         <h2 id={id}>{props.title}</h2>
@@ -56,7 +58,7 @@ export function Notice(props: {
         {props.actions && <div className="actions">{props.actions}</div>}
       </div>
       {props.onDismiss && (
-        <IconButton label="Dismiss" onClick={props.onDismiss}>
+        <IconButton small={props.compact ?? false} label="Dismiss" onClick={props.onDismiss}>
           <XIcon aria-hidden />
         </IconButton>
       )}
@@ -119,7 +121,14 @@ export function IconButton(props: {
   )
 }
 
-export function CopyButton(props: { text: string; label: string; small?: boolean; disabled?: boolean }) {
+export function CopyButton(props: {
+  text: string
+  label: string
+  small?: boolean
+  disabled?: boolean
+  /** Only the icon, until it says how it went. */
+  bare?: boolean
+}) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
   useEffect(() => {
     if (state === 'idle') return
@@ -136,9 +145,17 @@ export function CopyButton(props: { text: string; label: string; small?: boolean
   }
   const words = { idle: props.label, copied: 'Copied', failed: 'Could not copy' }
   return (
-    <button type="button" className={props.small ? 'button small' : 'button'} disabled={props.disabled} onClick={copy}>
+    <button
+      type="button"
+      className={`button${props.small ? ' small' : ''}${props.bare ? ' bare' : ''}`}
+      title={props.bare ? props.label : undefined}
+      disabled={props.disabled}
+      onClick={copy}
+    >
       <CopyIcon aria-hidden />
-      <span aria-live="polite">{words[state]}</span>
+      <span aria-live="polite" className={props.bare && state === 'idle' ? 'sr-only' : undefined}>
+        {words[state]}
+      </span>
     </button>
   )
 }

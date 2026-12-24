@@ -633,6 +633,8 @@ export function Dashboard(props: {
   asTables: boolean
   onAsTables: (on: boolean) => void
   onExport: ((what: Exported) => void) | undefined
+  /** Stands on one line with the button for all charts. */
+  heading?: ReactNode
   under: boolean
   /** Whether the view has a table of these records to open. */
   opens: boolean
@@ -675,19 +677,24 @@ export function Dashboard(props: {
   })
   return (
     <div className="dashboard" ref={area}>
-      {charts && found && found.all > 0 && (
-        <button
-          type="button"
-          className="button small all-tables"
-          aria-pressed={asTables}
-          onClick={() => {
-            setTurned([])
-            props.onAsTables(!asTables)
-          }}
-        >
-          <TableIcon aria-hidden />
-          Show all as tables
-        </button>
+      {(props.heading || (charts && found && found.all > 0)) && (
+        <div className="dashboard-head">
+          {props.heading}
+          {charts && found && found.all > 0 && (
+            <button
+              type="button"
+              className="button small all-tables"
+              aria-pressed={asTables}
+              onClick={() => {
+                setTurned([])
+                props.onAsTables(!asTables)
+              }}
+            >
+              <TableIcon aria-hidden />
+              Show all as tables
+            </button>
+          )}
+        </div>
       )}
       {answer.problem && (
         <FailurePanel title="Cannot count these records" code={answer.problem.code} detail={answer.problem.detail} />

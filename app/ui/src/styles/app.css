@@ -125,20 +125,34 @@ textarea {
   justify-content: center;
 }
 
+/* Tinted and in the color of links. White is for what is typed or chosen in. */
+.button,
+.badge-button {
+  background: var(--action-bg);
+  border-color: var(--action-border);
+  color: var(--action-text);
+  font-weight: var(--font-weight-medium);
+}
+
 .button.small {
   font-size: var(--font-size-sm);
   min-height: max(var(--control-height-sm), var(--target-min));
   padding: 0 var(--space-2);
 }
 
+.button.bare {
+  min-height: var(--target-min);
+  padding: 0 var(--space-1);
+}
+
 .button:hover,
 .badge-button:hover {
-  background: var(--bg-surface-hover);
+  background: var(--action-bg-hover);
 }
 
 .button:active,
 .badge-button:active {
-  background: var(--bg-surface-active);
+  background: var(--action-bg-active);
 }
 
 .button.primary {
@@ -167,6 +181,11 @@ input:disabled {
   border-color: var(--border-default);
   color: var(--text-disabled);
   cursor: default;
+}
+
+.button:disabled,
+.badge-button:disabled {
+  background: var(--bg-surface-subtle);
 }
 
 .icon-button {
@@ -513,12 +532,35 @@ input[type='checkbox'] {
   display: flex;
   flex: none;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
 }
 
+.file-head .badge-button {
+  min-height: max(var(--control-height-sm), var(--target-min));
+}
+
+/* The folder and the name on one line. The folder gives way first. */
 .file-title {
+  align-items: baseline;
+  display: flex;
   flex: 1;
+  gap: var(--space-1);
   min-width: 0;
+}
+
+.file-title h1 {
+  flex: none;
+  font-size: var(--font-size-md);
+  max-width: 100%;
+}
+
+.file-title .crumbs {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.file-title .crumbs:not(:empty)::after {
+  content: ' /';
 }
 
 .file-title h1,
@@ -794,6 +836,35 @@ input.short {
 .notice .actions {
   color: var(--text-primary);
   margin-top: var(--space-2);
+}
+
+.notice.compact {
+  align-items: start;
+  font-size: var(--font-size-sm);
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+}
+
+.notice.compact .notice-icon {
+  height: var(--icon-sm);
+  margin-top: calc((max(var(--control-height-sm), var(--target-min)) - var(--icon-sm)) / 2);
+  width: var(--icon-sm);
+}
+
+.notice.compact .notice-body {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-height: max(var(--control-height-sm), var(--target-min));
+}
+
+.notice.compact h2 {
+  font-size: inherit;
+}
+
+.notice.compact .actions {
+  margin-top: 0;
 }
 
 .notice-info {
@@ -1285,7 +1356,7 @@ kbd {
 }
 
 .view-tools select {
-  flex: 0 1 calc(14rem * var(--text-scale));
+  flex: 0 1 calc(11rem * var(--text-scale));
   min-height: max(var(--control-height-sm), var(--target-min));
   padding-inline: var(--space-2);
   text-overflow: ellipsis;
@@ -1356,8 +1427,9 @@ kbd {
 .summary {
   display: grid;
   flex: none;
+  font-size: var(--font-size-sm);
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-1);
 }
 
 .document-title {
@@ -1394,8 +1466,8 @@ kbd {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-4);
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-4);
 }
 
 .view-section {
@@ -1456,7 +1528,7 @@ kbd {
 }
 
 .url {
-  align-items: baseline;
+  align-items: center;
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -1594,10 +1666,6 @@ kbd {
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
-}
-
-.table-foot .button {
-  color: var(--text-primary);
 }
 
 .pickers {
@@ -1823,12 +1891,19 @@ kbd {
   grid-template-columns: minmax(0, 1fr);
 }
 
+.dashboard-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
 .all-tables {
-  justify-self: end;
+  margin-inline-start: auto;
 }
 
 .all-tables[aria-pressed='true'] {
-  background: var(--bg-surface-active);
+  background: var(--action-bg-active);
 }
 
 .tiles {
@@ -1843,7 +1918,7 @@ kbd {
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   min-width: 0;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
 }
 
 .tile {
