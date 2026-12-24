@@ -68,10 +68,9 @@ Each CSP includes all six OSCAL model families where it makes sense (SSP, SAP, S
 
 ### Example schema packs
 
-- `packs/examples/example-publisher.oscal-ssp-compact`: signed with a test key.
 - `packs/examples/example-publisher.vuln-report-dashboard`: dashboard pages for the synthetic vulnerability reports.
 - `packs/examples/example-publisher.program-json-artifacts`: views matched by `$schema` for non-OSCAL program JSON artifacts, with a copy of the published schema for the structure check.
-- A tampered copy (one byte changed), an unsigned copy, and a copy containing a forbidden file type, used for negative tests.
+- Signed, tampered (one byte changed), unsigned and forbidden-file-type copies are made inside the tests, with keys that exist only while they run. No signed pack and no key is committed.
 
 ## 4. Hostile-input corpus
 

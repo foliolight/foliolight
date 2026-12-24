@@ -52,7 +52,6 @@ Panels are resizable with the mouse and with keyboard (focus the splitter, then 
 ```
 LIBRARY                                      [R]
 [Filter CSPs and files...                     ]
-Sort: [Name v]   Show: [x] Older versions  [ ] Unmapped
 
 v Aster Example Cloud                    3 types
   v SSP                                  2 files
@@ -63,7 +62,7 @@ v Aster Example Cloud                    3 types
   > POAM                                 6 files
 v Brightwater Example Hosting           mapped by rules
   > SSP  (from "01 - System Security Plan")
-  > Unmapped: "Misc 2"                   [map...]
+  > Misc 2                        Type not known
 v Cobalt Example Systems
   v POAM
     ! poam-full.xml       XML    610 MB  2026-09-30   [over size limit]
@@ -73,7 +72,7 @@ v Cobalt Example Systems
 
 - Rows show only listing metadata. Listing never reads file contents. New systems are the exception: their files are checked in the background and shown in the [Review files screen](opening-files.md#3a-reviewing-a-new-systems-files).
 - Version ordering marked "estimated" when the strategy fell back (see [library-convention](library-convention.md#5-version-and-current-file-rules)).
-- Context menu (also Shift+F10): Open, Pin as the current version, Show in File Explorer, Copy path, Set what this folder holds, Choose view for this folder.
+- Context menu (also Shift+F10): Open, Pin as the current version, Show in File Explorer, Copy path, Set what this folder holds. A view for a folder is chosen from the view list of an open file.
 - A `.zip` file opens like a folder. See [archives](library-convention.md#4a-archives).
 - A supporting file opens beside the library: a picture is shown, a Markdown file is drawn as headings, lists and tables (no HTML, no pictures, no live links; the first 512 KB), and anything else is offered to another application.
 - When the files in a folder are ordered by the date inside each file and that disagrees with the dates on disk, the folder shows a small note explaining which order is used.

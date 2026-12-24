@@ -49,7 +49,7 @@ Default document types and recognized folder names (case-insensitive, whitespace
 
 ASSUMPTION A-14: `SAP` is included in the default scaffold alongside the owner's example types.
 
-Folders under a CSP that match no rule are shown as **Unmapped** with their files still listed, so nothing is hidden.
+Folders under a CSP that match no rule are marked **Type not known**, with their files still listed, so nothing is hidden. `library verify` reports them as unmapped.
 
 ## 4. Mapping rules
 
