@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 struct Fixed(PathBuf);
 
@@ -104,7 +104,10 @@ impl App {
     }
 
     fn status(&self, job: &Value) -> Value {
-        for _ in 0..1000 {
+        // Only to catch a review that hangs. A debug build on a slow machine
+        // needs well over ten seconds for two thousand reports.
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(120) {
             let found = self.call("reviewStatus", json!({"job": job}));
             if found["running"] == false {
                 return found;

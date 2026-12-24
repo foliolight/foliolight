@@ -239,7 +239,9 @@ fn a_view_is_exported_only_to_a_safe_place() {
     // An ending in capitals is an ending.
     export(Some(base.join("OTHER.YAML"))).unwrap();
     assert!(!base.join("OTHER.YAML.view.yaml").exists());
-    for name in ["con.yaml", "aux", "a:b.yaml"] {
+    // One letter before the colon would be a drive on Windows, and `join`
+    // would then leave the folder out.
+    for name in ["con.yaml", "aux", "notes:b.yaml"] {
         let bad = export(Some(base.join(name)));
         assert_eq!(bad, Err("export-place".into()), "{name}");
     }
