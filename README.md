@@ -4,7 +4,7 @@ A free, fully local, open-source viewer that turns machine-readable security pac
 
 Think of it as a "PDF reader for machine-readable authorization packages."
 
-> **Status: early build, not released.** There is nothing to download yet, and it has had little testing on Windows, which it is meant for. The plan and specifications are in [docs/PLAN.md](docs/PLAN.md). Feedback is welcome.
+> **Status: early build, not released.** There is no official release, and it has had little testing on Windows, which it is meant for. The plan and specifications are in [docs/PLAN.md](docs/PLAN.md). Feedback is welcome.
 
 ![A vulnerability report shown as a dashboard: counts of records, how many are overdue, and a chart by current rating](docs/images/dashboard.png)
 
@@ -41,7 +41,7 @@ The update check in the plan is not built.
 
 ## Try it
 
-There is no release, so build it from source. You need [Rust](https://rustup.rs) (current stable), [Node.js](https://nodejs.org) 22.12 or newer, and on Windows the Microsoft C++ build tools and the WebView2 runtime.
+There is no official release yet. To build it from source you need [Rust](https://rustup.rs) (current stable), [Node.js](https://nodejs.org) 22.12 or newer, and on Windows the Microsoft C++ build tools and the WebView2 runtime.
 
 ```sh
 cd app
@@ -59,7 +59,7 @@ The command line:
 cargo run --release -p foliolight-cli -- detect "fixtures/library/Aster Example Cloud/SSP/ssp-2026-10.json"
 ```
 
-`scripts/package` builds a zip with both programs, the license notices, a list of what is inside, and checksums. It signs nothing.
+`scripts/package` builds what is handed out, with the license notices, a list of what is inside, and checksums: a portable zip with both programs for Windows, and on a Mac a disk image with `Foliolight.app` and the command line (Apple silicon only). Nothing is signed with a key. A Mac will say it cannot check the app, and it has to be allowed in System Settings, under Privacy & Security.
 
 ## What it will never do
 

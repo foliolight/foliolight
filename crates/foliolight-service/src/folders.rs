@@ -66,7 +66,9 @@ pub fn find(
             ..Folders::default()
         };
     }
-    if beside.join(PORTABLE_MARKER).is_file() {
+    // Inside a Mac app, "beside the program" is part of the app, which is
+    // signed and not to be written to.
+    if !beside.ends_with("Contents/MacOS") && beside.join(PORTABLE_MARKER).is_file() {
         let data = beside.join("data");
         let read_only = !is_writable(&data);
         return Folders {
@@ -129,6 +131,11 @@ mod tests {
         let portable = find(None, &program, &env);
         assert_eq!(portable.data, Some(dir.path().join("data")));
         assert!(portable.portable && !portable.read_only);
+
+        let bundle = dir.path().join("Foliolight.app/Contents/MacOS");
+        std::fs::create_dir_all(&bundle).unwrap();
+        std::fs::write(bundle.join(PORTABLE_MARKER), "").unwrap();
+        assert!(!find(None, &bundle.join("foliolight"), &env).portable);
 
         let chosen = find(Some(Path::new("x/config.yaml")), &program, &env);
         assert_eq!(chosen.data, Some(PathBuf::from("x")));

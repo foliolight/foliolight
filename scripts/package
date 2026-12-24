@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: The Foliolight Contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Build a portable zip of Foliolight, with its notices, parts list and checksums.
+"""Build Foliolight to hand out, with its notices, parts list and checksums.
 
     scripts/package                      for this machine
     scripts/package --target TRIPLE      for another one that can be built here
     scripts/package --notices-only       skip the build, to check the paperwork
 
-Nothing is signed. A release still needs a signing key, which this script does
-not have and must not make.
+For Windows this is a portable zip. For a Mac it is a disk image with
+Foliolight.app and the command line, and can only be made on a Mac.
+
+Nothing is signed with a key. On a Mac the programs are signed ad hoc, which
+macOS needs to run them and which says nothing about who made them. A release
+still needs signing keys, which this script does not have and must not make.
 """
 
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -35,10 +40,46 @@ PORTABLE = """Foliolight keeps its settings in your user profile.
 To keep them in a "data" folder next to the programs instead, rename this file
 to foliolight.portable.
 """
+MAC_NOTES = """Foliolight for Mac
+
+For a Mac with Apple silicon and macOS 13 or later. It has been tried on
+macOS 27 only.
+
+1. Before opening anything, check that this disk image is the one that was
+   published: compare the output of "shasum -a 256 FILE.dmg" with the SHA-256
+   given beside it. Go on only if you trust where it came from.
+2. Drag Foliolight to Applications.
+3. Open it. macOS will say that it cannot check it, because Foliolight is not
+   signed with an Apple Developer ID and not notarized.
+4. Open System Settings, Privacy & Security, scroll down and choose
+   "Open Anyway".
+
+foliolight-cli is the command line. Copy it where you like. macOS asks the same
+about it, in the same place.
+
+Settings are kept in ~/Library/Application Support/Foliolight. Foliolight.app
+has no portable mode.
+"""
+
+
+def environment() -> dict[str, str]:
+    """Build into target/, where the programs are taken from, and keep the
+    folders of this machine out of them."""
+    env = dict(os.environ, CARGO_TARGET_DIR=str(ROOT / "target"))
+    given = env.pop("RUSTFLAGS", "").split()
+    flags = env["CARGO_ENCODED_RUSTFLAGS"].split("\x1f") if env.get("CARGO_ENCODED_RUSTFLAGS") else given
+    cargo_home = env.get("CARGO_HOME") or str(Path.home() / ".cargo")
+    # The last that matches counts, so the narrowest comes last.
+    for folder, shown in [(str(Path.home()), "home"), (str(ROOT), "foliolight"), (cargo_home, "cargo")]:
+        flags.append(f"--remap-path-prefix={folder}={shown}")
+    env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(flags)
+    return env
 
 
 def run(*command: str, cwd: Path = ROOT) -> str:
-    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
+    done = subprocess.run(
+        command, cwd=cwd, env=environment(), capture_output=True, text=True, encoding="utf-8"
+    )
     if done.returncode:
         sys.exit(f"{' '.join(command)} failed:\n{done.stderr or done.stdout}")
     return done.stdout
@@ -130,7 +171,57 @@ def build(target: str) -> list[Path]:
     suffix = ".exe" if "windows" in target else ""
     programs = [ROOT / "target" / target / "release" / f"{name}{suffix}" for name in PROGRAMS]
     run(sys.executable, str(ROOT / "scripts/check-bundle"), str(programs[0]))
+    for program in programs:
+        content = program.read_bytes()
+        for folder in [Path.home(), ROOT]:
+            if str(folder).encode() in content:
+                sys.exit(f"{program.name} holds the path {folder}, so it is not handed out.")
     return programs
+
+
+def rust_library() -> list[Path]:
+    """The notices of the Rust standard library, which is in both programs."""
+    found = Path(run("rustc", "--print", "sysroot").strip()) / "share/doc/rust/COPYRIGHT-library.html"
+    if not found.is_file():
+        sys.exit(f"{found} is missing. Is the Rust toolchain complete?")
+    return [found]
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def zipped(out: Path, name: str, staging: Path) -> Path:
+    archive = out / f"{name}.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as packed:
+        for file in sorted(staging.iterdir()):
+            packed.write(file, f"{name}/{file.name}")
+    return archive
+
+
+def disk_image(out: Path, name: str, staging: Path, target: str) -> Path:
+    """Foliolight.app, the command line and the papers, in one image."""
+    # The bundler takes the program that was just built and checked.
+    run("node", "node_modules/@tauri-apps/cli/tauri.js", "bundle", "--bundles", "app",
+        "--target", target, "--no-sign", "--config", '{"bundle":{"active":true}}', cwd=APP)
+    app = staging / "Foliolight.app"
+    shutil.copytree(ROOT / "target" / target / "release/bundle/macos/Foliolight.app", app, symlinks=True)
+    # The notices stay with the app when it is dragged out of the image.
+    papers = ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt", "RUST_LIBRARY_COPYRIGHT.html", "sbom.cdx.json"]
+    for paper in papers:
+        shutil.copy2(staging / paper, app / "Contents/Resources" / paper)
+    for program in [app, staging / "foliolight-cli"]:
+        run("codesign", "--force", "--sign", "-", str(program))
+        run("codesign", "--verify", "--strict", str(program))
+    listed = sorted(p for p in staging.iterdir() if p.is_file())
+    listed.append(app / "Contents/MacOS/foliolight")
+    sums = "".join(f"{digest(p)}  {p.relative_to(staging).as_posix()}\n" for p in listed)
+    (staging / "SHA256SUMS").write_text(sums, "utf-8")
+    (staging / "Applications").symlink_to("/Applications")
+    image = out / f"{name}.dmg"
+    run("hdiutil", "create", "-volname", "Foliolight", "-srcfolder", str(staging),
+        "-format", "UDZO", "-ov", str(image))
+    return image
 
 
 def main() -> int:
@@ -139,6 +230,9 @@ def main() -> int:
     options.add_argument("--notices-only", action="store_true")
     chosen = options.parse_args()
     target = chosen.target or host()
+    mac = "apple-darwin" in target
+    if mac and not chosen.notices_only and sys.platform != "darwin":
+        sys.exit("The Mac download can only be made on a Mac.")
     version = tomllib.loads((ROOT / "Cargo.toml").read_text("utf-8"))["workspace"]["package"]["version"]
 
     out = ROOT / "target/package"
@@ -150,27 +244,31 @@ def main() -> int:
 
     programs = [] if chosen.notices_only else build(target)
     for program in programs:
-        shutil.copy2(program, staging / program.name)
+        # On a Mac the window is inside Foliolight.app, not beside it.
+        if not (mac and program.name == "foliolight"):
+            shutil.copy2(program, staging / program.name)
     for file, shipped in [("README.md", "README.txt"), ("LICENSE", "LICENSE"), ("NOTICE", "NOTICE")]:
         shutil.copy2(ROOT / file, staging / shipped)
-    # Portable mode stays off until someone renames this file.
-    (staging / "portable-mode.txt").write_text(PORTABLE, "utf-8")
+    if mac:
+        (staging / "Read me first.txt").write_text(MAC_NOTES, "utf-8")
+    else:
+        # Portable mode stays off until someone renames this file.
+        (staging / "portable-mode.txt").write_text(PORTABLE, "utf-8")
     (staging / "THIRD_PARTY_LICENSES.txt").write_text(notices(target), "utf-8")
     (staging / "sbom.cdx.json").write_text(sbom(target, version), "utf-8")
+    for notice in rust_library():
+        shutil.copy2(notice, staging / "RUST_LIBRARY_COPYRIGHT.html")
     if chosen.notices_only:
         print(staging.relative_to(ROOT))
         return 0
 
-    archive = out / f"{name}.zip"
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
-        for file in sorted(staging.iterdir()):
-            zipped.write(file, f"{name}/{file.name}")
+    made = disk_image(out, name, staging, target) if mac else zipped(out, name, staging)
     sums = "".join(
-        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
-        for path in sorted(out.glob("*.zip"))
+        f"{digest(path)}  {path.name}\n"
+        for path in sorted([*out.glob("*.zip"), *out.glob("*.dmg")])
     )
     (out / "SHA256SUMS").write_text(sums, "utf-8")
-    print(archive.relative_to(ROOT))
+    print(made.relative_to(ROOT))
     print(sums, end="")
     return 0
 

@@ -450,7 +450,7 @@ Full threat model: [security/threat-model.md](security/threat-model.md).
 
 Full plan: [release/release-and-distribution.md](release/release-and-distribution.md).
 
-- Primary artifact: a portable zip per architecture containing both executables, README, LICENSE, NOTICE, third-party license inventory, and SBOM. A larger fixed-version WebView2 variant exists for Windows Server.
+- Primary artifact: a portable zip per architecture containing both executables, README, LICENSE, NOTICE, third-party license inventory, and SBOM. A larger fixed-version WebView2 variant exists for Windows Server. For a Mac, a disk image with `Foliolight.app`, the command line and the same papers.
 - Each release publishes `SHA256SUMS`, a minisign signature over the checksums, a signed `latest.json`, a CycloneDX SBOM, and GitHub build provenance attestations.
 - Tentative decision: executables will probably not be Authenticode-signed. Integrity and origin are proven by the minisign-signed hashes and GitHub build provenance attestations. The cost is SmartScreen warnings, Smart App Control blocks, and hash-only allowlisting (risk R-02). If signing is adopted later, Azure Trusted Signing (Microsoft's managed signing service) is the preferred option, subject to eligibility of whichever legal entity holds the signing identity (ASSUMPTION A-03).
 - An MSI and a winget manifest are deferred; MSIX is not recommended because its container model complicates arbitrary folder access.
@@ -534,7 +534,7 @@ Not built as of 2026-12-23:
 - Release provenance attestation, which depends on a build service.
 - Everything that needs people: the moderated sessions and builder tests, screen reader walkthroughs, Windows 10 and Server testing, code signing, the external security review, the conformance report, and tagging 1.0.
 
-Added after the owner's first use on a Mac, 2026-12-23, in this order. The first two are built, and the third is not yet:
+Added after the owner's first use on a Mac, 2026-12-23, in this order. All three are built:
 
 1. **Search stays in the Document tab.** *Built 2026-12-24.* A result found from Document used to open Outline. Now Document stays open and moves to the section, row or value that holds the result, on whichever page it is. When the view does not show that part of the file, Foliolight says so and offers **Show in outline**. Outline and Source keep working as they do now. Done when browser tests cover a result in a field, in a table row beyond the first page, in a row hidden by a filter, on another page of the view, and in a field the view does not show.
 2. **Views from providers.** *Built 2026-12-24.* Three parts:
@@ -543,7 +543,7 @@ Added after the owner's first use on a Mac, 2026-12-23, in this order. The first
    - *Contributing views by pull request.* A folder for provider packs that ship with later releases, a pull request checklist, and checks in `scripts/check` for the format, made-up samples, license and namespace. Being listed means "follows the format", not "endorsed". Taking pull requests needs a public repository and maintainers to review them.
 
    Done when a made-up provider package offers its own view, a changed or refused pack is not offered and the reason is shown, and an agent given only the guide and a made-up sample makes a pack that validates. The specs for packs, opening files and the library, and the threat model, are updated with it.
-3. **A Mac download.** `scripts/package` makes `Foliolight.app` in a `.dmg`, with the command line, notices, parts list and checksums. Without an Apple Developer ID and notarization, macOS warns about it or blocks it. Windows stays a portable zip with `foliolight.exe` and `foliolight-cli.exe`. Done when the app starts from the mounted image on a Mac.
+3. **A Mac download.** *Built 2026-12-24, for Apple silicon.* `scripts/package` makes `Foliolight.app` in a `.dmg`, with the command line, notices, parts list and checksums. Without an Apple Developer ID and notarization, macOS warns about it or blocks it. Windows stays a portable zip with `foliolight.exe` and `foliolight-cli.exe`. Done when the app starts from the mounted image on a Mac.
 
 Post-1.0 candidates: Linux builds, MSI and winget, Mermaid or draw.io rendering, OSCAL assessment-results export of comments, localization.
 

@@ -14,6 +14,7 @@ Status: Draft v0.1. Several choices here depend on [open questions](../community
 | `foliolight-<ver>-windows-x64.zip` | Portable build for x64 |
 | `foliolight-<ver>-windows-arm64.zip` | Portable build for ARM64 (ASSUMPTION A-10) |
 | `foliolight-<ver>-windows-x64-webview2-fixed.zip` | Larger build bundling a fixed-version WebView2 runtime, for Windows Server or images without WebView2 |
+| `foliolight-<ver>-macos-arm64.dmg` | `Foliolight.app` and the command line for Apple silicon Macs with macOS 13 or later |
 | `SHA256SUMS` | SHA-256 of every artifact |
 | `SHA256SUMS.minisig` | Minisign signature over `SHA256SUMS` |
 | `latest.json` and `latest.json.minisig` | Signed update manifest |
@@ -90,7 +91,7 @@ Security fixes: best-effort targets of 14 days for critical and 30 days for high
 | Channel | Status | Notes |
 | --- | --- | --- |
 | GitHub Releases (portable zip) | Primary | Includes hashes, signatures, SBOM, attestations |
-| Mac disk image (`.dmg`) | Planned, not built | `Foliolight.app` and the command line. Needs an Apple Developer ID and notarization to open without a warning |
+| Mac disk image (`.dmg`) | Built by `scripts/package`, not released | `Foliolight.app` and the command line. Needs an Apple Developer ID and notarization to open without a warning |
 | MSI installer (per-user, no admin) | Deferred, post-1.0 | For agencies whose software catalogs require an installer. Would still write no services or auto-start entries. |
 | winget manifest | Deferred, community | Useful for some agencies; depends on catalog policy |
 | MSIX | Not recommended | Container model complicates arbitrary folder and share access and requires a package identity |
@@ -162,4 +163,4 @@ See the [IT administrator guide](it-administrator-guide.md). Host names for the 
 
 ## Building the files
 
-`scripts/package` builds a zip for one platform with the two programs, the README, the license files, the third-party notices, and a CycloneDX list of what is inside, then writes `SHA256SUMS`. It signs nothing.
+`scripts/package` builds one platform's download with the two programs, the README, the license files, the third-party notices, and a CycloneDX list of what is inside, then writes `SHA256SUMS`: a zip for Windows, and on a Mac a disk image. It signs nothing with a key; on a Mac it signs ad hoc, which macOS needs to run the programs. It keeps the folders of the building machine out of the programs, and stops if it finds them there.

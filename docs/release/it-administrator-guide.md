@@ -1,6 +1,6 @@
 # IT Administrator Guide
 
-Status: Draft. There is no release yet. Windows allowlisting examples have not been tested.
+Status: Draft. There is no release yet. Windows allowlisting examples have not been tested. This guide is for Windows; the Mac disk image is not covered.
 
 ## What it is
 

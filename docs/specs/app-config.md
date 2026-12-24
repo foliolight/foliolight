@@ -19,7 +19,7 @@ Resolved in this order; the first match wins:
 | 2 | Portable mode: a file named `foliolight.portable` next to the executable | `<exe folder>\data\` |
 | 3 | Per-user default | `%APPDATA%\Foliolight\` for config, packs, and schemas; `%LOCALAPPDATA%\Foliolight\` for the WebView2 user data folder |
 
-In portable mode, the WebView2 user data folder is redirected to `<exe folder>\data\webview\`, so nothing is written to the user profile. If the portable folder is not writable (for example, read-only media), Foliolight runs with in-memory settings and says so in the status bar.
+In portable mode, the WebView2 user data folder is redirected to `<exe folder>\data\webview\`, so nothing is written to the user profile. If the portable folder is not writable (for example, read-only media), Foliolight runs with in-memory settings and says so in the status bar. The Mac download has no portable mode: inside `Foliolight.app`, "next to the executable" is part of the app, which is not to be written to.
 
 Contents of the data directory:
 
@@ -120,6 +120,8 @@ An administrator may place `foliolight-policy.yaml` in either:
 
 - `%ProgramData%\Foliolight\foliolight-policy.yaml` (writable only by administrators on standard images), or
 - next to the executable (for portable deployments where the folder itself is admin-controlled).
+
+On a Mac there is no folder for a policy yet: beside the program is inside `Foliolight.app`, which is signed.
 
 ```yaml
 apiVersion: foliolight/policy/v1
