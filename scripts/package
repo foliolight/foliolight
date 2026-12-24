@@ -111,13 +111,15 @@ def notices(target: str) -> str:
     parts = [(ROOT / "NOTICE").read_text("utf-8").rstrip(), ""]
     parts += ["=" * 80, "Rust packages in the programs", "=" * 80]
     for folder in PROGRAMS.values():
-        parts.append(
+        # Into a file, because under PowerShell the tool refuses to print it.
+        with tempfile.TemporaryDirectory() as made:
+            listed = Path(made) / "notices.txt"
             run(
                 "cargo", "about", "generate", "--locked", "--offline", "--fail",
                 "-c", str(ROOT / "tools/about.toml"), "-m", f"{folder}/Cargo.toml",
-                "--target", target, str(ROOT / "tools/about.hbs"),
-            ).strip()
-        )
+                "--target", target, "-o", str(listed), str(ROOT / "tools/about.hbs"),
+            )
+            parts.append(listed.read_text("utf-8").strip())
     parts += ["", "=" * 80, "JavaScript packages in the window", "=" * 80]
     for name, package, folder in npm_shipped():
         texts = [p for p in sorted(folder.iterdir()) if p.name.upper().startswith(("LICENSE", "LICENCE", "NOTICE"))]
