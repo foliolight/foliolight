@@ -168,6 +168,7 @@ fn main() -> ExitCode {
         Command::Export(args) => export::export(&setup, args),
         Command::Csp(command) => setup::csp(&setup, command),
         Command::Config(command) => setup::config(&setup, command),
+        Command::Update(update::Update::Check { exit_code }) => update::check(&setup, *exit_code),
         Command::Update(update::Update::Verify(args)) => update::verify(args),
         Command::Library(Library::List) => commands::list_libraries(&setup),
         Command::Library(Library::Verify { id }) => commands::verify(&setup, id.as_deref()),

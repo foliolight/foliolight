@@ -143,6 +143,8 @@ Decoded embedded attachments (for example, a base64 PDF) are never written to te
 
 ### 6.6 Update channel
 
+The project has no release key yet, so nothing below that depends on a signature is in place. Until then the update check trusts HTTPS and GitHub, uses only the version number from the answer, and opens a page address that is fixed in the program. A changed answer can announce a version that does not exist or hide a real one. It cannot lead to another site. Whoever controls the GitHub account controls the downloads and their hashes.
+
 | ID | Threat | Controls |
 | --- | --- | --- |
 | T-31 | Fake or modified release | `latest.json` and `SHA256SUMS` are signed with a project minisign key embedded in the binary; downloads verified against both. Authenticode signature on executables is an additional check for the user and for AppLocker or WDAC. TLS protects transport but is not relied on for integrity. |

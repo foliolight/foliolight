@@ -71,6 +71,9 @@ impl Host for TestHost {
     fn reveal(&self, path: &Path) -> io::Result<()> {
         self.open(path)
     }
+    fn open_page(&self, address: &str) -> io::Result<()> {
+        self.open(Path::new(address))
+    }
     fn downloads(&self) -> Option<PathBuf> {
         None
     }
@@ -101,7 +104,8 @@ fn main() -> io::Result<()> {
         ..Folders::default()
     };
     let server = Arc::new(Server {
-        service: Service::new(host.clone(), folders),
+        service: Service::new(host.clone(), folders)
+            .with_updates_at(format!("http://{name}/latest.json")),
         host,
         ui: PathBuf::from(value("--ui").unwrap_or_else(|| "app/dist-bridge".into()))
             .canonicalize()?,
@@ -144,6 +148,15 @@ impl Server {
         }
         if !same_host {
             return send(stream, 403, "text/plain", b"");
+        }
+        if method == "GET" && target == "/latest.json" {
+            let newest = json!({"schema": "foliolight/release-manifest/v1", "version": "99.0.0"});
+            return send(
+                stream,
+                200,
+                "application/json",
+                newest.to_string().as_bytes(),
+            );
         }
         if method == "GET" {
             return self.file(stream, target);

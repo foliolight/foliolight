@@ -20,6 +20,7 @@ export interface Settings {
     aboutFile: boolean
   }
   limits: { maxFileSizeMB: number }
+  updates: { check: boolean; asked: boolean }
   comments: { author: string; storeExcerpts: boolean; noticed: string[] }
   openChecks: { fitNotices: boolean; structureCheck: boolean; dismissedFields: string[] }
 }

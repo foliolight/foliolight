@@ -109,7 +109,10 @@ export const test = base.extend<{ app: App }>({
         const to = request.url()
         if (!to.startsWith(url) && !to.startsWith('data:')) problems.push(`request to ${to}`)
       })
-      await run(new App(page, url, data))
+      const app = new App(page, url, data)
+      // The question about updates has its own test, and is answered in all others.
+      await app.call('changeSettings', { 'updates.asked': true })
+      await run(app)
       expect(problems).toEqual([])
     } finally {
       bridge.kill()

@@ -7,6 +7,7 @@ import { ArrowCounterClockwiseIcon, LockIcon, MinusIcon, PlusIcon, TrashIcon } f
 import { PacksDialog } from './PacksDialog'
 import { AskFirst, Dialog, IconButton, Status } from './parts'
 import type { About, Library, Theme } from './types'
+import { type Updates, UpdateSettings } from './updates'
 import { useAnswer } from './useAnswer'
 import { failureText } from './words'
 
@@ -121,6 +122,7 @@ function AuthorName(props: { name: string; disabled: boolean; onChange: (name: s
 
 export function SettingsDialog(props: {
   about: About
+  updates: Updates
   onChange: (about: About) => void
   onClose: () => void
 }) {
@@ -328,6 +330,18 @@ export function SettingsDialog(props: {
           Manage view packs…
         </button>
       </fieldset>
+      <UpdateSettings
+        about={about}
+        update={props.updates.update}
+        checking={props.updates.checking}
+        onCheck={() => void props.updates.check(true)}
+        onChange={(on) => {
+          // Choosing here answers the question at the start as well.
+          set('updates.asked', true)
+          set('updates.check', on)
+        }}
+        locked={<Locked />}
+      />
       <p className="quiet">{`Foliolight ${about.version}${about.portable ? ', portable' : ''}`}</p>
     </Dialog>
   )

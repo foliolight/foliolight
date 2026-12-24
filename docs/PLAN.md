@@ -530,7 +530,7 @@ Phases are sized by scope, not dates, for a team of 1 to 3 part-time contributor
 
 Not built as of 2026-12-23:
 
-- The update check and the download-and-verify flow (Phases 1, 6 and 7). They need the release address and signing keys. `update verify` checks a downloaded release without a network.
+- The download-and-verify flow and the signed manifest (Phases 6 and 7). They need signing keys. The update check itself was built on 2026-12-24, without a signature, and leads to the download page. `update verify` checks a downloaded release without a network.
 - Release provenance attestation, which depends on a build service.
 - Everything that needs people: the moderated sessions and builder tests, screen reader walkthroughs, Windows 10 and Server testing, code signing, the external security review, the conformance report, and tagging 1.0.
 

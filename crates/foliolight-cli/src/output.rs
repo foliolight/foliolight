@@ -18,6 +18,7 @@ pub mod code {
     pub const NOT_FOUND: u8 = 5;
     pub const DENIED: u8 = 6;
     pub const NOT_WRITABLE: u8 = 7;
+    pub const UPDATE: u8 = 10;
 }
 
 pub struct Outcome {
@@ -82,7 +83,7 @@ impl Outcome {
             let envelope = json!({
                 "schema": "foliolight/cli-output/v1",
                 "command": self.command,
-                "ok": self.exit == code::OK,
+                "ok": matches!(self.exit, code::OK | code::UPDATE),
                 "data": self.data,
                 "warnings": self.warnings,
                 "errors": self.errors,

@@ -363,9 +363,17 @@ When the folder cannot be written to, the panel says so in a notice with what to
   [Try again]
 ```
 
-## 7. Update status indicator
+## 7. Updates
 
-A small icon in the toolbar. Its tooltip is also its accessible name, so screen readers hear the same text. Clicking opens a small popover, never a blocking dialog.
+What is built:
+
+- The first time, a notice above the document asks **Check for new versions of Foliolight?**, with **Check once a day** and **Do not check**. It blocks nothing, stays until it is answered, and does not come back. It is not shown when a policy decides.
+- When there is a newer version, a notice names it, with **Open the download page** (in the browser) and **Remind me later** (until the next start).
+- **Settings** has the switch, what the last check found and when, and **Check now**. A check that fails is said only there.
+
+### Planned: a status indicator
+
+It comes with **Download and verify**, which needs a release key. A small icon in the toolbar. Its tooltip is also its accessible name, so screen readers hear the same text. Clicking opens a small popover, never a blocking dialog.
 
 | State | Icon (shape) | Tooltip and accessible name |
 | --- | --- | --- |

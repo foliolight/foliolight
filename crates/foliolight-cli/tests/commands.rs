@@ -868,6 +868,16 @@ fn views_are_listed_and_printed() {
 }
 
 #[test]
+fn a_newer_version_is_not_looked_for_while_that_is_off() {
+    let folder = tempfile::tempdir().unwrap();
+    let (exit, value) = run_json(folder.path(), &["update", "check"]);
+    assert_eq!(exit, 6, "{value}");
+    assert_eq!(value["errors"][0]["code"], "UPDATES_OFF");
+    // An answer, or a failure to get one, would have been kept.
+    assert!(!folder.path().join("updates.json").exists());
+}
+
+#[test]
 fn a_release_counts_only_with_its_signature() {
     let folder = tempfile::tempdir().unwrap();
     let at = |name: &str| folder.path().join(name);

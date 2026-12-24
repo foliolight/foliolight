@@ -2,7 +2,7 @@
 
 Status: Draft v0.1.
 
-Everything here is built except `update check`. A command that is not built yet is a usage error, never a silent success.
+Everything here is built.
 
 ## 1. Overview
 
@@ -242,7 +242,7 @@ foliolight-cli update check [--exit-code]
 foliolight-cli update verify <downloaded-zip> [--sums <SHA256SUMS>] [--sig <SHA256SUMS.minisig>] [--key <release.pub>]
 ```
 
-- `check` is not built. It needs the project's release address, which does not exist yet. It will follow the same settings and policy as the GUI.
+- `check` asks GitHub for the newest version, following the same settings and policy as the GUI. While `updates.check` is off it uses no network, says so, and exits with 6. Without an answer it exits with 1. With `--exit-code` it exits with 10 when there is a newer version.
 - `verify` works fully offline. It checks the zip against `SHA256SUMS` and the signature against the release public keys embedded in the binary. This is the supported way for air-gapped agencies to validate a release transferred on approved media.
 - The project has no release key yet, so no key is embedded. Without `--key`, `verify` compares the hash, says that the signature was not checked, and exits with 4. It never reports success from a hash alone, because whoever changed the zip could change the list too.
 
@@ -259,7 +259,7 @@ Version 1.2.0
 foliolight-cli doctor
 ```
 
-Reports the version, the mode (portable or per-user), the settings file, the policy file and the settings it locks, settings that could not be used, that no network is used, the WebView2 runtime version or that it was not found (on Windows), and whether each library can be read.
+Reports the version, the mode (portable or per-user), the settings file, the policy file and the settings it locks, settings that could not be used, whether the network is used (only for update checks), the WebView2 runtime version or that it was not found (on Windows), and whether each library can be read.
 
 ## 6. Scripting example
 

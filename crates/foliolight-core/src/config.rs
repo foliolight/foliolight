@@ -104,6 +104,8 @@ pub struct Binding {
 #[serde(rename_all = "camelCase")]
 pub struct Updates {
     pub check: bool,
+    /// The user has answered whether to check.
+    pub asked: bool,
     pub interval_hours: u32,
     pub timeout_seconds: u32,
     pub channel: String,
@@ -217,6 +219,7 @@ impl Default for Config {
             libraries: Vec::new(),
             updates: Updates {
                 check: false,
+                asked: false,
                 interval_hours: 24,
                 timeout_seconds: 5,
                 channel: "stable".into(),

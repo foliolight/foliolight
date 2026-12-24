@@ -42,6 +42,9 @@ impl Host for Desktop {
     fn reveal(&self, path: &Path) -> io::Result<()> {
         tauri_plugin_opener::reveal_item_in_dir(path).map_err(io::Error::other)
     }
+    fn open_page(&self, address: &str) -> io::Result<()> {
+        tauri_plugin_opener::open_url(address, None::<&str>).map_err(io::Error::other)
+    }
     fn downloads(&self) -> Option<PathBuf> {
         self.0.path().download_dir().ok()
     }

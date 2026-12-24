@@ -15,5 +15,9 @@ pub trait Host: Send + Sync {
     fn open(&self, path: &Path) -> io::Result<()>;
     /// Show the file in File Explorer.
     fn reveal(&self, path: &Path) -> io::Result<()>;
+    /// Show a page of the project in the browser. Never an address from a file.
+    fn open_page(&self, _address: &str) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
     fn downloads(&self) -> Option<PathBuf>;
 }

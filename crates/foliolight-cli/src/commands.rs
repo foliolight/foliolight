@@ -369,8 +369,11 @@ pub fn doctor(setup: &Setup) -> Outcome {
         Some(file) => format!("Policy:    {}", file.display()),
         None => "Policy:    none".to_owned(),
     });
-    // Nothing in this version connects to anything, whatever the setting says.
-    outcome.line("Network:   not used. This version has no update check");
+    outcome.line(if settings.config.updates.check {
+        "Network:   used to ask github.com for a newer version. Turn it off with updates.check"
+    } else {
+        "Network:   not used. Update checks are off"
+    });
     let runtime = webview();
     if cfg!(windows) {
         outcome.line(match &runtime {
@@ -404,7 +407,7 @@ pub fn doctor(setup: &Setup) -> Outcome {
         "settingsFile": file,
         "locked": settings.locked,
         "policyFile": policy,
-        "network": false,
+        "network": settings.config.updates.check,
         "webview2": runtime,
         "libraries": libraries,
     });

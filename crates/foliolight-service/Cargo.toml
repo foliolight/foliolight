@@ -14,6 +14,9 @@ publish.workspace = true
 foliolight-core = { path = "../foliolight-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
+# For the update check only. It uses the secure connections, certificates and
+# proxy settings of the operating system.
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "native-tls", "system-proxy"] }
 semver = "1.0.28"
 sha2 = "0.11.3"
 

@@ -1,14 +1,16 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+//! `update check`: ask whether there is a newer version, when that is on.
 //! `update verify`: check a downloaded release without any network.
 
+use crate::Setup;
 use crate::commands::cannot_open;
 use crate::output::{Outcome, code};
 use clap::{Args, Subcommand};
 use foliolight_core::paths::read_small;
 use foliolight_core::trust::{Key, KeyStatus, TrustStore, Verdict, key_id, read_key};
-use foliolight_service::hashes;
+use foliolight_service::{hashes, updates};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
@@ -21,6 +23,12 @@ const MAX_SMALL: u64 = 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Update {
+    /// Ask GitHub whether there is a newer version. Only when updates.check is on
+    Check {
+        /// Exit with 10 when there is one
+        #[arg(long)]
+        exit_code: bool,
+    },
     /// Check a downloaded release. Works without a network
     Verify(Verify),
 }
@@ -37,6 +45,44 @@ pub struct Verify {
     /// A release key you got from the project, instead of the built-in ones
     #[arg(long, value_name = "KEY.PUB")]
     key: Option<PathBuf>,
+}
+
+pub fn check(setup: &Setup, exit_code: bool) -> Outcome {
+    let mut outcome = Outcome::new("update check");
+    let data = setup.folders.data.as_deref();
+    let found = updates::check(
+        &setup.settings.config,
+        data,
+        &mut updates::Kept::default(),
+        updates::LATEST,
+        true,
+    );
+    let own = env!("CARGO_PKG_VERSION");
+    let problem = found["problem"].as_str().map(|code| match code {
+        "update-none" => "There is no release to compare with yet",
+        "update-proxy" => "The proxy in the settings cannot be used",
+        "update-unreadable" => {
+            "The answer could not be read. Something on the network may have changed it"
+        }
+        "update-refused" => "GitHub did not give an answer",
+        _ => "GitHub could not be reached",
+    });
+    if found["state"] == "off" {
+        let message = "Update checks are off. Turn them on with: config set updates.check true";
+        outcome.fail(code::DENIED, "UPDATES_OFF", message, "");
+    } else if let Some(problem) = problem {
+        outcome.fail(code::GENERAL, "UPDATE_UNKNOWN", problem, "");
+    } else if let Some(version) = found["version"].as_str() {
+        outcome.line(format!("Foliolight {version} is available. This is {own}"));
+        outcome.line(updates::PAGE);
+        if exit_code {
+            outcome.exit = code::UPDATE;
+        }
+    } else {
+        outcome.line(format!("Foliolight {own} is up to date"));
+    }
+    outcome.data = found;
+    outcome
 }
 
 fn read(outcome: &mut Outcome, path: &Path) -> Option<Vec<u8>> {

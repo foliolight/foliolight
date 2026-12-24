@@ -7,7 +7,30 @@ Status: Draft v0.1. Several choices here depend on [open questions](../community
 - Semantic versioning: `MAJOR.MINOR.PATCH`. Pre-releases use `-beta.N` or `-rc.N`.
 - Spec versions (view schema, pack, comments, config) are independent of the app version and documented in each spec.
 
-## Artifacts per release
+## What the first releases have
+
+Decided 2026-12-24. The rest of this document is the plan for later, and says more than is built.
+
+| File | What it is |
+| --- | --- |
+| `foliolight-windows-x64.zip`, `foliolight-windows-arm64.zip` | Portable builds for Windows |
+| `foliolight-macos-arm64.dmg` | Disk image for a Mac |
+| `SHA256SUMS` | SHA-256 of the three |
+| `latest.json` | The version number, which the update check reads |
+
+- The names have **no version**, so `https://github.com/foliolight/foliolight/releases/latest/download/<name>` always gives the newest one. The README uses these addresses. Never rename the files.
+- GitHub leaves pre-releases and drafts out of `latest`. A release marked as a pre-release breaks the links when it is the only one, and is not offered by the update check.
+- Nothing is signed with a key, because the project has none. `SHA256SUMS` shows that a download is whole. It does not show who made it.
+
+### Publishing by hand
+
+1. Raise `version` in `Cargo.toml` and merge it to `main`. The update check compares this number, so a release with the same number is offered to nobody.
+2. Run `scripts/package` on a Mac, and `python scripts/package --target aarch64-pc-windows-msvc` and `--target x86_64-pc-windows-msvc` on Windows, all from that commit.
+3. Put the three downloads into `target/package` on the Mac and run `scripts/package --finish`. It refuses files of another version, and writes `SHA256SUMS` and `latest.json`.
+4. On GitHub, draft a new release with the tag `v` and the version, on `main`. Attach the five files. Do not mark it as a pre-release. Publish.
+5. Try the commands in the README.
+
+## Artifacts per release, as planned
 
 | Artifact | Purpose |
 | --- | --- |
@@ -91,13 +114,15 @@ Security fixes: best-effort targets of 14 days for critical and 30 days for high
 | Channel | Status | Notes |
 | --- | --- | --- |
 | GitHub Releases (portable zip) | Primary | Includes hashes, signatures, SBOM, attestations |
-| Mac disk image (`.dmg`) | Built by `scripts/package`, not released | `Foliolight.app` and the command line. Needs an Apple Developer ID and notarization to open without a warning |
+| Mac disk image (`.dmg`) | Primary, for a Mac | `Foliolight.app` and the command line. Needs an Apple Developer ID and notarization to open without a warning |
 | MSI installer (per-user, no admin) | Deferred, post-1.0 | For agencies whose software catalogs require an installer. Would still write no services or auto-start entries. |
 | winget manifest | Deferred, community | Useful for some agencies; depends on catalog policy |
 | MSIX | Not recommended | Container model complicates arbitrary folder and share access and requires a package identity |
 | Agency internal catalogs | Supported by documentation | We publish hashes, SBOM, and an "IT administrator guide" |
 
 ## Update check and download-and-verify
+
+**Built:** the check, without a signature. It reads only the version number from `latest.json`, over HTTPS, and offers a button to a page address that is fixed in the program. Whoever could change the answer could at most announce a version that does not exist, or hide one. The signed manifest and **Download and verify** below wait for a release key.
 
 ### Check
 
@@ -159,8 +184,8 @@ Any failure (offline, DNS, proxy, TLS, timeout, HTTP error, bad signature) sets 
 
 ## IT administrator guide
 
-See the [IT administrator guide](it-administrator-guide.md). Host names for the update check are added when it is built.
+See the [IT administrator guide](it-administrator-guide.md). It lists the host names for the update check.
 
 ## Building the files
 
-`scripts/package` builds one platform's download with the two programs, the README, the license files, the third-party notices, and a CycloneDX list of what is inside, then writes `SHA256SUMS`: a zip for Windows, and on a Mac a disk image. It signs nothing with a key; on a Mac it signs ad hoc, which macOS needs to run the programs. It keeps the folders of the building machine out of the programs, and stops if it finds them there.
+`scripts/package` builds one platform's download with the two programs, the README, the license files, the third-party notices, and a CycloneDX list of what is inside, as a zip for Windows, and on a Mac a disk image. With `--finish` it writes `SHA256SUMS` and `latest.json` for all three. It signs nothing with a key; on a Mac it signs ad hoc, which macOS needs to run the programs. It keeps the folders of the building machine out of the programs, and stops if it finds them there.

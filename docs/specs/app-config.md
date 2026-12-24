@@ -27,6 +27,7 @@ Contents of the data directory:
 config.yaml           User settings
 trust.yaml            Pack trust store
 pins.yaml             Pinned "current" files per library
+updates.json          What the last update check found
 schemas/              User-created view schemas
 packs/                Installed schema packs
 webview/              WebView2 user data (portable mode)
@@ -47,10 +48,11 @@ libraries:
     reviewed: []               # system folders, and folders in them, already reviewed; managed by the app
 updates:
   check: false                 # ASSUMPTION A-15: off until the user opts in
+  asked: false                 # the user has answered the question about it; managed by the app
   intervalHours: 24
   timeoutSeconds: 5
-  channel: stable              # stable | prerelease
-  downloadFolder: ""           # empty means ask each time
+  channel: stable              # stable | prerelease; does nothing yet, only stable is looked for
+  downloadFolder: ""           # empty means ask each time; does nothing yet
 network:
   proxy: system                # system | none | "http://proxy.example.com:8080"
 links:

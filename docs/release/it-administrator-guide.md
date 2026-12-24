@@ -1,6 +1,6 @@
 # IT Administrator Guide
 
-Status: Draft. There is no release yet. Windows allowlisting examples have not been tested. This guide is for Windows; the Mac disk image is not covered.
+Status: Draft. Windows allowlisting examples have not been tested. This guide is for Windows; the Mac disk image is not covered.
 
 ## What it is
 
@@ -10,7 +10,12 @@ It reads the files in folders the user chooses. It never changes, moves, or dele
 
 ## Network
 
-Foliolight opens no network connection of its own. There is no telemetry, and the update check is not built yet, so there are no host names to allow.
+There is no telemetry. The only connection Foliolight opens is the update check, which is off until the user says yes. It reads one small file, at most once a day unless the user asks (once each start where it cannot save its settings), and downloads nothing else:
+
+- Address: `https://github.com/foliolight/foliolight/releases/latest/download/latest.json`. GitHub sends it on to `release-assets.githubusercontent.com`, and may change that name.
+- It sends the version of Foliolight as the user agent, and nothing else about the user or the files.
+- It uses the proxy, the certificates and the TLS of Windows. A proxy script (PAC) is not read; name the proxy in `network.proxy`.
+- To rule it out, lock `updates.check: false` in the policy. The user is then not asked, and `foliolight-cli doctor` says that the network is not used.
 
 The window is drawn by Microsoft's WebView2 runtime, which follows its own settings and your organization's policy for it. Foliolight gives its pages no network access.
 
@@ -21,6 +26,7 @@ A library on a network share, or in a folder that a sync client keeps, is read t
 | Where | What | When |
 | --- | --- | --- |
 | `%APPDATA%\Foliolight\` | `config.yaml`, `trust.yaml`, `pins.yaml`, `schemas\` (own views), `packs\` | As the user changes settings |
+| `%APPDATA%\Foliolight\` | `updates.json`, what the last update check found | When the check runs |
 | `%LOCALAPPDATA%\Foliolight\webview\` | The WebView2 user data folder | While the window is used |
 | A library folder | `.foliolight-comments.yaml` | Only when the user adds a comment there |
 | Where the user chooses | Exports (XLSX or CSV), saved attachments | On request, through a Save dialog |
@@ -70,7 +76,7 @@ Merge the rules into your existing policy. For Windows Defender Application Cont
 
 ## Checking a download
 
-A release will come with `SHA256SUMS` and a minisign signature over it. The project has no release key yet.
+A release comes with `SHA256SUMS`. The project has no release key yet, so there is no minisign signature over it, and the last two of these wait for one.
 
 - `Get-FileHash -Algorithm SHA256 <zip>`, and compare with `SHA256SUMS`.
 - `minisign -Vm SHA256SUMS -P <published key>`.

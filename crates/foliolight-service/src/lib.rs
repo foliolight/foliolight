@@ -27,6 +27,7 @@ mod seeking;
 mod session;
 pub mod shelf;
 mod tables;
+pub mod updates;
 pub mod verify;
 mod viewing;
 
@@ -98,6 +99,10 @@ pub struct Service {
     writing: Mutex<()>,
     /// Held while the list of views is made.
     shelf_turn: Mutex<()>,
+    /// What the last update check found. Held while one runs, so that two never
+    /// ask at once.
+    updating: Mutex<updates::Kept>,
+    updates: String,
     next: AtomicU64,
 }
 
@@ -167,8 +172,29 @@ impl Service {
             dates: Arc::default(),
             writing: Mutex::default(),
             shelf_turn: Mutex::default(),
+            updating: Mutex::default(),
+            updates: updates::LATEST.to_owned(),
             next: AtomicU64::new(1),
         }
+    }
+
+    /// Ask another address about updates, for tests.
+    #[must_use]
+    pub fn with_updates_at(mut self, address: String) -> Self {
+        self.updates = address;
+        self
+    }
+
+    fn update_check(&self, args: &Now) -> Value {
+        let mut last = self.updating.lock().unwrap_or_else(PoisonError::into_inner);
+        let config = self.state().settings.config.clone();
+        updates::check(
+            &config,
+            self.folders.data.as_deref(),
+            &mut last,
+            &self.updates,
+            args.now,
+        )
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -180,6 +206,11 @@ impl Service {
         match command {
             "state" => Ok(self.describe()),
             "changeSettings" => self.change_settings(&read(args)?),
+            "updateCheck" => Ok(self.update_check(&read(args)?)),
+            "updatePage" => {
+                self.host.open_page(updates::PAGE)?;
+                Ok(Value::Null)
+            }
             "chooseLibrary" => self.choose_library(),
             "removeLibrary" => self.remove_library(&read::<InLibrary>(args)?.library),
             "renameLibrary" => self.rename_library(&read(args)?),
@@ -706,6 +737,12 @@ struct InLibrary {
     library: String,
     #[serde(default)]
     path: String,
+}
+
+#[derive(Deserialize)]
+struct Now {
+    /// The user asked for it, so it does not wait for its time.
+    now: bool,
 }
 
 #[derive(Deserialize)]

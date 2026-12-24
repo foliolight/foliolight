@@ -4,7 +4,9 @@ A free, fully local, open-source viewer that turns machine-readable security pac
 
 Think of it as a "PDF reader for machine-readable authorization packages."
 
-> **Status: early build, not released.** There is no official release, and it has had little testing on Windows, which it is meant for. The plan and specifications are in [docs/PLAN.md](docs/PLAN.md). Feedback is welcome.
+> **Status: early version, for trying out.** It has had little testing by people, and no outside security review. The plan and specifications are in [docs/PLAN.md](docs/PLAN.md). Feedback is welcome.
+
+**[Download and run it](#download-and-run)** on Windows or a Mac. Nothing to install, and no administrator rights needed.
 
 ![A vulnerability report shown as a dashboard: counts of records, how many are overdue, and a chart by current rating](docs/images/dashboard.png)
 
@@ -34,14 +36,87 @@ Foliolight is a **stopgap and a demonstration**. It shows how much easier review
 - Exports tables and chart numbers to XLSX or CSV.
 - Shows embedded images, and opens attachments and linked files in your usual application after asking.
 - Has a command line for scripts: [docs/specs/cli.md](docs/specs/cli.md).
-
-The update check in the plan is not built.
+- Says when there is a newer version, if you want it to.
 
 ![Comments on a plan of action, with one marked as written about content that has changed since](docs/images/comments.png)
 
-## Try it
+## Download and run
 
-There is no official release yet. To build it from source you need [Rust](https://rustup.rs) (current stable), [Node.js](https://nodejs.org) 22.12 or newer, and on Windows the Microsoft C++ build tools and the WebView2 runtime.
+These links always lead to the newest release. If one says "Not Found", the first release is not published yet.
+
+| Computer | Download |
+| --- | --- |
+| Windows, most PCs (Intel or AMD) | [foliolight-windows-x64.zip](https://github.com/foliolight/foliolight/releases/latest/download/foliolight-windows-x64.zip) |
+| Windows on ARM | [foliolight-windows-arm64.zip](https://github.com/foliolight/foliolight/releases/latest/download/foliolight-windows-arm64.zip) |
+| Mac with Apple silicon (M1 or later), macOS 13 or later | [foliolight-macos-arm64.dmg](https://github.com/foliolight/foliolight/releases/latest/download/foliolight-macos-arm64.dmg) |
+| SHA-256 of each file | [SHA256SUMS](https://github.com/foliolight/foliolight/releases/latest/download/SHA256SUMS) |
+
+All releases are on the [Releases page](https://github.com/foliolight/foliolight/releases). Foliolight is not signed with a paid certificate, so Windows and macOS may warn you the first time. The SHA-256 shows that a download arrived whole. It comes from the same place as the download, so it does not prove who made it.
+
+### Windows
+
+By hand: download the zip, right-click it, choose **Extract All**, and open `foliolight.exe` in the new folder. If Windows says it protected your PC, choose **More info**, then **Run anyway**. A computer managed by an organization may not allow that.
+
+Or paste this into PowerShell. It picks the right file, compares it with the published SHA-256, unpacks it in Downloads, and starts it:
+
+```powershell
+& {
+  $ErrorActionPreference = "Stop"
+  $ProgressPreference = "SilentlyContinue"
+  [Net.ServicePointManager]::SecurityProtocol = "Tls12"
+  $from = "https://github.com/foliolight/foliolight/releases/latest/download"
+  $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
+  $file = "foliolight-windows-$arch.zip"
+  Set-Location "$HOME\Downloads"
+  Invoke-WebRequest "$from/$file" -OutFile $file -UseBasicParsing
+  Invoke-WebRequest "$from/SHA256SUMS" -OutFile SHA256SUMS -UseBasicParsing
+  Invoke-WebRequest "$from/latest.json" -OutFile latest.json -UseBasicParsing
+  $hash = (Get-FileHash $file).Hash
+  if (-not (Select-String -Path SHA256SUMS -Pattern "^$hash  $file$")) { throw "The download does not match. Do not use it." }
+  $version = (Get-Content latest.json -Raw | ConvertFrom-Json).version
+  Expand-Archive $file -DestinationPath Foliolight -Force
+  Start-Process "Foliolight\foliolight-$version-windows-$arch\foliolight.exe"
+}
+```
+
+It needs the Microsoft Edge WebView2 runtime, which Windows 11 includes.
+
+### Mac
+
+By hand: open the `.dmg`, drag **Foliolight** to **Applications**, and open it. If macOS says it cannot check the app, open **System Settings**, **Privacy & Security**, scroll down, and choose **Open Anyway**.
+
+Or paste this into Terminal. It opens the disk image only if it matches the published SHA-256:
+
+```sh
+from=https://github.com/foliolight/foliolight/releases/latest/download
+cd ~/Downloads &&
+curl -fLO "$from/foliolight-macos-arm64.dmg" &&
+curl -fLO "$from/SHA256SUMS" &&
+grep 'foliolight-macos-arm64.dmg$' SHA256SUMS | shasum -a 256 -c &&
+open foliolight-macos-arm64.dmg
+```
+
+Then drag **Foliolight** to **Applications**.
+
+### Updates
+
+The first time, Foliolight asks whether it may check for new versions once a day. It stays off until you say yes. The check asks GitHub for the newest version number. When there is a newer one, Foliolight shows a notice with a button to the download page. It never downloads or installs anything itself.
+
+To update, close Foliolight and follow the steps above again. Your settings are kept elsewhere and stay, unless you turned on portable mode on Windows: then copy `foliolight.portable` and the `data` folder into the new folder. You can turn the check on or off in **Settings**.
+
+### If you are helping to test it
+
+Open your own packages in it, and [open an issue](https://github.com/foliolight/foliolight/issues/new/choose) for whatever is wrong, missing or hard to read. Useful to know:
+
+- the version, at the bottom of **Settings**, and your Windows or macOS version
+- the kind of file, its size, and which view was on
+- what you expected, and what you saw
+
+Issues are public. **Do not attach your files, or pictures that show what is in them.** If the problem needs an example, make a small one with invented content.
+
+## Build it from source
+
+You need [Rust](https://rustup.rs) (current stable), [Node.js](https://nodejs.org) 22.12 or newer, and on Windows the Microsoft C++ build tools and the WebView2 runtime.
 
 ```sh
 cd app
@@ -64,7 +139,7 @@ cargo run --release -p foliolight-cli -- detect "fixtures/library/Aster Example 
 ## What it will never do
 
 - Send your data anywhere. No telemetry, no analytics, no accounts, no cloud features.
-- Make any network connection except an optional update check that you can turn off. (That check is not built, so today it makes none.)
+- Make any network connection except an optional update check, which is off until you say yes.
 - Run in the background, install services, or start automatically.
 - Modify, move, or delete the package files you review.
 - Run code from packages or view packs.

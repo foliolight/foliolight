@@ -28,6 +28,7 @@ import type { CrossLink } from './view-types'
 import { PendingNotice, ReviewFiles } from './ReviewFiles'
 import { Dialog, FailurePanel, IconButton, Notice } from './parts'
 import { SettingsDialog } from './SettingsDialog'
+import { UpdateNotices, useUpdates } from './updates'
 import type { About, Entry, Node, Place, Settings, Status } from './types'
 import { canWrite, useComments } from './useComments'
 import { useSession } from './useSession'
@@ -208,6 +209,7 @@ export function App() {
   const [library, setLibrary] = useState<string | null>(null)
   const [history, setHistory] = useState<{ items: Shown[]; at: number }>({ items: [], at: -1 })
   const [dialog, setDialog] = useState<'settings' | 'help' | null>(null)
+  const updates = useUpdates(about?.settings.updates.check ?? false)
   const settingsButton = useRef<HTMLButtonElement>(null)
   const [viewsAt, setViewsAt] = useState(0)
   const [tab, setTab] = useState<Tab>('document')
@@ -773,6 +775,19 @@ export function App() {
                 {failed}
               </div>
             )}
+            {!busy && !inReview && (
+              <UpdateNotices
+                about={about}
+                update={updates.update}
+                onSetting={async (changes) => {
+                  try {
+                    setAbout(await call<About>('changeSettings', changes))
+                  } catch (error) {
+                    setProblem(asProblem(error))
+                  }
+                }}
+              />
+            )}
             {isSoughtHere && !inReview && (
               <div ref={missing} className="notices" tabIndex={-1}>
                 {sought.missing ? (
@@ -977,6 +992,7 @@ export function App() {
         {dialog === 'settings' && (
           <SettingsDialog
             about={about}
+            updates={updates}
             onChange={setAbout}
             onClose={() => {
               setDialog(null)
