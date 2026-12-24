@@ -19,6 +19,14 @@ export interface Chosen {
   row: number
 }
 
+/** The page of a view, and what its tables were asked for. */
+export interface DocumentPlace {
+  view: string | null
+  page: string | undefined
+  asks: Record<string, { asked: TableAsk; opened: number }>
+  chosen: Chosen | null
+}
+
 function flat(sections: Section[]): Section[] {
   return sections.flatMap((s) => [s, ...flat(s.sections)])
 }
@@ -83,12 +91,23 @@ export function DocumentView(props: {
   exports: Settings['export']
   chosen: Chosen | null
   onChoose: (chosen: Chosen) => void
+  /** How it was left, when someone comes back to it. */
+  left?: DocumentPlace | null
+  onLeft?: (left: Partial<DocumentPlace>) => void
+  onRestore?: (chosen: Chosen) => void
 }) {
-  const { session, view } = props
+  const { session, view, left = null, onLeft, onRestore } = props
   const id = view.about.id
   const { pages } = view.layout
-  const [at, setAt] = useState(pages[0]?.id)
-  const [asks, setAsks] = useState<Record<string, { asked: TableAsk; opened: number }>>({})
+  const [at, setAt] = useState(left?.page ?? pages[0]?.id)
+  const [asks, setAsks] = useState<DocumentPlace['asks']>(left?.asks ?? {})
+  useEffect(() => onLeft?.({ view: id, page: at, asks }), [asks, at, id, onLeft])
+  const back = useRef(left?.chosen ?? null)
+  const [returned] = useState(left !== null)
+  useEffect(() => {
+    if (back.current) onRestore?.(back.current)
+    back.current = null
+  }, [onRestore])
   const [exported, setExported] = useState<Exported | null>(null)
   const area = useRef<HTMLDivElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
@@ -185,6 +204,7 @@ export function DocumentView(props: {
           }
           selected={chosen?.view === id && chosen.section === section.id ? chosen.row : null}
           onSelect={(row) => props.onChoose({ view: id, section: section.id, row })}
+          returned={returned}
         />
       )
     } else if (section.layout !== 'group') {

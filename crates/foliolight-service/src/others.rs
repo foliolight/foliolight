@@ -7,7 +7,7 @@
 
 use crate::comment_calls::key_paths;
 use crate::failure::{Answer, Failure};
-use crate::libraries::{LOOSE, Place, pin_key};
+use crate::libraries::{LOOSE, Place, binding, pin_key};
 use crate::session::Session;
 use crate::viewing::suit;
 use crate::{Service, lookup, read};
@@ -19,6 +19,7 @@ use foliolight_core::versions::{Candidate, date_of, order};
 use foliolight_core::view::IdKind;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 /// Folders looked through in one system.
 const MAX_FOLDERS: usize = 2000;
@@ -32,6 +33,10 @@ struct File {
     document_type: String,
     #[serde(default)]
     same_period: bool,
+    /// The view that says which field names a record. Files shown with it go
+    /// before others.
+    #[serde(default)]
+    view: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -44,13 +49,32 @@ struct Item {
     view: Option<String>,
 }
 
-/// Every document of one type in a system. Only names are read.
-fn documents(place: &Place, system: &str, wanted: &str) -> Vec<Entry> {
+/// Every document of one type in a system. Only names are read. Links that
+/// lead out of the system's folder are left out, though they stay in the
+/// library.
+fn documents(
+    place: &Place,
+    system: &str,
+    wanted: &str,
+    stop: &dyn Fn() -> bool,
+) -> Answer<Vec<Entry>> {
+    let root = place.resolve(system)?.canonicalize()?;
+    let is_inside = |entry: &Entry| {
+        !place.rules.follow_links
+            || place
+                .root
+                .join(&entry.path)
+                .canonicalize()
+                .is_ok_and(|real| real.starts_with(&root))
+    };
     let mut found = Vec::new();
     let mut waiting = vec![system.to_owned()];
     let mut looked = 0;
     while let Some(folder) = waiting.pop() {
         looked += 1;
+        if stop() {
+            return Err(Failure::new("cancelled"));
+        }
         if looked > MAX_FOLDERS {
             break;
         }
@@ -58,8 +82,10 @@ fn documents(place: &Place, system: &str, wanted: &str) -> Vec<Entry> {
         for entry in list.into_iter().flat_map(|l| l.entries) {
             let own = entry.document_type.as_deref();
             match entry.kind {
-                EntryKind::Folder => waiting.push(entry.path),
-                EntryKind::Document if own.is_some_and(|t| t.eq_ignore_ascii_case(wanted)) => {
+                EntryKind::Folder if is_inside(&entry) => waiting.push(entry.path),
+                EntryKind::Document
+                    if own.is_some_and(|t| t.eq_ignore_ascii_case(wanted)) && is_inside(&entry) =>
+                {
                     found.push(entry);
                 }
                 _ => {}
@@ -67,7 +93,7 @@ fn documents(place: &Place, system: &str, wanted: &str) -> Vec<Entry> {
         }
     }
     found.sort_by(|a, b| a.path.cmp(&b.path));
-    found
+    Ok(found)
 }
 
 /// A control ID in the form OSCAL uses, so that `AC-02(4)` is `ac-2.4`.
@@ -124,7 +150,9 @@ impl Service {
             (state.settings.config.clone(), state.pins.clone())
         };
         let limits = config.limits();
-        let found = documents(&place, &system, &asked.document_type);
+        let found = documents(&place, &system, &asked.document_type, &|| {
+            session.is_cancelled()
+        })?;
         let candidate = |entry: &Entry, with_date: bool| Candidate {
             name: entry.name.clone(),
             modified: entry.modified,
@@ -137,23 +165,45 @@ impl Service {
         let candidates: Vec<_> = candidates
             .map(|(i, e)| candidate(e, several && i < MAX_DATES))
             .collect();
+        // The newest of these, by the library's rules.
+        let first = |of: &[usize]| {
+            let these: Vec<_> = of.iter().map(|i| candidates[*i].clone()).collect();
+            let files = order(&these, &place.rules.versioning).files;
+            files.first().map(|f| of[f.index])
+        };
         let chosen = if asked.same_period {
             let folder = session.on_disk().rsplit_once('/').map_or("", |p| p.0);
             let list = library::list(&place.root, folder, &place.rules, &mut || Flow::Continue)?;
             let own = list.entries.iter().find(|e| e.path == session.on_disk());
             let until = own.and_then(|e| date_of(&candidate(e, true)));
             let dated = candidates.iter().enumerate();
-            dated
+            let dated: Vec<_> = dated
                 .filter_map(|(i, c)| Some((date_of(c)?, i)))
                 .filter(|(date, _)| until.is_some_and(|until| *date <= until))
-                .max()
-                .map(|(_, i)| i)
+                .collect();
+            let newest = dated.iter().map(|(date, _)| *date).max();
+            let same = dated.iter().filter(|(date, _)| Some(*date) == newest);
+            first(&same.map(|(_, i)| *i).collect::<Vec<_>>())
         } else {
-            let files = order(&candidates, &place.rules.versioning).files;
+            // As the library panel does: each folder and each view has its own
+            // current file. The newest of those is meant.
+            let mut groups: BTreeMap<(&str, Option<&str>), Vec<usize>> = BTreeMap::new();
+            for (i, entry) in found.iter().enumerate() {
+                let folder = entry.path.rsplit_once('/').map_or("", |p| p.0);
+                let view = binding(&config, &place, &entry.path).map(|b| b.schema.as_str());
+                groups.entry((folder, view)).or_default().push(i);
+            }
+            let wanted = asked.view.as_deref();
+            if wanted.is_some() && groups.keys().any(|(_, view)| *view == wanted) {
+                groups.retain(|(_, view), _| *view == wanted);
+            }
             let is_pinned =
-                |i: usize| pins.contains_key(&pin_key(&session.library, &found[i].path));
-            let pinned = files.iter().find(|f| is_pinned(f.index));
-            pinned.or(files.first()).map(|f| f.index)
+                |i: &usize| pins.contains_key(&pin_key(&session.library, &found[*i].path));
+            let current = groups.values().filter_map(|members| {
+                let pinned: Vec<_> = members.iter().copied().filter(is_pinned).collect();
+                first(if pinned.is_empty() { members } else { &pinned })
+            });
+            first(&current.collect::<Vec<_>>())
         };
         let Some(chosen) = chosen else {
             let code = if found.is_empty() {
@@ -175,25 +225,25 @@ impl Service {
         if id.is_empty() || id.len() > MAX_ID {
             return Ok(json!({"address": null}));
         }
+        let stop = || session.is_cancelled();
         let address = match kind {
             IdKind::ControlId => {
                 let wanted = control(id);
                 let same = |text: &str| control(text) == wanted;
-                let mut way = None;
-                for text in [wanted.as_str(), id] {
-                    if way.is_none() {
-                        way = lookup::item(&document, text, &["control-id", "id"], &same)?;
-                    }
-                }
-                way.map(|w| lookup::address(&w))
+                lookup::control(&document, &wanted, &same, &stop)?.map(|w| lookup::address(&w))
             }
             IdKind::Uuid => {
                 let same = |text: &str| text.eq_ignore_ascii_case(id);
-                lookup::item(&document, id, &["uuid"], &same)?.map(|w| lookup::address(&w))
+                lookup::item(&document, id, &["uuid"], &same, &stop)?.map(|w| lookup::address(&w))
             }
             IdKind::Key => self.by_key(session, &document, id, asked.view.as_deref())?,
             IdKind::Pointer => {
-                let way = document.find_way(id.trim_start_matches('#'))?;
+                let place = id.strip_prefix('#').unwrap_or(id);
+                // Without a step it is the file, not an item in it.
+                let way = match place.starts_with('/') {
+                    true => document.find_way(place)?,
+                    false => Vec::new(),
+                };
                 (!way.is_empty()).then(|| pointer(&way))
             }
         };
@@ -208,18 +258,33 @@ impl Service {
         wanted: Option<&str>,
     ) -> Answer<Option<String>> {
         let shelf = self.shelf();
-        let view = match wanted.and_then(|s| shelf.get(s)) {
-            Some(view) => view,
-            None => {
-                let name = session.relative.rsplit('/').next().unwrap_or_default();
-                match suit(&shelf, document, name, None)?.1.first() {
-                    Some(view) => *view,
-                    None => return Err(Failure::new("other-no-view")),
-                }
-            }
+        let place = self.place(&session.library)?;
+        let config = self.state().settings.config.clone();
+        let bound = binding(&config, &place, &session.relative);
+        let view = if let Some(id) = wanted {
+            let found = shelf.get(id);
+            found.ok_or_else(|| Failure::with("other-view-missing", id))?
+        } else if let Some(view) = bound.and_then(|b| shelf.get(&b.schema)) {
+            view
+        } else {
+            let (_, inside) = place.split(&session.relative);
+            let (folders, name) = inside.rsplit_once('/').unwrap_or(("", inside));
+            let folders: Vec<_> = folders.split('/').filter(|n| !n.is_empty()).collect();
+            let document_type = place.rules.document_type(&folders);
+            let (_, views) = suit(&shelf, document, name, document_type)?;
+            let view = views.first();
+            *view.ok_or_else(|| Failure::new("other-no-view"))?
         };
-        let mut finder = Finder::new(document);
-        for (source, key) in key_paths(&view.view) {
+        let keys = key_paths(&view.view);
+        if keys.is_empty() {
+            return Err(Failure::new("other-no-view"));
+        }
+        let stop = || session.is_cancelled();
+        let mut finder = Finder::until(document, &stop);
+        for (source, key) in keys {
+            if stop() {
+                return Err(Failure::new("cancelled"));
+            }
             let mut anchor = Anchor::file();
             anchor.kind = Kind::SchemaKey;
             anchor.value = id.to_owned();

@@ -183,6 +183,9 @@ pub struct Column {
     pub width: Width,
     #[serde(flatten)]
     pub shape: Shape,
+    /// For the details of a row, when they are the columns.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<CrossLink>,
 }
 
 /// How a value is written on screen.

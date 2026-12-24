@@ -407,6 +407,7 @@ type Index = HashMap<String, Vec<(u64, u64)>>;
 pub struct Finder<'d> {
     document: &'d Document,
     indexes: HashMap<(String, String), Index>,
+    stop: Option<&'d dyn Fn() -> bool>,
 }
 
 impl<'d> Finder<'d> {
@@ -414,6 +415,15 @@ impl<'d> Finder<'d> {
         Self {
             document,
             indexes: HashMap::new(),
+            stop: None,
+        }
+    }
+
+    /// One that finds nothing more once `stop` says so.
+    pub fn until(document: &'d Document, stop: &'d dyn Fn() -> bool) -> Self {
+        Self {
+            stop: Some(stop),
+            ..Self::new(document)
         }
     }
 
@@ -426,6 +436,7 @@ impl<'d> Finder<'d> {
                 && let (Ok(from), Ok(field)) = (FPath::parse(source), FPath::parse(key))
             {
                 let mut count = 0;
+                let stop = self.stop;
                 self.document.records(&from, &mut |tree| {
                     let value = field.select(&tree).first().and_then(|t| t.scalar());
                     if let Some(value) = value.filter(|v| !v.is_empty() && v.len() <= 1000) {
@@ -435,7 +446,7 @@ impl<'d> Finder<'d> {
                             .push((tree.start, tree.line));
                     }
                     count += 1;
-                    if count < MAX_KEYS {
+                    if count < MAX_KEYS && !stop.is_some_and(|stop| stop()) {
                         Flow::Continue
                     } else {
                         Flow::Stop
@@ -518,10 +529,14 @@ impl<'d> Finder<'d> {
                 // The item is there and the part of it is not.
                 if exact.is_empty() { item } else { exact }
             };
+            // With nothing to compare, the content need not be read.
+            let Some(expected) = expected else {
+                return Ok(done(State::Attached, place, None));
+            };
             let Some((print, now)) = self.print(&place)? else {
                 continue;
             };
-            if expected.is_none_or(|e| e == print) {
+            if expected == print {
                 return Ok(done(State::Attached, place, None));
             }
             changed.get_or_insert((place, now));

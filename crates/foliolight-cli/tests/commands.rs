@@ -1119,8 +1119,10 @@ fn folders_are_not_made_through_a_link_that_the_library_follows() {
     std::fs::create_dir(folder.path().join("Real")).unwrap();
     std::os::unix::fs::symlink("Real", folder.path().join("Delta")).unwrap();
     let set = settings(folder.path());
-    let rules = "apiVersion: foliolight/library/v1\nfollowLinks: within-root\n";
-    std::fs::write(folder.path().join("foliolight-library.yaml"), rules).unwrap();
+    let config = set.path().join("config.yaml");
+    let mut text = std::fs::read_to_string(&config).unwrap();
+    text.push_str("    followLinks: within-root\n");
+    std::fs::write(&config, text).unwrap();
     let args = ["csp", "scaffold", "sample", "Delta"];
     assert_eq!(run(set.path(), &args).exit, 7);
     let made = std::fs::read_dir(folder.path().join("Real")).unwrap();

@@ -253,6 +253,32 @@ fn links_to_other_files() {
     assert_eq!(shown["fields"][0]["link"]["idKind"], "oscal-control-id");
     assert!(shown["fields"][1].get("link").is_none());
 
+    // A table that names no details shows its columns there.
+    let mut table = value(REPORT);
+    let column = table["pages"][0]["sections"].as_array().unwrap().len();
+    table["pages"][0]["sections"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "id": "bare", "label": "Bare", "layout": "table", "source": "/more/*",
+            "columns": [{"path": "control"}, {"path": "note"}],
+        }));
+    table["links"] = json!({"crossDocument": [
+        {"id": "a", "field": "control", "target": {"documentType": "SSP", "idKind": "oscal-control-id"}},
+    ]});
+    let (made, report) = parse(&table);
+    assert_eq!((report.errors, report.warnings), (vec![], vec![]));
+    let shown = json!(made.unwrap().pages[0].sections[column]);
+    assert_eq!(shown["columns"][0]["link"]["documentType"], "SSP");
+    assert!(shown["columns"][1].get("link").is_none());
+    let link = table["links"]["crossDocument"][0].clone();
+    table["links"]["crossDocument"]
+        .as_array_mut()
+        .unwrap()
+        .push(link);
+    let twice = parse(&table).1.errors;
+    assert_eq!(twice[0].at, "/links/crossDocument/1/id");
+
     view["links"]["crossDocument"][0]["target"]["version"] = json!("newest");
     view["links"]["crossDocument"][1] = json!({"id": "b", "field": "note"});
     let at: Vec<_> = parse(&view).1.errors.into_iter().map(|e| e.at).collect();

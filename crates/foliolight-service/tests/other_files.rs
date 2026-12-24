@@ -37,7 +37,7 @@ impl Host for Fixed {
 struct App {
     service: Service,
     library: Value,
-    _folder: tempfile::TempDir,
+    folder: tempfile::TempDir,
 }
 
 fn start(files: &[(&str, &str)]) -> App {
@@ -53,7 +53,7 @@ fn start(files: &[(&str, &str)]) -> App {
     App {
         service,
         library,
-        _folder: folder,
+        folder,
     }
 }
 
@@ -179,4 +179,167 @@ fn a_record_is_found_by_the_key_of_a_view() {
     let id = list[last].as_object().unwrap().values().next().unwrap();
     let found = app.item("One/SSP/report.json", "record-key", id.as_str().unwrap());
     assert_eq!(found, format!("/vulnerabilities/{last}"));
+}
+
+#[test]
+fn systems_two_folders_deep_stay_apart() {
+    let rules = "apiVersion: foliolight/library/v1\ncspFolders: {depth: 2}\n";
+    let app = start(&[
+        ("foliolight-library.yaml", rules),
+        ("Agency/A/POAM/poam-2026-10.json", "{}"),
+        ("Agency/A/SSP/ssp-2026-07.json", SSP),
+        ("Agency/B/SSP/ssp-2027-01.json", SSP),
+        ("Agency/notes.json", "{}"),
+    ]);
+    let found = app.file("Agency/A/POAM/poam-2026-10.json", false);
+    assert_eq!(found.unwrap(), "Agency/A/SSP/ssp-2026-07.json");
+    assert_eq!(
+        app.file("Agency/notes.json", false),
+        Err("other-loose".into())
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn a_link_into_another_system_is_not_followed() {
+    let mut app = start(&[
+        ("One/POAM/poam-2026-10.json", "{}"),
+        ("One/SSP/kept/ssp-2026-07.json", SSP),
+        ("Two/SSP/ssp-2027-01.json", SSP),
+        ("Two/more/ssp-2027-02.json", SSP),
+    ]);
+    let root = app.folder.path().to_path_buf();
+    // Only the settings can turn this on.
+    let set = tempfile::tempdir().unwrap();
+    let config = json!({"libraries": [
+        {"id": "sample", "name": "Sample", "path": root, "followLinks": "within-root"}]});
+    std::fs::write(set.path().join("config.yaml"), config.to_string()).unwrap();
+    let folders = Folders {
+        data: Some(set.path().to_path_buf()),
+        ..Folders::default()
+    };
+    app.service = Service::new(Arc::new(Fixed(root.clone())), folders);
+    app.library = json!("sample");
+    let link = |to: &str, from: &str| std::os::unix::fs::symlink(root.join(to), root.join(from));
+    link("Two/SSP/ssp-2027-01.json", "One/SSP/ssp-2027-01.json").unwrap();
+    link("Two/more", "One/SSP/more").unwrap();
+    let found = app.file("One/POAM/poam-2026-10.json", false);
+    assert_eq!(found.unwrap(), "One/SSP/kept/ssp-2026-07.json");
+    // One that stays in the system is followed.
+    link("One/SSP/kept/ssp-2026-07.json", "One/SSP/ssp-2026-09.json").unwrap();
+    let found = app.file("One/POAM/poam-2026-10.json", false);
+    assert_eq!(found.unwrap(), "One/SSP/ssp-2026-09.json");
+}
+
+#[test]
+fn each_folder_has_its_own_current_file() {
+    let app = library();
+    let pin =
+        json!({"library": app.library, "path": "One/SSP/old/ssp-2026-01.json", "pinned": true});
+    app.service.call("pin", pin).unwrap();
+    let poam = "One/POAM/poam-2026-08.json";
+    assert_eq!(app.file(poam, false).unwrap(), "One/SSP/ssp-2026-10.json");
+}
+
+#[test]
+fn versions_of_the_same_day_are_in_order() {
+    let app = start(&[
+        ("One/POAM/poam-2026-08.json", "{}"),
+        ("One/SSP/ssp-v2.json", DATED),
+        ("One/SSP/ssp-v10.json", DATED),
+    ]);
+    let found = app.file("One/POAM/poam-2026-08.json", true);
+    assert_eq!(found.unwrap(), "One/SSP/ssp-v10.json");
+}
+
+const DATED: &str =
+    r#"{"system-security-plan": {"metadata": {"last-modified": "2026-07-01T00:00:00Z"}}}"#;
+
+#[test]
+fn controls_are_found_however_they_are_written() {
+    let plan = |id: &str| {
+        // Another item with this `id` comes first and is not a control.
+        format!(
+            r#"{{"system-security-plan": {{"metadata": {{"roles": [{{"id": "{id}"}}, {{"id": "ac-2.4"}}]}},
+            "control-implementation": {{"implemented-requirements": [
+              {{"control-id": "AC-2(1)"}}, {{"control-id":
+                "{id}"}}]}}}}}}"#
+        )
+    };
+    for written in [
+        "AC-2(4)",
+        "AC-02(04)",
+        "AC-2 (4)",
+        "ac-2.4",
+        "ac-2.04",
+        "Ac-02 ( 4 )",
+    ] {
+        let app = start(&[("One/SSP/a.json", &plan(written))]);
+        for asked in ["ac-2.4", "AC-2(4)", "AC-02 (04)"] {
+            let found = app.item("One/SSP/a.json", "oscal-control-id", asked);
+            assert_eq!(found, format!("{LIST}/1"), "{asked} in {written}");
+        }
+        let found = app.item("One/SSP/a.json", "oscal-control-id", "ac-2");
+        assert_eq!(found, Value::Null, "{written}");
+    }
+
+    let catalog = r#"{"catalog": {"params": [{"id": "ac-2"}], "groups": [{"id": "ac", "controls": [
+        {"id": "ac-2", "title": "Accounts"}]}]}}"#;
+    let xml = r#"<system-security-plan xmlns="http://csrc.nist.gov/ns/oscal/1.0">
+        <metadata><role id="ac-2"/></metadata><control-implementation>
+        <implemented-requirement uuid="22222222-2222-4222-8222-222222222222" control-id="ac-02"/>
+        </control-implementation></system-security-plan>"#;
+    let yaml = "system-security-plan:\n  control-implementation:\n    implemented-requirements:\n      - control-id: ac-1\n      - control-id: AC-02\n";
+    let app = start(&[
+        ("One/SSP/a.json", catalog),
+        ("One/SSP/a.xml", xml),
+        ("One/SSP/a.yaml", yaml),
+    ]);
+    let control = |path: &str| app.item(path, "oscal-control-id", "AC-2");
+    assert_eq!(control("One/SSP/a.json"), "/catalog/groups/0/controls/0");
+    assert_eq!(control("One/SSP/a.yaml"), format!("{LIST}/1"));
+    let found = control("One/SSP/a.xml");
+    let found = found.as_str().unwrap();
+    assert!(found.contains("implemented-requirement"), "{found}");
+    let uuid = "22222222-2222-4222-8222-222222222222";
+    assert_eq!(app.item("One/SSP/a.xml", "oscal-uuid", uuid), found);
+}
+
+#[test]
+fn a_place_without_a_step_is_not_an_item() {
+    let app = library();
+    for id in ["#", "##", "system-security-plan"] {
+        let found = app.item("One/SSP/ssp-2026-10.json", "json-pointer", id);
+        assert_eq!(found, Value::Null, "{id}");
+    }
+}
+
+#[test]
+fn a_view_that_is_missing_or_names_no_records_is_said_so() {
+    let app = start(&[("One/SSP/a.json", r#"{"list": [{"name": "x"}]}"#)]);
+    let session = app.open("One/SSP/a.json");
+    let mut args = json!({"idKind": "record-key", "id": "x"});
+    let found = app.ask(&session, "otherItem", args.clone());
+    assert_eq!(found, Err("other-no-view".into()));
+    args["view"] = json!("nobody/nothing");
+    let found = app.ask(&session, "otherItem", args);
+    assert_eq!(found, Err("other-view-missing".into()));
+}
+
+#[test]
+fn the_types_of_the_library_are_offered() {
+    let app = library();
+    let types = app
+        .ask(
+            &app.open("One/POAM/poam-2026-08.json"),
+            "otherTypes",
+            json!({}),
+        )
+        .unwrap();
+    let types = types.as_array().unwrap();
+    assert!(
+        types
+            .iter()
+            .any(|t| t["id"] == "SSP" && t["label"].is_string())
+    );
 }

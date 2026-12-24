@@ -23,12 +23,14 @@ import {
   setIn,
   text,
   type Obj,
+  targetView,
+  withTargetView,
 } from './builder-model'
 import { More, Pick } from './BuilderLayout'
 import { TrashIcon } from './icons'
 import { FailurePanel, IconButton } from './parts'
 import { useAnswer } from './useAnswer'
-import type { Group, Json } from './view-types'
+import type { Group, Json, ViewsAnswer } from './view-types'
 
 const TONES: [string, string][] = [
   ['neutral', 'Gray'],
@@ -234,6 +236,7 @@ const withOwn = (options: [string, string][], own: string): [string, string][] =
 /** Fields that lead to an item in another file of the same system. */
 function OtherFiles({ view, change, session }: StepProps) {
   const { value } = useAnswer<{ id: string; label: string }[]>('otherTypes', { session })
+  const views = useAnswer<ViewsAnswer>('views', { session })
   const links = linksOf(view)
   const fields = linkable(view)
   const known = (value ?? []).filter((t) => t.id !== 'Other').map((t): [string, string] => [t.id, t.label])
@@ -267,15 +270,25 @@ function OtherFiles({ view, change, session }: StepProps) {
                   of={name}
                   value={text(target.documentType)}
                   options={withOwn(known, text(target.documentType))}
-                  onChange={(to) => set({ target: { ...target, documentType: to } })}
+                  onChange={(to) => set({ target: { ...withTargetView(target, ''), documentType: to } })}
                 />
                 <Pick
                   label="The value names"
                   of={name}
                   value={text(target.idKind)}
                   options={ID_KINDS}
-                  onChange={(to) => set({ target: { ...target, idKind: to } })}
+                  onChange={(to) => set({ target: { ...withTargetView(target, ''), idKind: to } })}
                 />
+                {(target.idKind === 'record-key' || targetView(target)) && (
+                  <Pick
+                    label="The view that names records there"
+                    of={name}
+                    value={targetView(target)}
+                    none="The one that file is shown with"
+                    options={(views.value?.all ?? []).map((v): [string, string] => [v.id, v.name])}
+                    onChange={(to) => set({ target: withTargetView(target, to) })}
+                  />
+                )}
                 <Pick
                   label="Version"
                   of={name}

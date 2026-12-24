@@ -4,7 +4,8 @@
 //! What an identifier in a document stands for: the item that gives itself
 //! that identifier, found by searching and then reading around each hit.
 
-use crate::failure::Answer;
+use crate::failure::{Answer, Failure};
+use foliolight_core::ReadError;
 use foliolight_core::document::{Document, Hit, Node};
 use foliolight_core::parsers::node::{Flow, Kind};
 use serde_json::{Value, json};
@@ -35,10 +36,11 @@ pub struct Lookups {
 /// Whether the text before a hit reads like an item naming itself, as in
 /// `"uuid": "`, `id="` or `uuid: `. A reference reads `"party-uuid": "`.
 fn defines(hit: &Hit, own: &[&str]) -> bool {
-    let before: String = hit.context.chars().take(hit.from).collect();
-    let before = before.trim_end_matches(['"', '\'', '>', ' ']);
+    // The value can be on the line after its name.
+    let space = |c: char| c.is_whitespace() || matches!(c, '"' | '\'');
+    let before = hit.before.trim_end_matches(|c| space(c) || c == '>');
     let before = before.strip_suffix([':', '=']).unwrap_or(before);
-    let before = before.trim_end_matches(['"', '\'', ' ']);
+    let before = before.trim_end_matches(space);
     own.iter().any(|name| {
         before.strip_suffix(name).is_some_and(|rest| {
             !rest.ends_with(|c: char| c.is_alphanumeric() || c == '-' || c == '_')
@@ -125,7 +127,7 @@ pub fn lookup(document: &Document, id: &str, asked: bool) -> Answer<Value> {
     if !asked && document.len() > SEARCH_UNASKED {
         return Ok(json!({"found": null, "title": null, "address": null}));
     }
-    let Some(way) = item(document, id, OWN, &|text| text == id)? else {
+    let Some(way) = item(document, id, OWN, &|text| text == id, &|| false)? else {
         return Ok(json!({"found": false, "title": null, "address": null}));
     };
     let title = match way.last() {
@@ -140,6 +142,117 @@ pub fn address(way: &[Node]) -> String {
     steps.map(|n| format!("/{}", n.step)).collect()
 }
 
+/// Whether an identifier is over where a hit ends. In `AC-20` and `AC-2 (1)`
+/// there is no `AC-2`.
+fn ends(hit: &Hit) -> bool {
+    let after: String = hit.context.chars().skip(hit.from + hit.length).collect();
+    let goes_on = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '.');
+    !after.starts_with(goes_on) && !after.trim_start().starts_with('(')
+}
+
+/// Searches until told to stop, and then says so.
+fn search(
+    stop: &dyn Fn() -> bool,
+    run: impl FnOnce(&mut dyn FnMut(u64) -> Flow) -> Result<bool, ReadError>,
+) -> Answer<()> {
+    run(&mut |_| if stop() { Flow::Stop } else { Flow::Continue })?;
+    if stop() {
+        return Err(Failure::new("cancelled"));
+    }
+    Ok(())
+}
+
+/// The way to the item about a control, whose ID can be written in other
+/// ways. One that says which control it is about comes before a control, and
+/// nothing else that has an `id` counts.
+pub fn control(
+    document: &Document,
+    wanted: &str,
+    same: &dyn Fn(&str) -> bool,
+    stop: &dyn Fn() -> bool,
+) -> Answer<Option<Vec<Node>>> {
+    let (mut about, mut own) = (Vec::new(), Vec::new());
+    let mut each = |hit: Hit| {
+        if ends(&hit) {
+            let list = match () {
+                () if defines(&hit, &["control-id"]) => &mut about,
+                () if defines(&hit, &["id"]) => &mut own,
+                () => return Flow::Continue,
+            };
+            if list.len() < MAX_PLACES {
+                list.push(hit);
+            }
+        }
+        if about.len() < MAX_PLACES {
+            Flow::Continue
+        } else {
+            Flow::Stop
+        }
+    };
+    let pattern = control_pattern(wanted);
+    let longest = wanted.len() * 12 + 16;
+    search(stop, |go| {
+        document.search_pattern(&pattern, longest, &mut each, go)
+    })?;
+    for hit in about {
+        let way = owner(document, &hit, &["control-id"], same)?;
+        if way.as_ref().is_some_and(|w| !w.is_empty()) {
+            return Ok(way);
+        }
+    }
+    for hit in own {
+        let way = owner(document, &hit, &["id"], same)?;
+        let named = |n: &Node, name: &str| {
+            let full = n.name.as_deref().unwrap_or_default();
+            full.rsplit(':').next() == Some(name)
+        };
+        let is_control = |way: &[Node]| match way {
+            [.., list, item] => named(item, "control") || named(list, "controls"),
+            [item] => named(item, "control"),
+            [] => false,
+        };
+        if way.as_deref().is_some_and(is_control) {
+            return Ok(way);
+        }
+    }
+    Ok(None)
+}
+
+/// Every way to write a control ID that is in the form OSCAL uses.
+fn control_pattern(wanted: &str) -> String {
+    let mut out = String::new();
+    let mut last = ' ';
+    let mut in_part = false;
+    for c in wanted.chars() {
+        if in_part && !c.is_ascii_digit() {
+            out.push_str(r"(?: ?\))?");
+            in_part = false;
+        }
+        if c == '.' {
+            out.push_str(r"(?:\.| ?\( ?)");
+            in_part = true;
+        } else {
+            if c.is_ascii_digit() && !last.is_ascii_digit() {
+                out.push_str("0{0,3}");
+            }
+            out.push_str(&regex_escape(c));
+        }
+        last = c;
+    }
+    if in_part {
+        out.push_str(r"(?: ?\))?");
+    }
+    out
+}
+
+fn regex_escape(c: char) -> String {
+    if c.is_alphanumeric() || !c.is_ascii() {
+        c.to_string()
+    } else {
+        format!(r"\x{:02x}", u32::from(c))
+    }
+}
+
 /// The way to the first item that says it is this one, under one of the names
 /// in `own`.
 pub fn item(
@@ -147,14 +260,12 @@ pub fn item(
     id: &str,
     own: &[&str],
     same: &dyn Fn(&str) -> bool,
+    stop: &dyn Fn() -> bool,
 ) -> Answer<Option<Vec<Node>>> {
     let mut hits = Vec::new();
     let mut each = |hit: Hit| {
-        // In `AC-20` there is no `AC-2`.
-        let after = hit.context.chars().nth(hit.from + hit.length);
-        let ends = !after.is_some_and(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.'));
         // The search ignores case, and identifiers may not.
-        if ends && defines(&hit, own) {
+        if ends(&hit) && defines(&hit, own) {
             hits.push(hit);
         }
         if hits.len() < MAX_PLACES {
@@ -163,7 +274,7 @@ pub fn item(
             Flow::Stop
         }
     };
-    document.search(id, &mut each, &mut |_| Flow::Continue)?;
+    search(stop, |go| document.search(id, &mut each, go))?;
     for hit in hits {
         let way = owner(document, &hit, own, same)?;
         if way.as_ref().is_some_and(|w| !w.is_empty()) {

@@ -128,6 +128,8 @@ pub struct Hit {
     pub context: String,
     pub from: usize,
     pub length: usize,
+    /// The bytes before the match as text, also those on lines above it.
+    pub before: String,
 }
 
 enum Body {
@@ -1293,7 +1295,32 @@ impl Document {
         found: &mut dyn FnMut(Hit) -> Flow,
         progress: &mut dyn FnMut(u64) -> Flow,
     ) -> Result<bool, ReadError> {
-        search(&mut self.source.reader(), query, found, progress).map_err(|e| read_error(&e))
+        let pattern = regex::escape(query);
+        // Case folding can change a letter's length, so matches may be longer.
+        let longest = query.len() * 4;
+        search(
+            &mut self.source.reader(),
+            &pattern,
+            longest,
+            found,
+            progress,
+        )
+        .map_err(|e| read_error(&e))
+    }
+
+    /// As [`Self::search`], for a pattern that matches at most `longest` bytes.
+    ///
+    /// # Errors
+    /// When the file cannot be read or the pattern is not one.
+    pub fn search_pattern(
+        &self,
+        pattern: &str,
+        longest: usize,
+        found: &mut dyn FnMut(Hit) -> Flow,
+        progress: &mut dyn FnMut(u64) -> Flow,
+    ) -> Result<bool, ReadError> {
+        let mut reader = self.source.reader();
+        search(&mut reader, pattern, longest, found, progress).map_err(|e| read_error(&e))
     }
 }
 
@@ -1323,27 +1350,27 @@ fn read_line<R: BufRead>(reader: &mut R, kept: &mut Vec<u8>, room: usize) -> std
 
 fn search<R: Read>(
     reader: &mut R,
-    query: &str,
+    pattern: &str,
+    longest: usize,
     found: &mut dyn FnMut(Hit) -> Flow,
     progress: &mut dyn FnMut(u64) -> Flow,
 ) -> std::io::Result<bool> {
     const CHUNK: usize = 1024 * 1024;
     const AROUND: usize = 60;
-    if query.is_empty() {
+    if pattern.is_empty() {
         return Ok(true);
     }
-    let pattern = regex::bytes::RegexBuilder::new(&regex::escape(query))
+    let pattern = regex::bytes::RegexBuilder::new(pattern)
         .case_insensitive(true)
         .build()
         .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
-    // Case folding can change a letter's length, so matches may be longer.
-    let overlap = query.len() * 4 + AROUND * 2;
+    let overlap = longest + AROUND * 2;
     let mut window: Vec<u8> = Vec::new();
     // File offset and line of the window's first byte.
     let (mut base, mut line) = (0u64, 1u64);
     let mut from = 0;
     loop {
-        let before = window.len();
+        let had = window.len();
         let read = reader.take(CHUNK as u64).read_to_end(&mut window)?;
         let at_end = read == 0;
         let safe = if at_end {
@@ -1360,6 +1387,7 @@ fn search<R: Read>(
             line += newlines(&window[counted..hit.start()]);
             counted = hit.start();
             let left = &window[hit.start().saturating_sub(AROUND)..hit.start()];
+            let before = String::from_utf8_lossy(left).into_owned();
             let left = left.rsplit(|b| *b == b'\n').next().unwrap_or(left);
             let right = &window[hit.end()..(hit.end() + AROUND).min(window.len())];
             let right = right.split(|b| *b == b'\n').next().unwrap_or(right);
@@ -1375,6 +1403,7 @@ fn search<R: Read>(
                 from: left.chars().count(),
                 length: middle.chars().count(),
                 context: format!("{left}{middle}{}", clean(right)),
+                before,
             });
             if flow == Flow::Stop {
                 return Ok(false);
@@ -1394,7 +1423,7 @@ fn search<R: Read>(
         window.drain(..drop);
         base += drop as u64;
         from -= drop.min(from);
-        debug_assert!(before <= window.len() + drop);
+        debug_assert!(had <= window.len() + drop);
         if progress(base) == Flow::Stop {
             return Ok(false);
         }
@@ -1756,6 +1785,7 @@ mod tests {
         let done = search(
             &mut text.as_bytes(),
             "needle",
+            6,
             &mut |hit| {
                 let word: String = hit
                     .context

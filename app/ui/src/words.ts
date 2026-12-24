@@ -185,6 +185,10 @@ const FAILURES: Record<string, [string, string]> = {
     'No view says how records are named in that file, so the record cannot be found.',
     'Use Find to look for it.',
   ],
+  'other-view-missing': [
+    'The view that says how records are named in that file is not installed.',
+    'Install it, or use Find to look for the record.',
+  ],
   'no-view': ['This view is not installed any more.', 'Choose another view for this file.'],
   'settings-not-saved': [
     'Foliolight has no folder to keep your views in.',

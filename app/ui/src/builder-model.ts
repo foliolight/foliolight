@@ -750,14 +750,30 @@ export const linksOf = (view: Obj) => objects(object(view.links).crossDocument)
 export function linkable(view: Obj): [string, string][] {
   const found = new Map<string, string>()
   for (const section of allSections(view)) {
-    const shown = section.layout === 'table' ? object(section.detail).fields : section.fields
+    const isTable = section.layout === 'table'
+    const detail = objects(object(section.detail).fields)
+    // A table without a list of details shows its columns there.
+    const shown = !isTable ? objects(section.fields) : detail.length > 0 ? detail : objects(section.columns)
     if (!['table', 'fields', 'cards'].includes(text(section.layout))) continue
-    for (const field of objects(shown)) {
-      const path = text(field.path)
+    const named = object(object(datasetOf(view, text(section.dataset))).fields)
+    for (const field of shown) {
+      const path = text(field.path) || text(object(named[text(field.field)]).path)
       if (path && !found.has(path)) found.set(path, text(field.label) || path)
     }
   }
   return [...found]
+}
+
+const VIEW_KEY = 'schema'
+
+/** The view whose keys name the records of the file a link leads to. */
+export const targetView = (target: Obj) => text(target[VIEW_KEY])
+
+/** A view is for one kind of file, so a link to another kind starts without. */
+export function withTargetView(target: Obj, view: string): Obj {
+  const rest = { ...target }
+  delete rest[VIEW_KEY]
+  return view ? { ...rest, [VIEW_KEY]: view } : rest
 }
 
 /** Change, add (one past the end) or remove (null) a link to another file. */

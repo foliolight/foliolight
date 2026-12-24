@@ -8,7 +8,7 @@ import type { Building } from './Builder'
 import { summary, type ReviewComment, type Spot } from './comment-model'
 import { CommentsPanel, FirstNotice } from './CommentsPanel'
 import { DetailsPanel } from './DetailsPanel'
-import { RecordPanel, type Chosen } from './DocumentView'
+import { RecordPanel, type Chosen, type DocumentPlace } from './DocumentView'
 import { HelpDialog } from './HelpDialog'
 import {
   ArrowLeftIcon,
@@ -45,6 +45,15 @@ interface Sought extends Place {
   name: string
   link: CrossLink
   missing: boolean
+  /** The file that was open already. */
+  same: boolean
+}
+
+/** How a file was left, to find it so again on the way back. */
+export interface Left extends DocumentPlace {
+  tab: Tab
+  /** The view chosen for this file only. */
+  picked: string | null | undefined
 }
 
 /** Which panels fit. The widths follow the text size. */
@@ -133,7 +142,10 @@ function OpenDocument(props: {
   onSetting: (name: string, value: unknown) => void
   chosen: Chosen | null
   onChoose: (chosen: Chosen | null) => void
-  outlinePlace: { address: string; ask: number } | null
+  outlinePlace: { address: string; ask: number; focus?: boolean } | null
+  left: Left | null
+  onLeft: (left: Partial<Left>) => void
+  onRestore: (chosen: Chosen) => void
   onBound: () => void
   building: Building | null
   onBuilding: (building: Building | null) => void
@@ -203,7 +215,7 @@ export function App() {
   const [status, setStatus] = useState<Status | null>(null)
   const [selected, setSelected] = useState<{ address: string; node: Node } | null>(null)
   const [chosen, setChosen] = useState<Chosen | null>(null)
-  const [outlinePlace, setOutlinePlace] = useState<{ address: string; ask: number } | null>(null)
+  const [outlinePlace, setOutlinePlace] = useState<{ address: string; ask: number; focus?: boolean } | null>(null)
   const [sourceLine, setSourceLine] = useState<{ line: number; ask: number } | null>(null)
   const [panels, setPanels] = useState({ library: true, side: true })
   const [drawer, setDrawer] = useState<'library' | 'side' | null>(null)
@@ -218,6 +230,14 @@ export function App() {
   const [firstNotice, setFirstNotice] = useState(false)
   // An item to go to in a file that is being opened.
   const [sought, setSought] = useState<Sought | null>(null)
+  // Goes up when a file asked for by a link is not wanted any more.
+  const seeking = useRef(0)
+  // What a link led to, for those who hear it.
+  const [arrived, setArrived] = useState('')
+  const missing = useRef<HTMLDivElement>(null)
+  const lefts = useRef(new WeakMap<Shown, Left>())
+  const [left, setLeft] = useState<Left | null>(null)
+  const now = useRef<Partial<Left>>({})
   // The file opened next is a sample for a new view.
   const buildNext = useRef(false)
   const findRef = useRef<HTMLInputElement>(null)
@@ -267,7 +287,19 @@ export function App() {
     setReviewing(false)
   }, [currentId, lookForNew])
 
+  // Called before another file is shown.
+  const leave = useRef(() => undefined as void)
+  useEffect(() => {
+    leave.current = () => {
+      if (shown) lefts.current.set(shown, { page: undefined, asks: {}, picked: undefined, view: null, ...now.current, tab, chosen })
+    }
+  })
+  const keepPlace = useCallback((left: Partial<Left>) => {
+    now.current = { ...now.current, ...left }
+  }, [])
+
   const show = useCallback((place: Shown) => {
+    leave.current()
     setReviewing(false)
     setHistory(({ items, at }) => {
       const now = items[at]
@@ -280,6 +312,14 @@ export function App() {
 
   // A different file starts clean.
   useEffect(() => {
+    // Unless it is one to come back to.
+    const before = (shown && lefts.current.get(shown)) ?? null
+    setLeft(before)
+    if (before) setTab(before.tab)
+    now.current = {}
+    seeking.current += 1
+    setArrived('')
+    setProblem(null)
     setSelected(null)
     setChosen(null)
     setRecordPlace(null)
@@ -319,6 +359,7 @@ export function App() {
   }
 
   const go = useCallback((by: number) => {
+    leave.current()
     setHistory((h) => ({ ...h, at: Math.max(0, Math.min(h.items.length - 1, h.at + by)) }))
   }, [])
 
@@ -333,35 +374,48 @@ export function App() {
   }, [])
 
   const session = status?.session ?? null
+  const showAddress = useCallback((address: string) => {
+    setTab('outline')
+    setOutlinePlace((p) => ({ address, ask: (p?.ask ?? 0) + 1 }))
+    setDrawer(null)
+  }, [])
   const links = useMemo<Links | null>(
     () =>
       session === null || building
         ? null
         : {
             session,
-            showAddress: (address) => {
-              setTab('outline')
-              setOutlinePlace((p) => ({ address, ask: (p?.ask ?? 0) + 1 }))
-              setDrawer(null)
-            },
+            showAddress,
             showFile: (library, path) => show({ library, path, attachment: !isDocument(path) }),
             showOther: async (link, id, name) => {
+              seeking.current += 1
+              const mine = seeking.current
               try {
                 setProblem(null)
-                const { documentType, samePeriod } = link
-                const place = await call<Place>('otherFile', { session, documentType, samePeriod })
-                setSought({ ...place, id, name, link, missing: false })
+                setArrived('')
+                const { documentType, samePeriod, view } = link
+                const place = await call<Place>('otherFile', { session, documentType, samePeriod, view })
+                // Something else was opened or started while this was looked for.
+                if (mine !== seeking.current) return
+                const same = shown?.library === place.library && shown.path === place.path
+                setSought({ ...place, id, name, link, missing: false, same })
                 show({ ...place, attachment: false })
               } catch (error) {
-                setProblem(asProblem(error))
+                if (mine === seeking.current) setProblem(asProblem(error))
               }
             },
           },
-    [building, session, show],
+    [building, session, show, showAddress, shown],
   )
+  useEffect(() => {
+    if (building) seeking.current += 1
+  }, [building])
 
   const isSoughtHere = !!sought && shown?.library === sought.library && shown.path === sought.path
-  const canSeek = isSoughtHere && !sought.missing && status?.path === sought.path && status.phase === 'ready'
+  const isStatusHere = status?.library === sought?.library && status?.path === sought?.path
+  // A file with an end that cannot be read is searched as far as it goes.
+  const canSeek = isSoughtHere && !sought.missing && isStatusHere && !!status?.finished
+  const isPart = status?.phase !== 'ready'
   useEffect(() => {
     if (!canSeek || session === null) return
     let stop = false
@@ -372,17 +426,26 @@ export function App() {
         setSought(address === null ? { ...sought, missing: true } : null)
         if (address === null) return
         setTab('outline')
-        setOutlinePlace((p) => ({ address, ask: (p?.ask ?? 0) + 1 }))
+        setOutlinePlace((p) => ({ address, ask: (p?.ask ?? 0) + 1, focus: true }))
+        setArrived(`Opened ${sought.path.split('/').at(-1) ?? ''} at ${sought.name}`)
       })
       .catch((error) => {
         if (stop) return
         setSought(null)
+        // The file says itself why it cannot be shown.
+        if (status?.failure && status.phase === 'failed') return
         setProblem(asProblem(error))
       })
     return () => {
       stop = true
     }
+    // The rest of the status changes nothing once the file has been read.
+    // eslint-disable-next-line react/exhaustive-deps
   }, [canSeek, session, sought])
+  const isMissing = isSoughtHere && sought.missing
+  useEffect(() => {
+    if (isMissing) missing.current?.focus()
+  }, [isMissing])
 
   // Another file would throw away the view being made, so there is no way to
   // one until the builder is closed. It also needs the room.
@@ -543,7 +606,12 @@ export function App() {
   const libraryMin = pixels(15, textScale)
   const sideMin = pixels(17.5, textScale)
   const failed = problem && (
-    <FailurePanel title="That did not work" code={problem.code} detail={problem.detail} />
+    <FailurePanel
+      title="That did not work"
+      code={problem.code}
+      detail={problem.detail}
+      onDismiss={about ? () => setProblem(null) : undefined}
+    />
   )
 
   if (!about) return problem ? <main className="welcome">{failed}</main> : null
@@ -644,18 +712,27 @@ export function App() {
           )}
 
           <main className="pane viewer" data-part>
-            {problem && <div className="notices">{failed}</div>}
+            <p className="sr-only" role="status">
+              {canSeek && !isMissing ? `Looking for ${sought.name}...` : arrived}
+            </p>
+            {problem && (
+              <div className="notices" role="alert">
+                {failed}
+              </div>
+            )}
             {isSoughtHere && !inReview && (
-              <div className="notices" aria-live="polite">
+              <div ref={missing} className="notices" tabIndex={-1}>
                 {sought.missing ? (
                   <Notice
                     tone="warning"
-                    title={`${sought.name} is not in this file`}
+                    title={isPart ? `${sought.name} is not in the part of this file that could be read` : `${sought.name} is not in this file`}
                     actions={
                       <>
-                        <button type="button" className="button" onClick={() => go(-1)}>
-                          Go back
-                        </button>
+                        {!sought.same && (
+                          <button type="button" className="button" onClick={() => go(-1)}>
+                            Go back
+                          </button>
+                        )}
                         <button type="button" className="button" onClick={() => setSought(null)}>
                           Stay here
                         </button>
@@ -665,7 +742,7 @@ export function App() {
                     <p>{`You came from "${sought.link.label}". The file is open so that you can look for yourself.`}</p>
                   </Notice>
                 ) : (
-                  status?.phase === 'ready' && <p>{`Looking for ${sought.name}...`}</p>
+                  canSeek && <p aria-hidden>{`Looking for ${sought.name}...`}</p>
                 )}
               </div>
             )}
@@ -724,6 +801,9 @@ export function App() {
                 chosen={chosen}
                 onChoose={choose}
                 outlinePlace={outlinePlace}
+                left={left}
+                onLeft={keepPlace}
+                onRestore={setChosen}
                 building={building}
                 onBuilding={setBuilding}
               />
@@ -811,7 +891,7 @@ export function App() {
                           setDrawer(null)
                         }
                   }
-                  onShowOutline={links && ((address) => links.showAddress(address))}
+                  onShowOutline={building || session === null ? null : showAddress}
                 />
               ) : (
                 <DetailsPanel
@@ -838,7 +918,7 @@ export function App() {
                     authorLocked={about.locked.some((l) => l === 'comments' || l === 'comments.author')}
                     loose={!libraries.some((l) => l.id === shown?.library)}
                     onStart={() => void startComment()}
-                    onGo={(address) => links?.showAddress(address)}
+                    onGo={showAddress}
                     onSetting={saveSetting}
                     excerpts={about.settings.comments.storeExcerpts}
                   />

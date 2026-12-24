@@ -43,7 +43,7 @@ export function Notice(props: {
   title: string
   children?: ReactNode
   actions?: ReactNode
-  onDismiss?: () => void
+  onDismiss?: (() => void) | undefined
 }) {
   const Icon = TONES[props.tone]
   const id = useId()
@@ -70,6 +70,7 @@ export function FailurePanel(props: {
   code: string
   detail?: string | undefined
   actions?: ReactNode
+  onDismiss?: (() => void) | undefined
 }) {
   const { what, next } = failureText(props.code)
   const technical = [props.code, props.detail].filter(Boolean).join(': ')
@@ -77,6 +78,7 @@ export function FailurePanel(props: {
     <Notice
       tone="danger"
       title={props.title}
+      onDismiss={props.onDismiss}
       actions={
         <>
           {props.actions}

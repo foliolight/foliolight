@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { Builder, type Building } from './Builder'
+import type { Left } from './App'
 import type { ReviewComment } from './comment-model'
 import { Compare } from './Compare'
 import { DocumentView, type Chosen } from './DocumentView'
@@ -79,7 +80,11 @@ export function Viewer(props: {
   chosen: Chosen | null
   onChoose: (chosen: Chosen | null) => void
   /** A place to show in the outline. */
-  outlinePlace: { address: string; ask: number } | null
+  outlinePlace: { address: string; ask: number; focus?: boolean } | null
+  /** How the file was left, when someone comes back to it. */
+  left: Left | null
+  onLeft: (left: Partial<Left>) => void
+  onRestore: (chosen: Chosen) => void
   /** A view was saved for this folder, or forgotten. */
   onBound: () => void
   /** A view is being made or changed with this file as the sample. */
@@ -100,6 +105,13 @@ export function Viewer(props: {
   const [again, setAgain] = useState(0)
   // A view chosen for this file only. Undefined leaves it to the folder.
   const [picked, setPicked] = useState<string | null | undefined>(undefined)
+  const { left, onLeft } = props
+  const back = useRef(left)
+  useEffect(() => {
+    back.current = left
+    if (left) setPicked(left.picked)
+  }, [left])
+  useEffect(() => onLeft({ picked }), [onLeft, picked])
   const [later, setLater] = useState<string[]>([])
   const [bindProblem, setBindProblem] = useState<Problem | null>(null)
   const views = useAnswer<ViewsAnswer>('views', readable && session !== null ? { session, again, viewsAt } : null)
@@ -129,7 +141,7 @@ export function Viewer(props: {
     setOutline(fresh)
     setTarget(null)
     setDismissed(0)
-    setPicked(undefined)
+    setPicked(back.current?.picked)
     setLater([])
     // A failure here is also in the status, which has the words for it.
     fresh.start().catch(() => undefined)
@@ -168,7 +180,14 @@ export function Viewer(props: {
     lastHit.current += 1
     const mine = lastHit.current
     call<Step[]>('find', { session, address: outlinePlace.address })
-      .then((way) => mine === lastHit.current && setTarget(way))
+      .then((way) => {
+        if (mine !== lastHit.current) return
+        setTarget(way)
+        // The link that led here is gone, and the keyboard needs a place.
+        if (outlinePlace.focus) {
+          requestAnimationFrame(() => document.querySelector<HTMLElement>('.outline [role=tree]')?.focus())
+        }
+      })
       .catch(() => undefined)
   }, [outlinePlace, session])
 
@@ -558,6 +577,9 @@ export function Viewer(props: {
               onAsTables={(on) => props.onSetting('ui.chartsAsTables', on)}
               chosen={props.chosen}
               onChoose={props.onChoose}
+              left={left?.view === active.about.id ? left : null}
+              onLeft={onLeft}
+              onRestore={props.onRestore}
             />
             </div>
           )}

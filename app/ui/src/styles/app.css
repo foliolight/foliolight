@@ -744,7 +744,9 @@ input.short {
   display: grid;
   flex: none;
   gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
   max-height: 60%;
+  overflow-wrap: anywhere;
   overflow-y: auto;
   padding-inline: var(--space-4);
 }
@@ -764,6 +766,8 @@ input.short {
 
 .notice-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   flex: 1;
   gap: var(--space-1);
   justify-items: start;

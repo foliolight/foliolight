@@ -334,13 +334,13 @@ links:
         schema: builtin:oscal/ssp                # optional, for record-key: the view whose keys name the records
 ```
 
-`field` is the path of a field that the view shows in the details of a row, on cards, or in a list of fields. Its values become links there. A link whose field is shown nowhere gets a warning.
+`field` is the path of a field that the view shows in the details of a row, on cards, or in a list of fields. A table without a list of details shows its columns there, so those count too. Its values become links. A link whose field is shown nowhere gets a warning, and two links cannot have the same `id`.
 
 Resolution, which starts only when someone selects a value, never while listing or rendering:
 
-1. Find the documents of the target type in the same CSP folder, through the library's rules. The current version is used, or the one a reviewer chose as current. With `same-period` it is the version whose date is closest to the source file's date and not after it. If there is none, the app says so and stays where it is.
-2. Open that file in place of this one, like any other file. **Back** returns.
-3. Search it for the item that gives itself this identifier. The search shows that it is running. Control IDs are compared in one form, so `AC-02(4)` finds `ac-2.4`.
+1. Find the documents of the target type in the same CSP folder, through the library's rules. Links in the file system that lead out of that folder are left out. The current version is used, or the one a reviewer chose as current. As in the library panel, each folder and each view has its own current file, and the newest of those is opened. With `same-period` it is the version whose date is closest to the source file's date and not after it. If there is none, the app says so and stays where it is.
+2. Open that file in place of this one, like any other file. **Back** returns to the same page, filters and record.
+3. Search it for the item that gives itself this identifier. The search shows that it is running. Control IDs are compared in one form, so `AC-02(4)` finds `ac-2.4`. An item that says which control it is about comes before a control's own entry, and other items with the same `id` do not count. For `record-key` the named view is used, or else the one the folder uses, or else the first that fits. If there is none, or it names no records, the app says so.
 4. Show the item in the outline and select it. If it is not there, say so plainly ("ZZ-99 is not in this file") and offer to go back or to stay.
 
 Known limits, stated deliberately:

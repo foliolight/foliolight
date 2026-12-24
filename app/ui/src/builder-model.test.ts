@@ -279,3 +279,24 @@ test('links to other files come and go', () => {
   expect(setLink(one, 0, null)).toEqual(view)
   expect(setLink(setLink(start(), 0, link), 0, null)).toEqual(start())
 })
+
+test('columns can lead to another file when a table names no details', () => {
+  const view: Obj = {
+    datasets: [{ id: 'items', source: '/items/*', fields: { state: { path: 'state' } } }],
+    sections: [
+      {
+        id: 'items',
+        layout: 'table',
+        dataset: 'items',
+        columns: [
+          { path: 'id', label: 'ID' },
+          { field: 'state', label: 'State' },
+        ],
+      },
+    ],
+  }
+  expect(linkable(view)).toEqual([
+    ['id', 'ID'],
+    ['state', 'State'],
+  ])
+})

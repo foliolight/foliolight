@@ -128,7 +128,9 @@ export function Values({ field }: { field: Filled }) {
   if (values.length === 0) return <NotStated />
   const [only] = values
   const plain = values.filter((v) => typeof v === 'string' || typeof v === 'number')
-  if (field.link && plain.length === values.length) {
+  // An address of something on the web is no name of an item in a file here.
+  const isRemote = plain.some((v) => /^[a-z][a-z0-9+.-]*:\/\//i.test(String(v)))
+  if (field.link && plain.length === values.length && !isRemote) {
     const ids = [...new Set(plain.map(String))]
     return <OtherItems link={field.link} ids={ids.map((id) => ({ id, shown: valueText(id, field) }))} />
   }

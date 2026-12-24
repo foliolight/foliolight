@@ -46,10 +46,15 @@ test('a control of an open item opens in the plan of the same system', async ({ 
   await expect(page.getByRole('main').getByText('/system-security-plan/control-implementation/implemented-requirements/7')).toBeVisible()
   if (process.env.LOOK) await page.screenshot({ path: 'test-results/look/other-file-found.png' })
 
+  // The keyboard is where the link led.
+  await expect(page.getByRole('tree', { name: 'Outline' })).toBeFocused()
+
+  // Back at the same page of the same file, with the same record.
   await page.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByRole('heading', { name: 'poam-2026-10.json' })).toBeVisible()
-  await page.getByRole('tab', { name: 'Document' }).click()
-  await page.getByRole('tab', { name: 'Items' }).click()
+  await expect(page.getByRole('tab', { name: 'Items' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('row', { name: /POAM-004/ })).toHaveAttribute('aria-current', 'true')
+  await expect(link).toBeVisible()
   // A control the plan does not have is named, and the way back is offered.
   await page.getByRole('row', { name: /ZZ-99/ }).click()
   await page.getByRole('button', { name: 'ZZ-99: Open in the system security plan' }).click()
@@ -57,8 +62,46 @@ test('a control of an open item opens in the plan of the same system', async ({ 
   await expect(page.getByRole('heading', { name: 'ssp-2026-10.json' })).toBeVisible()
   await app.checkAccessible()
   if (process.env.LOOK) await page.screenshot({ path: 'test-results/look/other-file-missing.png' })
+  // However long the name of the item is.
+  const title = page.getByRole('heading', { name: 'ZZ-99 is not in this file' })
+  await title.evaluate((h) => (h.textContent = `${'/very-long-name'.repeat(20)} is not in this file`))
+  await page.setViewportSize({ width: 960, height: 640 })
+  await app.checkFit()
+  if (process.env.LOOK) await page.screenshot({ path: 'test-results/look/other-file-long.png' })
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByRole('button', { name: 'Go back' }).click()
   await expect(page.getByRole('heading', { name: 'poam-2026-10.json' })).toBeVisible()
+  await expect(page.getByRole('row', { name: /ZZ-99/ }).getByRole('button')).toBeFocused()
+})
+
+test('a link that is answered late does not take anyone away', async ({ app, page }) => {
+  await app.start()
+  await app.row('Aster Example Cloud').click()
+  await app.row(/^POAM/).click()
+  await app.row(/poam-2026-10\.json/).click()
+  await page.getByRole('button', { name: 'Use this view for the folder' }).click()
+  await page.getByRole('tab', { name: 'Items' }).click()
+  await page.getByRole('row', { name: /POAM-004/ }).click()
+  const gate: { open?: () => void } = {}
+  const held = new Promise<void>((done) => {
+    gate.open = done
+  })
+  await page.route('**/*', async (route) => {
+    const isIt = route.request().url().includes('otherFile') || route.request().postData()?.includes('otherFile')
+    if (isIt) await held
+    await route.continue()
+  })
+  await page.getByRole('button', { name: 'IA-2: Open in the system security plan' }).click()
+  await app.row(/^SSP/).click()
+  await app.row(/ssp-2026-0/).first().click()
+  const heading = page.getByRole('main').getByRole('heading', { level: 1 })
+  await expect(heading).not.toHaveText('poam-2026-10.json')
+  const opened = await heading.textContent()
+  const answered = page.waitForResponse((r) => r.url().includes('otherFile') || !!r.request().postData()?.includes('otherFile'))
+  gate.open?.()
+  await answered
+  await expect(heading).toHaveText(opened ?? '')
+  await expect(page.getByText('That did not work')).toHaveCount(0)
 })
 
 for (const [theme, width, height, scale] of [

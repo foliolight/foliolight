@@ -721,6 +721,7 @@ fn column(item: Item<'_>, dataset: &mut Dataset) -> Option<Column> {
         dataset.labels.push((field.clone(), label.clone()));
     }
     Some(Column {
+        link: None,
         label,
         field,
         width: width.unwrap_or_default(),
@@ -1076,10 +1077,31 @@ impl Reading {
 }
 
 /// Mark the fields a link to another file is about.
-fn cross_link(item: Item<'_>, pages: &mut [Page]) {
-    fn mark(sections: &mut [Section], field: &FPath, link: &CrossLink) -> bool {
+fn cross_link(item: Item<'_>, pages: &mut [Page], datasets: &[Dataset]) {
+    fn mark(
+        sections: &mut [Section],
+        datasets: &[Dataset],
+        field: &FPath,
+        link: &CrossLink,
+    ) -> bool {
         let mut found = false;
         for section in sections {
+            // A table without a list of details shows its columns there.
+            if let Body::Table(table) = &mut section.body
+                && table.detail.is_empty()
+                && let Some(dataset) = datasets
+                    .iter()
+                    .find(|d| Some(&d.id) == section.dataset.as_ref())
+            {
+                let of = |id: &str| dataset.definition.fields.iter().find(|f| f.id == id);
+                let is_it = |c: &&mut Column| {
+                    of(&c.field).is_some_and(|f| matches!(&f.origin, Origin::Path(p) if p == field))
+                };
+                for column in table.columns.iter_mut().filter(is_it) {
+                    column.link = Some(link.clone());
+                    found = true;
+                }
+            }
             let shown = match &mut section.body {
                 Body::Fields { fields } | Body::Cards { fields } => fields.as_mut_slice(),
                 Body::Table(table) => &mut table.detail,
@@ -1089,7 +1111,7 @@ fn cross_link(item: Item<'_>, pages: &mut [Page]) {
                 shown.link = Some(link.clone());
                 found = true;
             }
-            found |= mark(&mut section.sections, field, link);
+            found |= mark(&mut section.sections, datasets, field, link);
         }
         found
     }
@@ -1118,7 +1140,7 @@ fn cross_link(item: Item<'_>, pages: &mut [Page]) {
         let is_shown = field.is_none_or(|field| {
             let marks = pages
                 .iter_mut()
-                .map(|p| mark(&mut p.sections, &field, &link));
+                .map(|p| mark(&mut p.sections, datasets, &field, &link));
             marks.fold(false, |found, one| found | one)
         });
         if !is_shown {
@@ -1162,6 +1184,7 @@ fn add_missing_tables(pages: &mut [Page], datasets: &[Dataset]) {
         let columns: Vec<Column> = fields
             .chain(derived)
             .map(|(id, kind)| Column {
+                link: None,
                 field: id.clone(),
                 label: dataset.label(id).to_owned(),
                 width: Width::default(),
@@ -1408,8 +1431,15 @@ fn read(value: &Value, notes: &Notes) -> Option<View> {
         // Safety rules for links always come from the app.
         links.get("remoteUrls");
         links.get("localFiles");
+        let mut seen = HashSet::new();
         for link in links.items("crossDocument", 50) {
-            cross_link(link, &mut pages);
+            if link
+                .text("id")
+                .is_some_and(|id| !seen.insert(id.to_owned()))
+            {
+                link.fail("id", "Another link has this id already.");
+            }
+            cross_link(link, &mut pages, &datasets);
         }
         links.done();
     }

@@ -27,6 +27,8 @@ export interface TableAsk {
   sort: [string, boolean] | null
   /** The column shown as a chart above the table. */
   chart: string | null
+  /** How many rows to show, for one question. */
+  more?: { key: string; wanted: number }
 }
 
 export function freshAsk(section: Section, given: Filter[] | null = null): TableAsk {
@@ -156,6 +158,8 @@ export function DataTable(props: {
   onAsk: (asked: TableAsk) => void
   selected: number | null
   onSelect: (row: number) => void
+  /** Someone came back to this file, so the keyboard goes to the row they left. */
+  returned: boolean
 }) {
   const { session, view, section, terms, asked, onAsk } = props
   const columns = Array.isArray(section.columns) ? section.columns : []
@@ -172,14 +176,25 @@ export function DataTable(props: {
   const { search, sort } = asked
   const question = { session, view, dataset, filters, search, sort, group, fields }
   const key = JSON.stringify(question)
-  const [more, setMore] = useState({ key, wanted: PAGE })
-  const wanted = more.key === key ? more.wanted : PAGE
+  const wanted = asked.more?.key === key ? asked.more.wanted : PAGE
+  const show = (count: number) => onAsk({ ...asked, more: { key, wanted: count } })
   const { loaded, read, problem, old } = useRows(question, wanted)
   const groups = useAnswer<{ groups: Group[] }>(
     'values',
     group && !search ? { session, view, dataset, field: group, filters } : null,
   )
   const body = useRef<HTMLTableSectionElement>(null)
+
+  const toFocus = useRef(props.returned)
+  const { selected } = props
+  useEffect(() => {
+    if (!toFocus.current || !loaded || selected === null) return
+    toFocus.current = false
+    const row = body.current?.querySelector<HTMLElement>('tr[aria-current] .row-button')
+    row?.scrollIntoView({ block: 'nearest' })
+    // Not when they are doing something else already.
+    if (document.activeElement === document.body) row?.focus()
+  }, [loaded, selected])
 
   // Search as you type, a moment after the last key.
   useEffect(() => {
@@ -474,11 +489,11 @@ export function DataTable(props: {
       {loaded && shown < total && (
         <div className="table-foot">
           <span>{`Showing 1 to ${shown.toLocaleString()} of ${total.toLocaleString()}`}</span>
-          <button type="button" className="button small" onClick={() => setMore({ key, wanted: shown + PAGE })}>
+          <button type="button" className="button small" onClick={() => show(shown + PAGE)}>
             Load more
           </button>
           {total < SHOW_ALL && (
-            <button type="button" className="button small" onClick={() => setMore({ key, wanted: total })}>
+            <button type="button" className="button small" onClick={() => show(total)}>
               Show all {total.toLocaleString()}
             </button>
           )}
