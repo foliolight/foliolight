@@ -90,6 +90,7 @@ Security fixes: best-effort targets of 14 days for critical and 30 days for high
 | Channel | Status | Notes |
 | --- | --- | --- |
 | GitHub Releases (portable zip) | Primary | Includes hashes, signatures, SBOM, attestations |
+| Mac disk image (`.dmg`) | Planned, not built | `Foliolight.app` and the command line. Needs an Apple Developer ID and notarization to open without a warning |
 | MSI installer (per-user, no admin) | Deferred, post-1.0 | For agencies whose software catalogs require an installer. Would still write no services or auto-start entries. |
 | winget manifest | Deferred, community | Useful for some agencies; depends on catalog policy |
 | MSIX | Not recommended | Container model complicates arbitrary folder and share access and requires a package identity |
