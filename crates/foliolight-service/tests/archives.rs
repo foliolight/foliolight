@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Files inside zip archives, the way the window opens them.
+//! Files inside zip archives, and workbooks, the way the window opens them.
 
 #![allow(clippy::unwrap_used)]
 
@@ -274,4 +274,64 @@ fn bad_archives_are_refused_with_a_reason() {
     let args = json!({"library": app.library, "path": "Example/A/bomb.zip/zeros.json"});
     let status = app.service.call("open", args).unwrap();
     assert_eq!(status["failure"]["code"], "too-large", "{status:#}");
+}
+
+#[test]
+fn a_workbook_has_a_table_for_each_sheet() {
+    let plan = fixture("formats/workbook/plan.xlsx");
+    let zip = pack(&[("plan.xlsx", &plan)]);
+    let app = start(&[
+        ("Example/POAM/plan.xlsx", &plan),
+        ("Example/POAM/plan.zip", &zip),
+    ]);
+    for path in ["plan.xlsx", "plan.zip/plan.xlsx"] {
+        let session = app.open(&format!("Example/POAM/{path}"));
+        let of = json!({"session": session});
+        let status = app.ask("status", of.clone());
+        assert_eq!(status["format"], "XLSX");
+        assert_eq!(status["size"], plan.len());
+        let kinds: Vec<_> = status["notices"].as_array().unwrap().iter().collect();
+        assert_eq!(kinds[0]["kind"], "lines-above");
+        assert_eq!(*kinds[1], json!({"kind": "formulas", "rows": 33}));
+        assert_eq!(
+            *kinds[2],
+            json!({"kind": "hidden-sheets", "lines": ["Lists"]})
+        );
+        assert_eq!(kinds.len(), 3);
+
+        let views = app.ask("views", of);
+        assert_eq!(views["recognition"]["result"], "not-recognized");
+        let plain = views["plain"].as_str().unwrap();
+        let args = json!({"session": session, "view": plain});
+        let view = app.ask("view", args);
+        let pages = view["layout"]["pages"].as_array().unwrap();
+        let labels: Vec<_> = pages.iter().map(|p| &p["label"]).collect();
+        assert_eq!(
+            labels,
+            ["Open POA&M Items", "Closed POA&M Items", "Other sheets"]
+        );
+        let tables: Vec<_> = pages.iter().map(|p| &p["sections"][0]).collect();
+        let others = tables[2]["fields"].as_array().unwrap();
+        assert_eq!(others.len(), 2);
+        let columns = tables[0]["columns"].as_array().unwrap();
+        let names: Vec<_> = columns
+            .iter()
+            .map(|c| c["label"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            names[..4],
+            [
+                "POAM ID",
+                "Weakness Name",
+                "Asset",
+                "Original Detection Date"
+            ]
+        );
+        assert_eq!(names.len(), 9);
+        for (table, rows) in tables.iter().zip([24, 9]) {
+            let args = json!({"session": session, "view": plain, "section": table["id"],
+                "dataset": table["dataset"], "from": 0, "count": 5});
+            assert_eq!(app.ask("rows", args)["total"], rows);
+        }
+    }
 }

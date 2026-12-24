@@ -240,6 +240,11 @@ pub fn archive(bytes: &[u8]) {
     let Ok(mut archive) = Archive::read_from(Cursor::new(bytes)) else {
         return;
     };
+    // The same bytes as a workbook give JSON that can be read, or a reason.
+    if let Some(workbook) = open(bytes, Format::Json).filter(Document::is_workbook) {
+        assert_eq!(workbook.build_index(&mut |_| Flow::Continue), Ok(true));
+        walk(&workbook).expect("sound JSON");
+    }
     let limits = Limits {
         max_file_bytes: 1024 * 1024,
         ..Limits::default()

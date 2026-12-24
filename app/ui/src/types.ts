@@ -95,7 +95,7 @@ export interface Status {
   phase: Phase
   read: number
   length: number | null
-  format: 'JSON' | 'XML' | 'YAML' | 'CSV' | null
+  format: 'JSON' | 'XML' | 'YAML' | 'CSV' | 'XLSX' | null
   oscal: { title: string; version: string } | null
   notices: DocumentNotice[]
   failure: { code: string; detail?: string; line?: number } | null

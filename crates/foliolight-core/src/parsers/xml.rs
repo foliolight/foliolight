@@ -25,6 +25,8 @@ const PREVIEW: usize = 4096;
 pub(crate) trait Sink {
     /// Whether `text` should be given the decoded text. Skipping it is faster.
     const WANTS_TEXT: bool = false;
+    /// Whether text of only spaces counts. It rarely means anything.
+    const KEEPS_SPACES: bool = false;
     fn enter(&mut self, tag: &BytesStart<'_>, at: Position) -> Result<Flow, ReadError>;
     fn leave(&mut self, depth: usize, end: u64) -> Flow;
     fn text(&mut self, at: Position, end: u64, content: String) -> Flow;
@@ -143,7 +145,9 @@ pub(crate) fn walk<R: Read, S: Sink>(
         line += newlines(&event);
 
         let is_text = match &event {
-            Event::Text(t) => text.is_some() || !t.trim().is_empty(),
+            Event::Text(t) => {
+                text.is_some() || !t.trim().is_empty() || (S::KEEPS_SPACES && depth > 0)
+            }
             Event::CData(_) => true,
             Event::GeneralRef(r) => {
                 let known = matches!(&**r, "lt" | "gt" | "amp" | "apos" | "quot");

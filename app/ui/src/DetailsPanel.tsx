@@ -13,7 +13,7 @@ const SHOWN = 20_000
 export function DetailsPanel(props: {
   session: number | null
   selected: { address: string; node: Node } | null
-  onShowSource: (line: number) => void
+  onShowSource: ((line: number) => void) | null
 }) {
   const { session, selected } = props
   const [text, setText] = useState<string | null>(null)
@@ -58,8 +58,12 @@ export function DetailsPanel(props: {
             <dd>{value}</dd>
           </div>
         ))}
-        <dt>Line</dt>
-        <dd>{node.line.toLocaleString()}</dd>
+        {props.onShowSource && (
+          <>
+            <dt>Line</dt>
+            <dd>{node.line.toLocaleString()}</dd>
+          </>
+        )}
       </dl>
       {!holds && (
         <>
@@ -75,9 +79,11 @@ export function DetailsPanel(props: {
       {problem && <Status tone="danger">{problem}</Status>}
       <div className="actions">
         {!holds && text !== null && <CopyButton text={text} label="Copy value" />}
-        <button type="button" className="button" onClick={() => props.onShowSource(node.line)}>
-          Show in source
-        </button>
+        {props.onShowSource && (
+          <button type="button" className="button" onClick={() => props.onShowSource?.(node.line)}>
+            Show in source
+          </button>
+        )}
       </div>
     </div>
   )

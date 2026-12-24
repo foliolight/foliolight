@@ -17,7 +17,9 @@ pub enum Reason {
     Entity,
     /// A YAML anchor or alias. Blocked for safety.
     Alias,
-    /// Not JSON, XML, YAML or CSV.
+    /// Protected with a password.
+    Locked,
+    /// Not JSON, XML, YAML, CSV or a workbook.
     UnknownFormat,
     UnexpectedEnd,
     Syntax,

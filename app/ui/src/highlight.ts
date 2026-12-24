@@ -6,7 +6,7 @@ export interface Piece {
   kind: 'key' | 'string' | 'number' | 'word' | 'mark' | null
 }
 
-type Format = 'JSON' | 'XML' | 'YAML' | 'CSV' | null
+type Format = 'JSON' | 'XML' | 'YAML' | 'CSV' | 'XLSX' | null
 
 const JSON_PARTS =
   /("(?:[^"\\]|\\.)*"?)(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([{}[\],:])/g
@@ -23,7 +23,7 @@ export function highlight(line: string, format: Format): Piece[] {
   const add = (text: string | undefined, kind: Piece['kind']) => {
     if (text) pieces.push({ text, kind })
   }
-  const pattern = { JSON: JSON_PARTS, XML: XML_PARTS, YAML: YAML_PARTS, CSV: null }[format ?? 'CSV']
+  const pattern = { JSON: JSON_PARTS, XML: XML_PARTS, YAML: YAML_PARTS, CSV: null, XLSX: null }[format ?? 'CSV']
   if (!pattern) return [{ text: line, kind: null }]
   for (const match of line.matchAll(pattern)) {
     add(line.slice(last, match.index), null)

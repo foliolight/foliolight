@@ -11,7 +11,7 @@ use crate::parsers::root_scan::{Budget, RootField, RootFields, root_fields};
 use crate::parsers::{json_index, xml, yaml};
 use crate::source::{Source, Stamp, stamp};
 use crate::tree::{self, Tree};
-use crate::{Limits, ReadError, Reason};
+use crate::{Limits, ReadError, Reason, workbook};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -19,6 +19,8 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 const SNIFF: u64 = 64 * 1024;
+const ZIP: &[u8] = b"PK\x03\x04";
+const OLE: &[u8] = &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 /// Longest value text sent with a listing.
 const PREVIEW: usize = 4096;
 /// One record or subtree may not be larger than this in memory.
@@ -57,8 +59,14 @@ pub enum Notice {
     UnevenRows {
         rows: u64,
     },
-    /// Lines above a CSV table that are not records.
+    /// Lines above a table that are not records.
     LinesAbove(Vec<String>),
+    /// Cells of a workbook with a value that was calculated when it was saved.
+    Formulas {
+        cells: u64,
+    },
+    /// Sheets that a spreadsheet application would not show.
+    HiddenSheets(Vec<String>),
 }
 
 /// Identifies a node in one open document.
@@ -137,6 +145,8 @@ pub struct Document {
     /// Noticed while reading to the end.
     later: OnceLock<Vec<Notice>>,
     source: Source,
+    /// The text of `source` was made here, from the sheets of a workbook.
+    is_workbook: bool,
     body: Body,
     limits: Limits,
     /// Offset of every 1000th line.
@@ -174,7 +184,8 @@ pub fn extension_format(path: &Path) -> Option<Format> {
     let name = path.file_name()?.to_string_lossy().to_lowercase();
     let name = name.strip_suffix(".gz").unwrap_or(&name);
     match name.rsplit_once('.')?.1 {
-        "json" | "sarif" => Some(Format::Json),
+        // The sheets of a workbook are read as lists of records.
+        "json" | "sarif" | "xlsx" | "xlsm" => Some(Format::Json),
         "xml" => Some(Format::Xml),
         "yaml" | "yml" => Some(Format::Yaml),
         "csv" | "tsv" => Some(Format::Csv),
@@ -316,7 +327,36 @@ impl Document {
         limits: &Limits,
         progress: &mut dyn FnMut(u64) -> Flow,
     ) -> Result<Option<Self>, ReadError> {
-        let head = source.slice(0, SNIFF).map_err(|e| read_error(&e))?;
+        let mut source = source;
+        let mut head = source.slice(0, SNIFF).map_err(|e| read_error(&e))?;
+        let mut notices = Vec::new();
+        let is_workbook = head.starts_with(ZIP);
+        if is_workbook {
+            let Some(sheets) = workbook::read(&source, limits, progress)? else {
+                return Ok(None);
+            };
+            if !sheets.above.is_empty() {
+                notices.push(Notice::LinesAbove(sheets.above));
+            }
+            if sheets.formulas > 0 {
+                notices.push(Notice::Formulas {
+                    cells: sheets.formulas,
+                });
+            }
+            if !sheets.hidden.is_empty() {
+                notices.push(Notice::HiddenSheets(sheets.hidden));
+            }
+            source = Source::from_bytes(sheets.json);
+            head = source.slice(0, SNIFF).map_err(|e| read_error(&e))?;
+        } else if head.starts_with(OLE) {
+            // Older Office files, and newer ones with a password.
+            return Err(ReadError {
+                reason: Reason::Locked,
+                offset: 0,
+                line: 0,
+                detail: "the file is protected with a password, or from an old application".into(),
+            });
+        }
         let format = sniff(&head, extension).ok_or_else(|| ReadError {
             reason: if head.iter().all(u8::is_ascii_whitespace) {
                 Reason::UnexpectedEnd
@@ -327,7 +367,6 @@ impl Document {
             line: 1,
             detail: "the file is empty or not a format Foliolight reads".into(),
         })?;
-        let mut notices = Vec::new();
         if extension.is_some_and(|e| e != format) {
             notices.push(Notice::ExtensionDiffers);
         }
@@ -379,6 +418,7 @@ impl Document {
             notices,
             later: OnceLock::new(),
             source,
+            is_workbook,
             body,
             limits: limits.clone(),
             lines: OnceLock::new(),
@@ -404,6 +444,12 @@ impl Document {
 
     pub fn source(&self) -> &Source {
         &self.source
+    }
+
+    /// Whether this is a workbook, with a list of records for each sheet. Its
+    /// lines and offsets are not those of the file.
+    pub fn is_workbook(&self) -> bool {
+        self.is_workbook
     }
 
     pub fn table(&self) -> Option<&csv::Table> {

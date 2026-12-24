@@ -249,15 +249,24 @@ impl<R: Read + Seek> Archive<R> {
 
     /// Expand one file in memory.
     pub fn read(&mut self, path: &str, limits: &Limits) -> Result<Vec<u8>, ArchiveError> {
+        let mut bytes = Vec::new();
+        self.stream(path, limits)?.read_to_end(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    /// Expand one file while it is read, within the limits.
+    pub(crate) fn stream(
+        &mut self,
+        path: &str,
+        limits: &Limits,
+    ) -> Result<impl Read, ArchiveError> {
         let index = self.files.get(path).ok_or(ArchiveError::Missing)?.index;
         let file = self.zip.by_index(index)?;
         if file.size() > limits.max_file_bytes {
             return Err(ArchiveError::TooLarge);
         }
         let packed = file.compressed_size();
-        let mut bytes = Vec::new();
-        Capped::new(file, packed, limits).read_to_end(&mut bytes)?;
-        Ok(bytes)
+        Ok(Capped::new(file, packed, limits))
     }
 }
 

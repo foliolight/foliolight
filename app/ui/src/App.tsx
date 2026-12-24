@@ -804,7 +804,7 @@ export function App() {
                   session={status.session}
                   chosen={chosen}
                   onShowSource={
-                    busy
+                    busy || status.format === 'XLSX'
                       ? null
                       : (line) => {
                           showSource(line)
@@ -817,10 +817,14 @@ export function App() {
                 <DetailsPanel
                   session={status?.session ?? null}
                   selected={selected}
-                  onShowSource={(line) => {
-                    showSource(line)
-                    setDrawer(null)
-                  }}
+                  onShowSource={
+                    status?.format === 'XLSX'
+                      ? null
+                      : (line) => {
+                          showSource(line)
+                          setDrawer(null)
+                        }
+                  }
                 />
               )}
               </div>

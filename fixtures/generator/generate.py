@@ -29,6 +29,7 @@ from fixtures.generator.large import generate_large_files
 from fixtures.generator.library import apply_mtimes_manifest, generate_library
 from fixtures.generator.malicious import generate_on_demand_hostile, generate_static_malicious
 from fixtures.generator.tools import generate_tool_fixtures
+from fixtures.generator.workbook import generate_workbook
 
 STRUCTURE_DIR = REPO_ROOT / "packs" / "bundled" / "fedramp-json" / "structure"
 DEFAULT_OUT = REPO_ROOT / "fixtures"
@@ -54,6 +55,7 @@ def generate_committed(out_dir: Path) -> None:
     generate_library(out_dir / "library", out_dir / "library-mtimes.json", STRUCTURE_DIR)
     generate_format_fixtures(out_dir / "formats", STRUCTURE_DIR)
     generate_tool_fixtures(out_dir / "formats")
+    generate_workbook(out_dir / "formats")
     generate_static_malicious(out_dir / "malicious")
 
 

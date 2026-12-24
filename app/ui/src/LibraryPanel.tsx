@@ -38,7 +38,7 @@ const isFolder = (entry: Entry) => ['system', 'folder', 'archive'].includes(entr
 const PICTURE = /\.(png|jpe?g|gif|webp|svg|bmp)$/i
 export const isPicture = (name: string) => PICTURE.test(name)
 /** A file Foliolight reads as a document. */
-export const isDocument = (name: string) => /\.((json|xml|ya?ml|[ct]sv)(\.gz)?|sarif)$/i.test(name)
+export const isDocument = (name: string) => /\.((json|xml|ya?ml|[ct]sv)(\.gz)?|sarif|xls[xm])$/i.test(name)
 
 function EntryIcon({ entry }: { entry: Entry }) {
   if (entry.kind === 'system') return <BuildingsIcon aria-hidden />

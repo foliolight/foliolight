@@ -888,35 +888,99 @@ fn columns_of(profile: &Profile, key: Option<usize>) -> Vec<usize> {
     chosen
 }
 
-/// A table of every column of a CSV file, for one that has no view. `None`
-/// when it has no records to put in a table.
+/// A table of every column of a CSV file, or of every sheet of a workbook, for
+/// one that has no view. `None` when it has no records to put in a table.
 pub fn plain_table(document: &Document, id: &str) -> Result<Option<View>, ReadError> {
-    if document.format != Format::Csv {
+    if document.format != Format::Csv && !document.is_workbook() {
         return Ok(None);
     }
     let mut value = infer(document, "local/table", "Plain table")?.view;
+    let datasets = value["datasets"].as_array_mut();
+    let mut datasets: Vec<Value> = datasets.map(std::mem::take).unwrap_or_default();
+    for dataset in &mut datasets {
+        if document.is_workbook() {
+            // The name of the sheet, not reworded.
+            let list = dataset["source"].as_str().unwrap_or_default();
+            let sheet = list.trim_start_matches('/').trim_end_matches("/*");
+            dataset["label"] = json!(name_of(sheet));
+        }
+        let sections = value["sections"].as_array_mut().into_iter().flatten();
+        let Some(section) = sections.into_iter().find(|s| s["dataset"] == dataset["id"]) else {
+            continue;
+        };
+        section["label"] = dataset["label"].clone();
+        as_written(dataset, section);
+    }
+    if datasets.is_empty() {
+        return Ok(None);
+    }
+    value["datasets"] = json!(datasets);
+    if let Some(sections) = value["sections"].as_array_mut().filter(|s| s.len() > 1) {
+        // A page for each sheet. Sheets without a table share the last one.
+        let (mut tables, mut rest): (Vec<_>, Vec<_>) = std::mem::take(sections)
+            .into_iter()
+            .partition(|s| s["layout"] == "table");
+        // A view has at most 20 pages.
+        let more = tables.split_off(tables.len().min(19));
+        let page = |s: Value| json!({"id": s["dataset"], "label": s["label"], "sections": [s]});
+        let mut pages: Vec<Value> = tables.into_iter().map(page).collect();
+        if let [only] = rest.as_mut_slice() {
+            only["label"] = json!("Other sheets");
+        }
+        rest.splice(0..0, more);
+        if !rest.is_empty() {
+            pages.push(json!({"id": "other", "label": "Other sheets", "sections": rest}));
+        }
+        value["pages"] = json!(pages);
+        value.as_object_mut().map(|v| v.remove("sections"));
+    }
+    let (view, _) = super::parse(&value);
+    Ok(view.map(|view| View {
+        id: id.to_owned(),
+        ..view
+    }))
+}
+
+/// The name that a step was made from. The opposite of [`step`].
+fn name_of(step: &str) -> String {
+    let quoted = step.strip_prefix('"').and_then(|s| s.strip_suffix('"'));
+    let Some(quoted) = quoted else {
+        return step.to_owned();
+    };
+    let mut name = String::new();
+    let mut chars = quoted.chars();
+    while let Some(c) = chars.next() {
+        name.extend(if c == '\\' { chars.next() } else { Some(c) });
+    }
+    name
+}
+
+/// Every column under its own heading, in the order of the file.
+fn as_written(dataset: &mut Value, section: &mut Value) {
     let mut names = Vec::new();
-    let fields = value.pointer_mut("/datasets/0/fields");
-    let fields = fields.and_then(Value::as_object_mut);
+    let fields = dataset["fields"].as_object_mut();
     for (name, field) in fields.into_iter().flatten() {
         // The headings of the file, not reworded.
-        field["label"] = field["column"].clone();
+        let heading = match field["path"].as_str() {
+            Some(path) => json!(name_of(path)),
+            None => field["column"].clone(),
+        };
+        field["label"] = heading;
         // And the words of the file: "No" is not shown as "false".
         if field["type"] == "boolean" {
-            let kept = ["column", "label"].map(|k| (k.to_owned(), field[k].clone()));
+            let kept = ["column", "path", "label"].map(|k| (k.to_owned(), field[k].clone()));
+            let kept = kept.into_iter().filter(|(_, value)| !value.is_null());
             *field = Value::Object(Map::from_iter(kept));
         }
         names.push((name.clone(), field["label"].clone()));
     }
     // The details of a row list the same fields in the same order.
-    let detail = value.pointer_mut("/sections/0/detail/fields");
+    let detail = section.pointer_mut("/detail/fields");
     let detail = detail.and_then(Value::as_array_mut).into_iter().flatten();
     for (field, (_, heading)) in detail.zip(&names) {
         field["label"] = heading.clone();
     }
-    let Some(shown) = value.pointer_mut("/sections/0/columns") else {
-        return Ok(None);
-    };
+    let shown = &mut section["columns"];
     let known = shown.as_array().cloned().unwrap_or_default();
     // In the order of the file, also the ones a view would leave to the details.
     let columns = names.into_iter().map(|(name, _)| {
@@ -924,11 +988,6 @@ pub fn plain_table(document: &Document, id: &str) -> Result<Option<View>, ReadEr
         found.cloned().unwrap_or_else(|| json!({"field": name}))
     });
     *shown = columns.collect();
-    let (view, _) = super::parse(&value);
-    Ok(view.map(|view| View {
-        id: id.to_owned(),
-        ..view
-    }))
 }
 
 /// Draft a view of this file. `id` and `name` are for the new view.

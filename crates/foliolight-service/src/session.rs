@@ -337,7 +337,7 @@ impl Session {
             "phase": phase,
             "read": self.progress.load(Relaxed),
             "length": document.map(|d| d.len()),
-            "format": document.map(|d| format_name(d.format)),
+            "format": document.map(|d| shown_format(d)),
             "oscal": state.oscal.as_ref().map(|o| json!({"title": o.title, "version": o.version})),
             "notices": document.map_or_else(Vec::new, |d| d.notices().map(notice).collect()),
             "failure": state.failure.as_ref().or(state.damage.as_ref()),
@@ -384,6 +384,15 @@ impl Session {
     }
 }
 
+/// The name of a format, where a workbook is not what it was turned into.
+pub fn shown_format(document: &Document) -> &'static str {
+    if document.is_workbook() {
+        "XLSX"
+    } else {
+        format_name(document.format)
+    }
+}
+
 pub fn format_name(format: Format) -> &'static str {
     match format {
         Format::Json => "JSON",
@@ -403,6 +412,8 @@ fn notice(notice: &Notice) -> Value {
         Notice::InvalidText => json!({"kind": "invalid-text"}),
         Notice::OlderEncoding => json!({"kind": "older-encoding"}),
         Notice::UnevenRows { rows } => json!({"kind": "uneven-rows", "rows": rows}),
+        Notice::Formulas { cells } => json!({"kind": "formulas", "rows": cells}),
+        Notice::HiddenSheets(names) => json!({"kind": "hidden-sheets", "lines": names}),
         Notice::LinesAbove(lines) => json!({"kind": "lines-above", "lines": lines}),
     }
 }

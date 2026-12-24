@@ -39,7 +39,7 @@ const FAILURES: Record<string, [string, string]> = {
     'Ask the provider for a version without it.',
   ],
   'unknown-format': [
-    'This does not look like JSON, XML, YAML or CSV.',
+    'This does not look like JSON, XML, YAML, CSV or an Excel workbook.',
     'It may have the wrong file name ending. Try opening it in another application.',
   ],
   'unexpected-end': [
@@ -81,6 +81,10 @@ const FAILURES: Record<string, [string, string]> = {
   'comments-archive': [
     'Comments are kept beside a file, and Foliolight never changes an archive.',
     'Extract the archive to add comments to the files in it.',
+  ],
+  locked: [
+    'This file is protected with a password, or was saved by an old version of Office.',
+    'Open it in Excel and save it as an .xlsx file without a password.',
   ],
   'other-format': [
     'These two files are in different formats, such as JSON and XML.',
@@ -278,6 +282,10 @@ export function noticeText(notice: DocumentNotice): string {
       return 'This file uses an older text encoding. If accented letters look wrong, ask for a UTF-8 copy.'
     case 'uneven-rows':
       return `${count(notice.rows ?? 0, 'row')} ${notice.rows === 1 ? 'has' : 'have'} more or fewer cells than the heading row.`
+    case 'formulas':
+      return `${count(notice.rows ?? 0, 'cell')} ${notice.rows === 1 ? 'was' : 'were'} calculated by a formula. The values are the ones saved in the file. Foliolight calculates nothing.`
+    case 'hidden-sheets':
+      return `Excel hides these sheets, and they are shown here: ${(notice.lines ?? []).join(', ')}`
     case 'lines-above': {
       const lines = notice.lines ?? []
       return `Above the table this file says: ${lines.join(' · ')}`

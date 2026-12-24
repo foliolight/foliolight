@@ -183,6 +183,8 @@ impl Rules {
                     "*.csv",
                     "*.tsv",
                     "*.sarif",
+                    "*.xlsx",
+                    "*.xlsm",
                     "*.json.gz",
                     "*.xml.gz",
                     "*.csv.gz",

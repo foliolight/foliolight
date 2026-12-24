@@ -149,7 +149,7 @@ YAML is interpreted with the YAML 1.2 core schema, so values like `no` and `on` 
 | JSON, XML, YAML (generic) | 1 | Outline and Source views |
 | OSCAL (all six model families) | 1 (generic OSCAL view), 2 (built-in Document views) | |
 | CSV | 2 | First-class machine-readable input: generic table view, datasets, charts, and dashboards. See Section 9A. Export of on-screen tables to CSV and XLSX is covered separately in [export](export.md). |
-| XLSX (read-only) | 7 | Many POA&M deliverables are spreadsheets. Values only; formulas shown as text, never evaluated; macros ignored. |
+| XLSX (read-only) | 7 | Built in. Many POA&M deliverables are spreadsheets. See Section 9B. |
 | SARIF 2.1 | 7 | Built in: results by level, rule and file, a table of results, and the rules. A result without a level is counted as not stated, because its level is then the one of its rule. |
 | CycloneDX (JSON, XML) | 7 | Built in: components, licenses, vulnerabilities, services, dependencies. Components inside other components are listed with the outer one and not counted. |
 | SPDX 2 (JSON, YAML) | 7 | Built in: packages, files, relationships, licenses. SPDX 3 opens in the outline. The tag-value form (`.spdx`) is not read. |
@@ -222,6 +222,21 @@ Comments anchor to the view's row key (for example, `Finding ID`) so they surviv
 ### What CSV cannot do
 
 CSV cannot carry nested data (such as controls with statements), embedded attachments, or a declaration of which format version it follows, and spreadsheet tools often change dates and long numbers when saving. Foliolight shows exactly what is in the file and flags values that do not convert, for example dates counted as "Unparseable." Whether a program accepts CSV for a given submission is decided by that program, not by Foliolight.
+
+## 9B. Excel workbooks
+
+An `.xlsx` or `.xlsm` file opens as a set of tables, one for each sheet. It is read in memory and turned into lists of records, so the outline, tables, charts, views, comments, comparing and export work as they do for JSON. In a view it counts as `json`, and the name of a sheet is a field of the file: `/"Open items"/*`.
+
+- **Headings:** the first row, of the first 30, that fills most of the width of the table. What stands above it is shown in a notice. Repeated and empty headings get the same names as in CSV. A sheet with one column is a list of texts.
+- **Values:** as saved in the file. Nothing is calculated. A cell with a formula shows its saved value, and a notice counts these cells. A formula without a saved value is shown as text.
+- **Dates:** a number with a date format becomes `2026-10-14`, or `2026-10-14T09:30:00` with a time. Other number formats are not applied, so 50% is shown as `0.5`.
+- **Hidden sheets** are shown, and a notice names them. Hidden rows and columns are shown without a notice.
+- **Not read:** macros, links to other workbooks, charts, pictures, and the comments and colors of cells.
+- **Limits:** those of archives, and 256 MB of text in all sheets together.
+- There is no source tab, because the file is not text.
+- A file with a password, and the older `.xls` format, are not read.
+
+The date of the plan inside the workbook is not used to order files. The date in the file name is, or else the date on disk.
 
 ## 10. Structure checks on open
 

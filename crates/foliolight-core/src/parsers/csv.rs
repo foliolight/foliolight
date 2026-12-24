@@ -239,7 +239,8 @@ fn index<S: Read + Seek>(
                         "the header is too long",
                     ));
                 }
-                columns = Some(header_names(&record));
+                let texts: Vec<_> = record.iter().map(String::from_utf8_lossy).collect();
+                columns = Some(header_names(texts.iter().map(|t| &**t)));
                 continue;
             }
         };
@@ -258,12 +259,11 @@ fn index<S: Read + Seek>(
 
 /// Empty names become `Column 3`. Repeated names get a number, so every
 /// column can be addressed.
-fn header_names(record: &ByteRecord) -> Vec<String> {
-    let mut names: Vec<String> = Vec::with_capacity(record.len());
+pub(crate) fn header_names<'a>(cells: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
     let mut used = std::collections::HashSet::new();
-    for (i, cell) in record.iter().enumerate() {
-        let text = String::from_utf8_lossy(cell);
-        let text = text.trim_start_matches('\u{feff}').trim();
+    for (i, cell) in cells.enumerate() {
+        let text = cell.trim_start_matches('\u{feff}').trim();
         let base = if text.is_empty() {
             format!("Column {}", i + 1)
         } else {

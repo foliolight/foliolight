@@ -116,8 +116,12 @@ export function Viewer(props: {
   const misfit = picked === undefined && view?.fit.outcome === 'does-not-fit' ? view : null
   const active = misfit ? null : view
   const settling = !views.problem && (!views.value || (!!wanted && !view && !answer.problem))
-  const tab = props.tab === 'document' && !active && !settling ? 'outline' : props.tab
-  const shownTabs = active || settling ? TABS : TABS.filter(([id]) => id !== 'document')
+  // A workbook is not text, so it has no source to show.
+  const hasSource = status?.format !== 'XLSX'
+  const hasDocument = !!active || settling
+  const isShown = (id: Tab) => (id === 'document' ? hasDocument : id !== 'source' || hasSource)
+  const tab = isShown(props.tab) ? props.tab : hasDocument ? 'document' : 'outline'
+  const shownTabs = TABS.filter(([id]) => isShown(id))
 
   useEffect(() => {
     if (!readable || session === null) return

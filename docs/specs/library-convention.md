@@ -86,7 +86,7 @@ documentTypes:
     match:
       names: ["ConMon", "Monthly"]
 primaryFiles:
-  include: ["*.json", "*.xml", "*.yaml", "*.yml"]   # when left out, also .csv, .tsv, .sarif, and .gz copies
+  include: ["*.json", "*.xml", "*.yaml", "*.yml"]   # when left out, also .csv, .tsv, .sarif, .xlsx, .xlsm, and .gz copies
   exclude: ["*-schema.json"]
 versioning:
   strategy: auto                                     # auto (default) | document-date | filename-pattern | mtime
