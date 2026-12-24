@@ -20,7 +20,7 @@ import { Markdown } from './Markdown'
 import { Dialog, FailurePanel, Notice, Status } from './parts'
 import { ask } from './useAnswer'
 import type { CommentsState } from './useComments'
-import { count, failureText } from './words'
+import { count, dayOf, failureText } from './words'
 
 /** Longest comment shown without asking for the rest. */
 const LONG = 600
@@ -138,8 +138,6 @@ function ExportComments(props: { session: number; mixed: boolean; loose: boolean
   )
 }
 
-const day = (time: string) => time.slice(0, 10)
-
 function Comment(props: {
   comment: ReviewComment
   /** Null when nothing can be changed. */
@@ -170,7 +168,7 @@ function Comment(props: {
         <p className="comment-facts">
           <span className="fact">{statusName(comment.status)}</span>
           {comment.severity && <span className="fact">{`${severityName(comment.severity)} severity`}</span>}
-          <span className="quiet">{[comment.author, day(comment.created)].filter(Boolean).join(', ')}</span>
+          <span className="quiet">{[comment.author, dayOf(comment.created)].filter(Boolean).join(', ')}</span>
         </p>
         <Markdown text={long && !all ? `${comment.text.slice(0, LONG)}…` : comment.text} />
         {long && (

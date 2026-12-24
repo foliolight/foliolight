@@ -328,6 +328,12 @@ export function day(millis: number | null): string {
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
 }
 
+/** The local day of a time written as 2026-10-14T23:30:00Z. */
+export function dayOf(time: string): string {
+  const millis = Date.parse(time)
+  return Number.isNaN(millis) ? time.slice(0, 10) : day(millis)
+}
+
 const KINDS: Record<Node['kind'], string> = {
   object: 'Group of fields',
   list: 'List',
