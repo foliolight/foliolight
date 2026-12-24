@@ -10,6 +10,8 @@ const SSP = ['Aster Example Cloud', 'SSP', 'ssp-2026-10.json'] as const
 test('first run: choose a folder, open a file, read it', async ({ app, page }) => {
   await app.host({ folder: library })
   await page.goto(app.url)
+  // On a slow computer the check could come before anything is drawn.
+  await expect(page.getByRole('button', { name: 'Choose a folder...' })).toBeVisible()
   await app.checkAccessible()
   await page.getByRole('button', { name: 'Choose a folder...' }).click()
   await app.open('Aster Example Cloud', 'SSP', 'ssp-2026-10.json')

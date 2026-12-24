@@ -93,6 +93,8 @@ pub struct Service {
     dates: Arc<Dates>,
     /// Held while a comments file is changed.
     writing: Mutex<()>,
+    /// Held while the list of views is made.
+    shelf_turn: Mutex<()>,
     next: AtomicU64,
 }
 
@@ -161,6 +163,7 @@ impl Service {
             }),
             dates: Arc::default(),
             writing: Mutex::default(),
+            shelf_turn: Mutex::default(),
             next: AtomicU64::new(1),
         }
     }

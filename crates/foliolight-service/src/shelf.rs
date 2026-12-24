@@ -11,6 +11,7 @@ use foliolight_core::paths::segments;
 use foliolight_core::view::{humanize, is_id};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 type File = (&'static str, &'static [u8]);
 const BUNDLED: &[&[File]] = include!(concat!(env!("OUT_DIR"), "/packs.rs"));
@@ -23,11 +24,14 @@ const MAX_VIEW_BYTES: u64 = 2 * 1024 * 1024;
 /// The packs inside the program. The tests read every one, so a mistake in
 /// them cannot reach a release.
 pub fn bundled() -> Vec<Pack> {
+    // They cannot change while the program runs, so they are read once.
+    static READ: OnceLock<Vec<Pack>> = OnceLock::new();
     let read = |files: &&[File]| {
         let files: Files<'_> = files.iter().map(|(n, b)| ((*n).to_owned(), *b)).collect();
         pack::read(&files, Trust::BuiltIn).ok()
     };
-    BUNDLED.iter().filter_map(read).collect()
+    READ.get_or_init(|| BUNDLED.iter().filter_map(read).collect())
+        .clone()
 }
 
 /// The user's own views, with the file each is in.

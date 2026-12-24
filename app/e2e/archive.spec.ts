@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { execFileSync } from 'node:child_process'
-import { cpSync, mkdirSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { crc32 } from 'node:zlib'
 import { expect, root, test, type App } from './app'
 
 const sizes = [
@@ -17,6 +17,42 @@ const looks = process.env.LOOK
       { theme: 'light', size: sizes[0], scale: 160 },
     ]
 
+/** A ZIP file with the files of a folder, not compressed. Windows has no Python to make one with. */
+function zip(folder: string): Buffer {
+  const parts: Buffer[] = []
+  const list: Buffer[] = []
+  let at = 0
+  const files = readdirSync(folder, { withFileTypes: true }).filter((f) => f.isFile())
+  for (const file of files) {
+    const name = Buffer.from(file.name)
+    const content = readFileSync(join(folder, file.name))
+    // What the entry and the list at the end both say: version, name in
+    // UTF-8, method, time, date, checksum, both sizes, lengths of the names.
+    const about = Buffer.alloc(26)
+    about.writeUInt16LE(20, 0)
+    about.writeUInt16LE(0x0800, 2)
+    about.writeUInt16LE(0x21, 8)
+    about.writeUInt32LE(crc32(content), 10)
+    about.writeUInt32LE(content.length, 14)
+    about.writeUInt32LE(content.length, 18)
+    about.writeUInt16LE(name.length, 22)
+    const place = Buffer.alloc(14)
+    place.writeUInt32LE(at, 10)
+    list.push(Buffer.from('PK\x01\x02\x14\x00', 'latin1'), about, place, name)
+    const entry = [Buffer.from('PK\x03\x04', 'latin1'), about, name, content]
+    parts.push(...entry)
+    at += entry.reduce((sum, part) => sum + part.length, 0)
+  }
+  const directory = Buffer.concat(list)
+  const end = Buffer.alloc(22)
+  end.write('PK\x05\x06', 'latin1')
+  end.writeUInt16LE(files.length, 8)
+  end.writeUInt16LE(files.length, 10)
+  end.writeUInt32LE(directory.length, 12)
+  end.writeUInt32LE(at, 16)
+  return Buffer.concat([...parts, directory, end])
+}
+
 /** A library with one system, whose plan came as an archive. */
 async function withArchive(app: App, settings: object = {}) {
   const folder = join(app.data, 'packed')
@@ -24,8 +60,7 @@ async function withArchive(app: App, settings: object = {}) {
   mkdirSync(plans, { recursive: true })
   const from = join(root, 'fixtures/library/Aster Example Cloud/SSP')
   cpSync(join(from, 'ssp-2026-07.json'), join(plans, 'ssp-2026-07.json'))
-  const script = 'import shutil, sys; shutil.make_archive(sys.argv[1], "zip", sys.argv[2])'
-  execFileSync('python3', ['-c', script, join(plans, 'package-2026-10'), from])
+  writeFileSync(join(plans, 'package-2026-10.zip'), zip(from))
   await app.start(settings, folder)
 }
 

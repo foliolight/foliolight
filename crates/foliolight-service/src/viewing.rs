@@ -460,11 +460,17 @@ impl Service {
 
     /// Every view in use. Built when first needed and again after a change.
     pub(crate) fn shelf(&self) -> Arc<Shelf> {
+        let ready = || self.state().shelf.clone();
+        if let Some(shelf) = ready() {
+            return shelf;
+        }
+        // Those who ask meanwhile wait for this one, and do not build their own.
+        let _turn = self.shelf_turn.lock();
+        if let Some(shelf) = ready() {
+            return shelf;
+        }
         let (settings, changes) = {
             let state = self.state();
-            if let Some(shelf) = &state.shelf {
-                return Arc::clone(shelf);
-            }
             (state.settings.clone(), state.shelf_changes)
         };
         // Not while holding the lock: packs may be on a slow network share.
