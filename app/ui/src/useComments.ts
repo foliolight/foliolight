@@ -3,7 +3,7 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { asProblem, call, type Problem } from './api'
-import type { CommentStatus, CommentsAnswer, Draft, ReviewComment } from './comment-model'
+import type { CommentStatus, CommentsAnswer, Draft, ReviewComment, Scope } from './comment-model'
 import type { Status } from './types'
 import { useAnswer } from './useAnswer'
 
@@ -30,9 +30,11 @@ export interface CommentsState {
   /** The comment that gets a new place. */
   moving: ReviewComment | null
   setMoving: (comment: ReviewComment | null) => void
-  /** Which comments the side panel lists. */
+  /** Which comments are listed. */
   filter: Filter
   setFilter: (filter: Filter) => void
+  scope: Scope
+  setScope: (scope: Scope) => void
 }
 
 /**
@@ -50,6 +52,12 @@ export function useComments(status: Status | null, file: string | null): Comment
   const filter = filtered && filtered.session === session ? filtered.filter : 'all'
   const setFilter = useCallback(
     (to: Filter) => setFiltered(session === null ? null : { session, filter: to }),
+    [session],
+  )
+  const [scoped, setScoped] = useState<{ session: number; scope: Scope } | null>(null)
+  const scope = scoped && scoped.session === session ? scoped.scope : 'record'
+  const setScope = useCallback(
+    (to: Scope) => setScoped(session === null ? null : { session, scope: to }),
     [session],
   )
   const open = readable ? session : null
@@ -89,8 +97,13 @@ export function useComments(status: Status | null, file: string | null): Comment
       setMoving,
       filter,
       setFilter,
+      scope,
+      setScope,
     }),
-    [drafts, filter, key, mine, move, open, problem, refusals, reload, session, setDraft, setFilter, setMoving, setRefused],
+    [
+      drafts, filter, key, mine, move, open, problem, refusals, reload, scope, session,
+      setDraft, setFilter, setMoving, setRefused, setScope,
+    ],
   )
 }
 

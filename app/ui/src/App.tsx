@@ -226,10 +226,11 @@ export function App() {
   const [building, setBuilding] = useState<Building | null>(null)
   const [sideTab, setSideTab] = useState<SideTab>('details')
   // Where the record beside the table is. The table itself knows only its row.
-  const [recordPlace, setRecordPlace] = useState<{ address: string; title: string } | null>(null)
+  const [recordPlace, setRecordPlace] = useState<{ address: string; title: string } | null | undefined>(null)
   // The record is in a large window, with its comments below it.
   const [large, setLarge] = useState(false)
-  const [firstNotice, setFirstNotice] = useState(false)
+  // Asked before the first comment, and what that comment will be about.
+  const [firstNotice, setFirstNotice] = useState<'selected' | 'whole' | false>(false)
   // An item to go to in a file that is being opened.
   const [sought, setSought] = useState<Sought | null>(null)
   // Goes up when a file asked for by a link is not wanted any more.
@@ -520,7 +521,7 @@ export function App() {
 
   const comments = useComments(status, shown && `${shown.library}/${shown.path}`)
   const spot = useMemo<Spot | null>(() => {
-    if (chosen) return recordPlace && { ...recordPlace, view: chosen.view }
+    if (chosen) return recordPlace ? { ...recordPlace, view: chosen.view } : null
     if (!selected?.address) return null
     const { name, step } = selected.node
     const title = name ?? (/^\d+$/.test(step) ? `item ${Number(step) + 1}` : step)
@@ -534,12 +535,12 @@ export function App() {
     openSession.current = commentSession
   }, [commentSession])
 
-  const openDraft = useCallback(() => {
+  const openDraft = useCallback((whole: boolean) => {
     setFirstNotice(false)
     setDraft({
       id: null,
       updated: '',
-      spot,
+      spot: whole ? null : spot,
       text: '',
       status: 'open',
       severity: null,
@@ -547,7 +548,7 @@ export function App() {
       problem: null,
     })
   }, [setDraft, spot])
-  const startComment = useCallback(async () => {
+  const startComment = useCallback(async (whole = false) => {
     if (!canComment || commentSession === null) return
     // The large window has the comments of its record already.
     if (!large) {
@@ -560,8 +561,8 @@ export function App() {
     if (openSession.current !== commentSession) return
     setRefused(refused)
     if (refused || commentsAnswer?.problem) return
-    if (commentsAnswer?.noticed) openDraft()
-    else setFirstNotice(true)
+    if (commentsAnswer?.noticed) openDraft(whole)
+    else setFirstNotice(whole ? 'whole' : 'selected')
   }, [canComment, commentSession, commentsAnswer, draft, large, openDraft, setRefused, sideOpen, toggle])
 
   useEffect(() => {
@@ -654,16 +655,17 @@ export function App() {
     building || session === null
       ? null
       : showAddress
-  const commentsPanel = (only: boolean) => (
+  const commentsPanel = (inLarge: boolean) => (
     <CommentsPanel
       key={status?.session}
-      only={only}
+      large={inLarge}
+      placing={!!chosen && recordPlace === undefined}
       state={comments}
       spot={spot}
       author={about.settings.comments.author}
       authorLocked={about.locked.some((l) => l === 'comments' || l === 'comments.author')}
       loose={!libraries.some((l) => l.id === shown?.library)}
-      onStart={() => void startComment()}
+      onStart={(whole) => void startComment(whole)}
       onGo={showAddress}
       onSetting={saveSetting}
       excerpts={about.settings.comments.storeExcerpts}
@@ -990,7 +992,13 @@ export function App() {
           <Dialog
             large
             title={recordPlace?.title ?? 'Record'}
-            onClose={() => setLarge(false)}
+            onClose={() => {
+              setLarge(false)
+              if (!comments.moving) return
+              // A comment waits for its new place, which is chosen beside the comments.
+              setSideTab('comments')
+              requestAnimationFrame(() => document.getElementById('side-tab-comments')?.focus())
+            }}
           >
             <section className="record-part" aria-label="Record">
               <RecordPanel
@@ -1001,7 +1009,7 @@ export function App() {
                 onShowOutline={recordOutline}
               />
             </section>
-            <section className="record-part record-comments" aria-label="Comments on this record">
+            <section className="record-part record-comments" aria-label="Comments">
               {commentsPanel(true)}
             </section>
           </Dialog>
@@ -1013,7 +1021,7 @@ export function App() {
             onContinue={() => {
               const { noticed } = about.settings.comments
               void changeSetting('comments.noticed', [...noticed, commentsAnswer.notice]).then(comments.reload)
-              openDraft()
+              openDraft(firstNotice === 'whole')
             }}
           />
         )}

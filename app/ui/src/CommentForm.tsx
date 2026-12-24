@@ -15,7 +15,8 @@ export function CommentForm(props: {
   author: string
   authorLocked: boolean
   onSetting: (name: string, value: unknown) => Promise<void>
-  onSaved: () => void
+  /** With what was saved. Its id is null when it is a new comment. */
+  onSaved: (saved: Draft) => void
 }) {
   const { state, draft, spot, authorLocked } = props
   const { session } = state
@@ -43,7 +44,7 @@ export function CommentForm(props: {
         await call('commentEdit', { session, id: as.id, updated: as.updated, ...words })
       }
       state.setDraft(null)
-      props.onSaved()
+      props.onSaved(as)
     } catch (error) {
       state.setDraft({ ...as, problem: asProblem(error) })
       setSaving(false)

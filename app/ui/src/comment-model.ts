@@ -90,14 +90,29 @@ export function severityName(severity: Severity): string {
 
 /** Whether a comment is on a place or on something inside it. */
 export function isOn(comment: ReviewComment, address: string): boolean {
-  if (!address || !comment.address) return false
-  return comment.address === address || comment.address.startsWith(`${address}/`)
+  return isWithin(comment.address, address)
+}
+
+/** Whether a place is another one, or inside it. */
+export function isWithin(place: string, address: string): boolean {
+  if (!address || !place) return false
+  return place === address || place.startsWith(`${address}/`)
 }
 
 /** How many comments an outline row stands for. An open row has its own only. */
 export function countOn(comments: ReviewComment[], address: string, isOpen: boolean): number {
   if (!address) return 0
   return comments.filter((c) => (isOpen ? c.address === address : isOn(c, address))).length
+}
+
+/** Which comments are listed: on what is selected, on the document as a whole, or all. */
+export type Scope = 'record' | 'document' | 'all'
+
+export function inScope(comments: ReviewComment[], spot: Spot | null, scope: Scope): ReviewComment[] {
+  if (scope === 'all') return comments
+  if (scope === 'document') return comments.filter((c) => c.wholeFile)
+  const there = (c: ReviewComment) => c.state !== 'orphaned' && c.state !== 'unread'
+  return comments.filter((c) => !!spot && there(c) && isOn(c, spot.address))
 }
 
 export interface Groups {

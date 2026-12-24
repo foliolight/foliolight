@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { describe, expect, it } from 'vitest'
-import { apart, countOn, group, splitTags, summary, type ReviewComment } from './comment-model'
+import { apart, countOn, group, inScope, splitTags, summary, type ReviewComment } from './comment-model'
 
 const comment = (address: string, more: Partial<ReviewComment> = {}): ReviewComment => ({
   id: address,
@@ -41,6 +41,14 @@ describe('comments in the window', () => {
     expect(found.file.map((c) => c.address)).toEqual(['', '/items/2', '/items/12'])
     expect(found.lost.map((c) => c.id)).toEqual(['lost'])
     expect(group(all, null, 'resolved').file).toHaveLength(1)
+  })
+
+  it('are listed for one record, for the whole document, or all', () => {
+    const spot = { address: '/items/1', title: '', view: null }
+    expect(inScope(all, spot, 'record').map((c) => c.address)).toEqual(['/items/1/name', '/items/1'])
+    expect(inScope(all, spot, 'document').map((c) => c.id)).toEqual([''])
+    expect(inScope(all, spot, 'all')).toHaveLength(6)
+    expect(inScope(all, null, 'record')).toEqual([])
   })
 
   it('are counted on closed rows for all that is inside', () => {

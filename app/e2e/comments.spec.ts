@@ -279,25 +279,117 @@ test('writing in the large window loses nothing', async ({ app, page }) => {
   await expect(text).toHaveValue('About all of it')
   await expect(large.getByRole('textbox', { name: 'Your name' })).toHaveValue('Example Writer')
 
-  // It is not about this record, which is said.
+  // It is not about this record, so the list goes to where it is.
   await large.getByRole('radio', { name: 'The whole document' }).check()
   await large.getByRole('button', { name: 'Save comment' }).click()
-  await expect(large.getByText('It is about the whole document, so it is not listed here.')).toBeVisible()
-  await expect(large.getByText('1 other comment on this file.')).toBeVisible()
+  const scope = (name: string) => page.getByRole('group', { name: 'Show comments on' }).getByRole('button', { name })
+  await expect(scope('Whole document (1)')).toHaveAttribute('aria-pressed', 'true')
+  await expect(large.getByRole('article')).toContainText('About all of it')
+
+  // One on the record. Each choice lists its own, and All lists both.
+  await scope('This record (0)').click()
+  await expect(large.getByText('No comments on this record yet.')).toBeVisible()
+  await large.getByRole('button', { name: 'Add comment' }).click()
+  await expect(large.getByRole('radio', { name: 'An example change' })).toBeChecked()
+  await text.fill('About one of them')
+  await large.getByRole('button', { name: 'Save comment' }).click()
+  await expect(large.getByRole('article')).toHaveCount(1)
+  await expect(large.getByRole('article')).toContainText('About one of them')
+  await scope('All (2)').click()
+  await expect(large.getByRole('article')).toHaveCount(2)
+  await app.checkAccessible()
+  await app.checkFit()
+  if (process.env.LOOK) await page.screenshot({ path: 'test-results/look/scope-large.png' })
+  await scope('Whole document (1)').click()
+  await expect(large.getByRole('article')).toHaveCount(1)
+  await expect(large.getByRole('article')).toContainText('About all of it')
+  // Beginning one from that list is about the whole document.
+  await large.getByRole('button', { name: 'Add comment' }).click()
+  await expect(large.getByRole('radio', { name: 'The whole document' })).toBeChecked()
+  await large.getByRole('button', { name: 'Cancel' }).click()
   await page.keyboard.press('Escape')
 
   // Another record does not open the window by itself, and a filter is kept.
   await page.getByRole('button', { name: 'Another example change' }).click()
   await expect(panel(page).getByRole('heading', { name: 'Another example change' })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await panel(page).getByRole('tab', { name: 'Comments (1)' }).click()
+  await panel(page).getByRole('tab', { name: 'Comments (2)' }).click()
+  await scope('This record (0)').click()
+  await expect(panel(page).getByRole('article')).toHaveCount(0)
+  await scope('All (2)').click()
+  await expect(panel(page).getByRole('article')).toHaveCount(2)
+  await app.checkAccessible()
+  if (process.env.LOOK) await page.screenshot({ path: 'test-results/look/scope-side.png' })
   await panel(page).getByRole('combobox', { name: 'Show comments that are' }).selectOption('resolved')
   await panel(page).getByRole('tab', { name: 'Details' }).click()
   await panel(page).getByRole('button', { name: 'Open larger' }).click()
-  await expect(page.getByRole('dialog').getByText('1 other comment on this file.')).toBeVisible()
+  // The same choices in the window, with the numbers they lead to.
+  await expect(scope('All (0)')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('dialog').getByText('No comments with this status.')).toBeVisible()
   await page.keyboard.press('Escape')
-  await panel(page).getByRole('tab', { name: 'Comments (1)' }).click()
+  await panel(page).getByRole('tab', { name: 'Comments (2)' }).click()
   await expect(panel(page).getByRole('combobox', { name: 'Show comments that are' })).toHaveValue('resolved')
+})
+
+test('the choice of comments holds while records change, and a lost one finds its place', async ({ app, page }) => {
+  const { folder } = copy(app)
+  const changes = (...names: string[]) =>
+    writeFileSync(
+      join(folder, SYSTEM, 'VulnReports', 'changes.json'),
+      JSON.stringify({ notifications: names.map((changeDescription) => ({ changeType: 'Adaptive', changeDescription })) }),
+    )
+  changes('First example', 'Second example', 'Third example')
+  await app.start({ 'comments.noticed': ['packages'], 'comments.author': 'A' }, folder)
+  await app.open(SYSTEM, 'VulnReports', 'changes.json')
+  await page.getByRole('button', { name: 'Just this file' }).click()
+  await page.getByRole('button', { name: 'Third example' }).click()
+  await panel(page).getByRole('tab', { name: 'Comments' }).click()
+  const scope = (name: string | RegExp) =>
+    page.getByRole('group', { name: 'Show comments on' }).getByRole('button', { name })
+  const status = panel(page).getByRole('combobox', { name: 'Show comments that are' })
+
+  // A new comment is listed, whatever status was asked for.
+  await status.selectOption('resolved')
+  await panel(page).getByRole('button', { name: 'Add comment' }).click()
+  await (await write(page, 'On the third')).getByRole('button', { name: 'Save comment' }).click()
+  await expect(panel(page).getByRole('article')).toContainText('On the third')
+  await expect(status).toHaveValue('all')
+
+  // While the next record is read, the list does not turn to all comments.
+  const gate: (() => void)[] = []
+  const held = new Promise<void>((resolve) => void gate.push(resolve))
+  await page.route('**/call/record', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.getByRole('button', { name: 'First example' }).click()
+  await expect(panel(page).getByText('Reading...').and(page.locator(':visible'))).toBeVisible()
+  await expect(scope('This record')).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel(page).getByRole('article')).toHaveCount(0)
+  gate[0]?.()
+  await expect(scope('This record (0)')).toHaveAttribute('aria-pressed', 'true')
+
+  // The third record goes, and its comment is only among all.
+  changes('First example', 'Second example')
+  await app.open('report.json')
+  await app.open('changes.json')
+  await page.getByRole('button', { name: 'Just this file' }).click()
+  await page.getByRole('button', { name: 'First example' }).click()
+  await panel(page).getByRole('tab', { name: 'Details' }).click()
+  await panel(page).getByRole('button', { name: 'Open larger' }).click()
+  const large = page.getByRole('dialog', { name: 'First example' })
+  await expect(large.getByRole('article')).toHaveCount(0)
+  await scope('All (1)').click()
+  await large.getByRole('button', { name: /^Attach elsewhere/ }).click()
+  await expect(large.getByText('close this window and select it')).toBeVisible()
+  await app.checkAccessible()
+  await page.keyboard.press('Escape')
+  // The question goes along to the side panel, where another row can be chosen.
+  await expect(panel(page).getByRole('tab', { name: 'Comments (1)' })).toBeFocused()
+  await page.getByRole('button', { name: 'Second example' }).click()
+  await expect(panel(page).getByText('Selected now: Second example')).toBeVisible()
+  await panel(page).getByRole('button', { name: 'Attach here' }).click()
+  await expect(scope('This record (1)')).toBeVisible()
 })
 
 test('while the comments of a file are read, those of the last file are gone', async ({ app, page }) => {

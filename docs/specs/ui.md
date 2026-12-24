@@ -121,7 +121,7 @@ Control implementations
 - A view can split a file into pages, shown as tabs inside the Document view, and can mark a section as closed to start with.
 - A table has a search box, a **Filters** button that opens one list of values per filter, a count, and **Export...**. Column headings sort: first to last, last to first, then as in the file. A table can group its rows under headings with a count.
 - Selecting a row shows the whole record in the Details panel, with **Open larger**, **Show in outline** and **Show in source**. The arrow keys move from row to row.
-- **Open larger** shows the record in a window inside the app that fills most of it. Fields stand side by side, and long ones take the full width. The comments on that record are below it, and can be written, changed and settled there. The record and the comments scroll separately, so the record can be read while writing. What was being written in the side panel goes along, and back again when the window closes. Esc closes it, and focus returns to **Open larger**.
+- **Open larger** shows the record in a window inside the app that fills most of it. Fields stand side by side, and long ones take the full width. The comments are below it, with the same choice of this record, the whole document or all as in the side panel, and can be written, changed and settled there. The record and the comments scroll separately, so the record can be read while writing. What was being written in the side panel goes along, and back again when the window closes. Esc closes it, and focus returns to **Open larger**.
 - Long tables are read 100 rows at a time, with **Load more**. **Show all** is offered below 5,000 rows. While records are being read, the table says how many it has read.
 - **Find in this file** searches the file, and each match is shown in the tab that is open. In Document, the view turns to the page, section, row or value that holds the match, marks it and brings it into sight. The keyboard stays in the search box.
   - A row further down a long table is shown with its own 100 rows, and **Show earlier**, **Go to the first** and **Load more** lead to the others.
@@ -313,7 +313,7 @@ The side panel has two tabs, **Details** and **Comments (N)**. The [comments sto
 ```
 Details | Comments (5)                                            [x]
 [+ Add comment] [Export...]
-Show [All comments v]
+[This item (1)] [Whole document (1)] [*All (5)*]  Status [Any v]
 -----------------------------------------------------------------------
 On AC-2
   AC-2
@@ -340,8 +340,13 @@ Anyone who can read the folder can read them.
 ```
 
 - **Add comment** (Ctrl+Alt+M) is about what is selected in the outline or in a table, or about the whole document. The first time in a library, the notice about who can read comments comes first. The first comment also asks for a name, which can be left out.
+- Three buttons choose which comments are listed, and each says how many it leads to with the chosen status:
+  - **This record** (**This item** in the outline): those on what is selected or on anything inside it. This is the choice at first. It is not offered while nothing is selected.
+  - **Whole document**: only those about the document as a whole. The **Add comment** button then begins one about the whole document. The shortcut is always about what is selected.
+  - **All**: both kinds, and those not found in this version.
+- The choice stays while the file is open, and is the same in the large window. After a new comment is saved, the list turns to where it is if it would not be shown.
 - "Then" and "Now" begin just before the first difference.
-- **Attach elsewhere** waits until another row is selected, and then offers **Attach here** or **Attach to the whole document**.
+- **Attach elsewhere** waits until another row is selected, and then offers **Attach here** or **Attach to the whole document**. In the large window, **Attach here** is the record in front. When the window closes first, the side panel shows the comments, so that another row can be selected.
 - What is being written is kept while another file is looked at, until Foliolight closes.
 - When someone else changed the same comment, both versions show, with **Keep mine** and **Keep theirs**.
 - The outline shows how many comments a row has. A closed row counts those inside it. The status bar shows how many there are, and how many changed or were not found.

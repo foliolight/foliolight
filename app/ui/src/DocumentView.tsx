@@ -495,8 +495,8 @@ export function RecordPanel(props: {
   /** Null while a view is being built, when only the document shows. */
   onShowSource: ((line: number) => void) | null
   onShowOutline: ((address: string) => void) | null
-  /** Where the record is and what it is called, once that is known. */
-  onPlace?: (place: { address: string; title: string } | null) => void
+  /** Where the record is and what it is called. Undefined while it is read, null when it cannot be. */
+  onPlace?: (place: { address: string; title: string } | null | undefined) => void
   /** Open the record in a large window. */
   onEnlarge?: (() => void) | null
   /** It is in the large window: fields side by side, and the name is in its title. */
@@ -507,9 +507,11 @@ export function RecordPanel(props: {
   const answer = useAnswer<RecordAnswer>('record', { session, view, section, row })
   const record = answer.value
   const current = answer.old ? null : record
+  const failed = !!answer.problem
   useEffect(() => {
-    onPlace?.(current && { address: current.address, title: recordTitle(current) })
-  }, [current, onPlace])
+    if (current) onPlace?.({ address: current.address, title: recordTitle(current) })
+    else onPlace?.(failed ? null : undefined)
+  }, [current, failed, onPlace])
   if (answer.problem) {
     return (
       <div className="details">

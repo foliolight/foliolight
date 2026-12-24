@@ -8,10 +8,13 @@ import {
   STATUSES,
   apart,
   group,
+  inScope,
+  isWithin,
   severityName,
   statusName,
   type CommentStatus,
   type ReviewComment,
+  type Scope,
   type Spot,
 } from './comment-model'
 import { SaveDialog, Choice, type SaveAnswer } from './ExportDialog'
@@ -240,16 +243,20 @@ export function CommentsPanel(props: {
   /** Whether words of the document are kept with comments. */
   excerpts: boolean
   loose: boolean
-  /** Only the comments on the record in front, below it. */
-  only?: boolean
-  onStart: () => void
+  /** A record was chosen, and where it is is still being read. */
+  placing: boolean
+  /** Below a record in the large window. */
+  large?: boolean
+  /** Begin a comment, on the whole document or on what is selected. */
+  onStart: (whole: boolean) => void
   onGo: (address: string) => void
   onSetting: (name: string, value: unknown) => Promise<void>
 }) {
-  const { state, spot, only = false } = props
-  const { session, answer, draft, refused } = state
-  const moving = only ? null : state.moving
-  const { filter: status, setFilter: setStatus } = state
+  const { state, spot, placing, large = false } = props
+  const { session, answer, draft, moving, refused } = state
+  const { filter: status, setFilter: setStatus, setScope } = state
+  // With nothing selected there is no record to list the comments of.
+  const scope = state.scope === 'record' && !spot && !placing ? 'all' : state.scope
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState<ReviewComment | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -290,8 +297,18 @@ export function CommentsPanel(props: {
     state.reload()
   }
   const closed = answer.problem ?? refused
-  const all = group(answer.comments, spot, only ? 'all' : status)
-  const found = only ? { here: all.here, file: [], lost: [] } : all
+  const start = () => props.onStart(scope === 'document')
+  const thing = placing || spot?.view ? 'record' : 'item'
+  const scoped = inScope(answer.comments, spot, scope)
+  const found = group(scoped, spot, status)
+  const listed = found.here.length + found.file.length + found.lost.length
+  const scopes: [Scope, string][] = [
+    ...(spot || placing ? [['record', `This ${thing}`] as [Scope, string]] : []),
+    ['document', 'Whole document'],
+    ['all', 'All'],
+  ]
+  // The numbers are of what would be listed, so they follow the status too.
+  const wanted = answer.comments.filter((c) => status === 'all' || c.status === status)
   const list = (title: string, comments: ReviewComment[]) =>
     comments.length > 0 && (
       <section>
@@ -318,6 +335,8 @@ export function CommentsPanel(props: {
               }
               onMove={() => {
                 state.setMoving(comment)
+                // Selecting its new place does not change the list.
+                setScope('all')
                 setSaid('Select a row in the outline or in a table, then attach the comment there.')
               }}
               onDelete={() => setDeleting(comment)}
@@ -335,7 +354,7 @@ export function CommentsPanel(props: {
           actions={
             refused &&
             !answer.problem && (
-              <button type="button" className="button small" onClick={props.onStart}>
+              <button type="button" className="button small" onClick={start}>
                 Try again
               </button>
             )
@@ -353,23 +372,25 @@ export function CommentsPanel(props: {
           author={props.author}
           authorLocked={props.authorLocked}
           onSetting={props.onSetting}
-          onSaved={() =>
-            setSaid(
-              only && draft.id === null && draft.spot?.address !== spot?.address
-                ? `The comment was saved. It is about ${draft.spot?.title ?? 'the whole document'}, so it is not listed here.`
-                : 'The comment was saved.',
-            )
-          }
+          onSaved={(saved) => {
+            setSaid('The comment was saved.')
+            // A new one is listed, whatever it is about and whatever its status.
+            if (saved.id !== null) return
+            if (status !== saved.status) setStatus('all')
+            if (scope === 'all') return
+            if (!saved.spot) setScope('document')
+            else setScope(spot && isWithin(saved.spot.address, spot.address) ? 'record' : 'all')
+          }}
         />
       ) : (
         <div className="actions">
           {!closed && (
-            <button ref={addButton} type="button" className="button primary" onClick={props.onStart}>
+            <button ref={addButton} type="button" className="button primary" onClick={start}>
               <PlusIcon aria-hidden />
               Add comment
             </button>
           )}
-          {!only && (answer.exists || !props.loose) && (
+          {!large && (answer.exists || !props.loose) && (
             <button type="button" className="button" onClick={() => setExporting(true)}>
               <DownloadSimpleIcon aria-hidden />
               Export…
@@ -410,50 +431,72 @@ export function CommentsPanel(props: {
           }
         >
           <p>{spot ? `Selected now: ${spot.title}` : 'Select a row in the outline or in a table.'}</p>
+          {spot && (
+            <p>{large ? 'For another place, close this window and select it.' : 'For another place, select it first.'}</p>
+          )}
         </Notice>
       )}
       {problem && <FailurePanel title="The comment was not changed" code={problem.code} detail={problem.detail} />}
-      {!only && answer.comments.length > 0 && (
-        <label className="comment-filter">
-          <span>Show</span>
-          <select
-            aria-label="Show comments that are"
-            value={status}
-            onChange={(event) => setStatus(event.target.value as CommentStatus | 'all')}
-          >
-            <option value="all">All comments</option>
-            {STATUSES.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
+      {(answer.comments.length > 0 || !closed) && (
+        <div className="comment-filters">
+          <div className="scope" role="group" aria-label="Show comments on">
+            {scopes.map(([id, name]) => (
+              <button
+                key={id}
+                type="button"
+                className="button small"
+                aria-pressed={scope === id}
+                onClick={() => setScope(id)}
+              >
+                {id === 'record' && placing
+                  ? name
+                  : `${name} (${inScope(wanted, spot, id).length.toLocaleString()})`}
+              </button>
             ))}
-          </select>
-        </label>
+          </div>
+          <label className="comment-filter">
+            <span>Status</span>
+            <select
+              aria-label="Show comments that are"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as CommentStatus | 'all')}
+            >
+              <option value="all">Any</option>
+              {STATUSES.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       )}
       {list(`On ${spot?.title ?? 'this item'}`, found.here)}
-      {list(found.here.length > 0 ? 'Elsewhere in this file' : 'In this file', found.file)}
+      {list(
+        scope === 'document' ? 'On the whole document' : found.here.length > 0 ? 'Elsewhere in this file' : 'In this file',
+        found.file,
+      )}
       {list('Not found in this version', found.lost)}
-      {only && found.here.length === 0 && !answer.problem && !draft && (
-        <p className="quiet">No comments on this record yet.</p>
-      )}
-      {only && all.file.length + all.lost.length > 0 && (
-        <p className="quiet">{`${count(all.file.length + all.lost.length, 'other comment')} on this file. Close this window to see all of them.`}</p>
-      )}
-      {!only && answer.comments.length === 0 && !answer.problem && !draft && (
-        <p className="empty-note">
-          {spot ? `No comments yet. A new one will be about ${spot.title}.` : 'No comments yet.'}
+      {listed === 0 && !answer.problem && !draft && (
+        <p className={large ? 'quiet' : 'empty-note'}>
+          {scope === 'record' && placing
+            ? 'Reading...'
+            : scoped.length > 0
+              ? 'No comments with this status.'
+              : scope === 'record'
+                ? `No comments on this ${thing} yet.`
+                : scope === 'document'
+                  ? 'No comments on the whole document yet.'
+                  : 'No comments yet.'}
         </p>
       )}
-      {!only && answer.comments.length > 0 && found.here.length + found.file.length + found.lost.length === 0 && (
-        <p className="empty-note">No comments with this status.</p>
-      )}
-      {!only && answer.others > 0 && (
+      {!large && answer.others > 0 && (
         <p className="quiet">{`${count(answer.others, 'comment')} in this folder ${answer.others === 1 ? 'is' : 'are'} about other files.`}</p>
       )}
       <p className="quiet">
         {`Comments are kept in the folder ${answer.folder ?? 'of this file'}, in ${answer.file}. Anyone who can read the folder can read them.`}
       </p>
-      <p className={only ? 'quiet' : 'sr-only'} role="status">
+      <p className="sr-only" role="status">
         {said}
       </p>
       {exporting && (

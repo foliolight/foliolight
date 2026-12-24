@@ -76,6 +76,7 @@ for (const theme of ['light', 'dark']) {
         if (!(await comments.isVisible())) await page.getByRole('button', { name: 'Details and comments' }).click()
         await comments.click()
         await page.screenshot({ path: out(`${name}-comments`) })
+        await page.getByRole('group', { name: 'Show comments on' }).getByRole('button', { name: /^All/ }).click()
         await page.getByRole('heading', { name: 'Not found in this version' }).scrollIntoViewIfNeeded()
         await page.screenshot({ path: out(`${name}-comments-lost`) })
         await page.getByRole('button', { name: 'Add comment' }).click()
