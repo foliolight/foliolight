@@ -21,6 +21,14 @@ pub const RULES_FILE: &str = "foliolight-library.yaml";
 pub const API_VERSION: &str = "foliolight/library/v1";
 /// Comments file kept beside documents. Never listed as a document.
 pub const COMMENTS_FILE: &str = ".foliolight-comments.yaml";
+/// A view pack a provider ships with its package. Its files are not documents.
+pub const VIEWS_FOLDER: &str = "foliolight-views";
+
+/// Whether a folder, given by its names, is or is inside a views folder.
+pub fn holds_views<'a>(folders: impl IntoIterator<Item = &'a str>) -> bool {
+    let mut folders = folders.into_iter();
+    folders.any(|f| f.eq_ignore_ascii_case(VIEWS_FOLDER))
+}
 
 const MAX_PATTERN: usize = 512;
 const CANCEL_EVERY: usize = 200;
@@ -510,6 +518,7 @@ pub fn list(
         _ => ListError::Unreadable,
     })?;
     let level = parents.len() + 1;
+    let of_views = holds_views(parents.iter().copied());
     let mut listing = Listing::default();
     for (i, entry) in entries.enumerate() {
         if i.is_multiple_of(CANCEL_EVERY) && progress() == Flow::Stop {
@@ -565,12 +574,15 @@ pub fn list(
             } else {
                 EntryKind::Folder
             }
-        } else if rules.is_primary(&name) {
+        } else if !of_views && rules.is_primary(&name) {
             EntryKind::Document
         } else {
             EntryKind::Attachment
         };
-        let document_type = {
+        let in_views = of_views || (meta.is_dir() && holds_views([name.as_str()]));
+        let document_type = if in_views {
+            None
+        } else {
             let mut inside: Vec<&str> = parents.iter().skip(rules.system_depth).copied().collect();
             if meta.is_dir() && level > rules.system_depth {
                 inside.push(&name);

@@ -115,6 +115,8 @@ impl Service {
             session.draft(view).unwrap_or_default()
         } else if view == PLAIN {
             session.plain().unwrap_or_default()
+        } else if view.starts_with(crate::provided::PREFIX) {
+            self.provided_shelf(session)
         } else {
             self.shelf()
         }

@@ -4,8 +4,11 @@
 //! Packs in folders. Everything in the folder is checked before any of it is
 //! used: names, kinds and sizes of files, their hashes, and who signed them.
 
+use crate::Limits;
+use crate::archive::Archive;
 use crate::condition::Mistake;
 use crate::detect::SchemaSet;
+use crate::library::is_cloud_only;
 use crate::pack::{self, Files, MANIFEST, Pack, Trust};
 use crate::paths::segments;
 use crate::trust::{self, TrustStore, Verdict};
@@ -14,8 +17,8 @@ use semver::{Version, VersionReq};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::File;
-use std::io::Read;
+use std::fs::{File, Metadata};
+use std::io::{Read, Seek};
 use std::path::Path;
 
 pub const SUMS: &str = "SHA256SUMS";
@@ -65,12 +68,14 @@ pub enum Refusal {
     /// The content does not match its hashes or its signature.
     Changed(Vec<Mistake>),
     Invalid(Vec<Mistake>),
+    /// Looking at it would download it, so it was not looked at.
+    Cloud(Vec<Mistake>),
 }
 
 impl Refusal {
     pub fn mistakes(&self) -> &[Mistake] {
         match self {
-            Self::Changed(all) | Self::Invalid(all) => all,
+            Self::Changed(all) | Self::Invalid(all) | Self::Cloud(all) => all,
         }
     }
 }
@@ -102,17 +107,109 @@ fn is_allowed(name: &str) -> bool {
         )
 }
 
+fn unreadable(at: &str) -> Refusal {
+    invalid(at, "This could not be read.")
+}
+
+fn cloud(at: &str) -> Refusal {
+    let message = "This is in the cloud, and reading it would download it.";
+    Refusal::Cloud(vec![mistake(at, message)])
+}
+
+/// Open a file, if it is still the one that was looked at. Someone who can
+/// write to the folder could have put a link in its place since.
+fn open_seen(path: &Path, seen: &Metadata) -> Option<File> {
+    let file = File::open(path).ok()?;
+    let now = file.metadata().ok()?;
+    #[cfg(unix)]
+    let same = {
+        use std::os::unix::fs::MetadataExt;
+        (now.dev(), now.ino()) == (seen.dev(), seen.ino())
+    };
+    #[cfg(not(unix))]
+    let same = now.len() == seen.len();
+    (now.is_file() && same).then_some(file)
+}
+
+/// The files of a pack as they are read, held against the rules for them.
+#[derive(Default)]
+struct Gathering {
+    files: BTreeMap<String, Vec<u8>>,
+    /// Names that differ only in case are one file on Windows.
+    names: BTreeSet<String>,
+    total: u64,
+}
+
+impl Gathering {
+    /// The name in the pack of a file or folder, if it may be there.
+    fn name(&mut self, prefix: &str, file: &str) -> Result<String, Refusal> {
+        let name = format!("{prefix}{file}");
+        if file.starts_with('.') || segments(file).is_err() {
+            return Err(invalid(&name, "This name is not allowed in a pack."));
+        }
+        if !self.names.insert(name.to_lowercase()) {
+            return Err(invalid(&name, "Two files have this name."));
+        }
+        if self.names.len() > MAX_FILES * 2 {
+            return Err(invalid("", "A pack can have at most 200 files."));
+        }
+        Ok(name)
+    }
+
+    fn check_depth(name: &str, depth: usize) -> Result<(), Refusal> {
+        if depth >= MAX_DEPTH {
+            return Err(invalid(name, "Folders can be at most 4 deep."));
+        }
+        Ok(())
+    }
+
+    /// Asked before a file is opened.
+    fn allowed(name: &str) -> Result<(), Refusal> {
+        if !is_allowed(name) {
+            let message = "This kind of file is not allowed in a pack.";
+            return Err(invalid(name, message));
+        }
+        Ok(())
+    }
+
+    fn file(&mut self, name: String, content: impl Read) -> Result<(), Refusal> {
+        let mut bytes = Vec::new();
+        let left = MAX_TOTAL - self.total;
+        content
+            .take(left + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| unreadable(&name))?;
+        if bytes.len() as u64 > left {
+            return Err(invalid("", "A pack can have at most 5 MB."));
+        }
+        self.total += bytes.len() as u64;
+        self.files.insert(name, bytes);
+        if self.files.len() > MAX_FILES {
+            return Err(invalid("", "A pack can have at most 200 files."));
+        }
+        Ok(())
+    }
+}
+
 /// Read every file of a pack folder, or say what does not belong in one.
 pub fn gather(folder: &Path) -> Result<BTreeMap<String, Vec<u8>>, Refusal> {
-    let unreadable = |at: &str| invalid(at, "This could not be read.");
+    gather_with(folder, true)
+}
+
+/// The same, but never a file that reading would download.
+pub fn gather_kept(folder: &Path) -> Result<BTreeMap<String, Vec<u8>>, Refusal> {
+    gather_with(folder, false)
+}
+
+fn gather_with(folder: &Path, download: bool) -> Result<BTreeMap<String, Vec<u8>>, Refusal> {
     let top = folder.symlink_metadata().map_err(|_| unreadable(""))?;
     if !top.is_dir() {
         return Err(invalid("", "A pack is a folder."));
     }
-    let mut files = BTreeMap::new();
-    // Names that differ only in case are one file on Windows.
-    let mut names = BTreeSet::new();
-    let mut total = 0;
+    if !download && is_cloud_only(&top) {
+        return Err(cloud(""));
+    }
+    let mut found = Gathering::default();
     let mut waiting = vec![(folder.to_path_buf(), String::new(), 1)];
     while let Some((path, prefix, depth)) = waiting.pop() {
         for entry in std::fs::read_dir(&path).map_err(|_| unreadable(&prefix))? {
@@ -121,53 +218,59 @@ pub fn gather(folder: &Path) -> Result<BTreeMap<String, Vec<u8>>, Refusal> {
             let Some(file) = raw.to_str() else {
                 return Err(invalid(&prefix, "A file name here is not plain text."));
             };
-            let name = format!("{prefix}{file}");
-            if file.starts_with('.') || segments(file).is_err() {
-                return Err(invalid(&name, "This name is not allowed in a pack."));
-            }
-            if !names.insert(name.to_lowercase()) {
-                return Err(invalid(&name, "Two files have this name."));
-            }
-            if names.len() > MAX_FILES * 2 {
-                return Err(invalid("", "A pack can have at most 200 files."));
-            }
+            let name = found.name(&prefix, file)?;
             let meta = entry
                 .path()
                 .symlink_metadata()
                 .map_err(|_| unreadable(&name))?;
+            // Links, and on Windows junctions, are neither.
+            if !meta.is_dir() && !meta.is_file() {
+                return Err(invalid(&name, "Links are not allowed in a pack."));
+            }
+            // Listing a folder in the cloud can download it too.
+            if !download && is_cloud_only(&meta) {
+                return Err(cloud(&name));
+            }
             if meta.is_dir() {
-                if depth >= MAX_DEPTH {
-                    return Err(invalid(&name, "Folders can be at most 4 deep."));
-                }
+                Gathering::check_depth(&name, depth)?;
                 waiting.push((entry.path(), format!("{name}/"), depth + 1));
                 continue;
             }
-            // Links, and on Windows junctions, are neither.
-            if !meta.is_file() {
-                return Err(invalid(&name, "Links are not allowed in a pack."));
-            }
-            if !is_allowed(&name) {
-                return Err(invalid(
-                    &name,
-                    "This kind of file is not allowed in a pack.",
-                ));
-            }
-            let mut bytes = Vec::new();
-            let left = MAX_TOTAL - total;
-            File::open(entry.path())
-                .and_then(|f| f.take(left + 1).read_to_end(&mut bytes))
-                .map_err(|_| unreadable(&name))?;
-            if bytes.len() as u64 > left {
-                return Err(invalid("", "A pack can have at most 5 MB."));
-            }
-            total += bytes.len() as u64;
-            files.insert(name, bytes);
-            if files.len() > MAX_FILES {
-                return Err(invalid("", "A pack can have at most 200 files."));
-            }
+            Gathering::allowed(&name)?;
+            let content = open_seen(&entry.path(), &meta).ok_or_else(|| unreadable(&name))?;
+            found.file(name, content)?;
         }
     }
-    Ok(files)
+    Ok(found.files)
+}
+
+/// Read every file of a pack folder that is inside a zip archive.
+pub fn gather_archive<R: Read + Seek>(
+    archive: &mut Archive<R>,
+    folder: &str,
+    limits: &Limits,
+) -> Result<BTreeMap<String, Vec<u8>>, Refusal> {
+    if archive.lacks(folder) {
+        let message = "The archive holds something here that a pack may not have: a link, a name that is not safe, or two files with one name.";
+        return Err(invalid("", message));
+    }
+    let mut found = Gathering::default();
+    let mut waiting = vec![(folder.to_owned(), String::new(), 1)];
+    while let Some((path, prefix, depth)) = waiting.pop() {
+        for item in archive.list(&path) {
+            let name = found.name(&prefix, &item.name)?;
+            if item.is_folder {
+                Gathering::check_depth(&name, depth)?;
+                waiting.push((item.path, format!("{name}/"), depth + 1));
+                continue;
+            }
+            Gathering::allowed(&name)?;
+            let content = archive.stream(&item.path, limits);
+            let content = content.map_err(|_| unreadable(&name))?;
+            found.file(name, content)?;
+        }
+    }
+    Ok(found.files)
 }
 
 /// Compare every file with the list of hashes, both ways.
@@ -266,7 +369,16 @@ pub fn check(
     app: &Version,
     others: &[&Value],
 ) -> Result<Checked, Refusal> {
-    let files = gather(folder)?;
+    check_files(gather(folder)?, store, app, others)
+}
+
+/// The same for files that were already read.
+pub fn check_files(
+    files: BTreeMap<String, Vec<u8>>,
+    store: &TrustStore,
+    app: &Version,
+    others: &[&Value],
+) -> Result<Checked, Refusal> {
     let sums = compare(&files)?;
     let borrowed: Files<'_> = files.iter().map(|(n, b)| (n.clone(), &b[..])).collect();
     let mut pack = pack::read(&borrowed, Trust::Unsigned).map_err(Refusal::Invalid)?;

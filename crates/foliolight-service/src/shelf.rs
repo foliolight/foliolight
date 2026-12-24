@@ -61,17 +61,29 @@ pub fn own(data: &Path) -> Vec<(String, Value)> {
     found
 }
 
+/// Every pack from outside that is in use, with the hash that names it.
+pub type Outside = Vec<(String, Pack)>;
+
 /// Every pack in use.
 pub fn packs(settings: &Loaded, data: Option<&Path>) -> Vec<Pack> {
+    beside(settings, &packs::active(settings, data))
+}
+
+/// The packs of the program that are switched on, and these from outside.
+fn beside(settings: &Loaded, outside: &Outside) -> Vec<Pack> {
     let mut packs = bundled();
     packs.retain(|p| settings.config.is_pack_enabled(&p.id));
-    packs.extend(packs::active(settings, data));
+    packs.extend(outside.iter().map(|o| o.1.clone()));
     packs
 }
 
 pub fn build(settings: &Loaded, data: Option<&Path>) -> Shelf {
+    build_with(settings, data, &packs::active(settings, data))
+}
+
+pub fn build_with(settings: &Loaded, data: Option<&Path>, outside: &Outside) -> Shelf {
     let own = data.map(own).unwrap_or_default();
-    Shelf::new(&packs(settings, data), &own)
+    Shelf::new(&beside(settings, outside), &own)
 }
 
 pub fn trust_word(trust: Trust) -> &'static str {

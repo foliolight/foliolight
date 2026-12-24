@@ -21,6 +21,7 @@ mod lookup;
 mod others;
 mod pack_calls;
 pub mod packs;
+mod provided;
 mod review;
 mod seeking;
 mod session;
@@ -65,7 +66,8 @@ struct State {
     /// File types the user agreed to open since the app started.
     agreed: HashSet<String>,
     save_problem: bool,
-    shelf: Option<Arc<Shelf>>,
+    /// Every view in use, and the packs from outside among what made it.
+    shelf: Option<(Arc<Shelf>, Arc<shelf::Outside>)>,
     /// Counts what makes the shelf out of date, also while it is being built.
     shelf_changes: u64,
     /// A pack that was shown and may be installed.

@@ -326,11 +326,23 @@ pub fn suit<'s>(
     file_name: &str,
     document_type: Option<&str>,
 ) -> Answer<(Findings, Vec<&'s Installed>)> {
+    suit_knowing(shelf, document, file_name, document_type, Vec::new())
+}
+
+/// The same, where the file is already known to have these formats.
+fn suit_knowing<'s>(
+    shelf: &'s Shelf,
+    document: &Document,
+    file_name: &str,
+    document_type: Option<&str>,
+    mut known: Vec<String>,
+) -> Answer<(Findings, Vec<&'s Installed>)> {
     let budget = Budget::default();
     let findings = shelf.known.examine(document, &budget)?;
     let root = document.root_fields(&budget)?;
     let declared = document.declared_schema(&root)?;
     let oscal = foliolight_core::oscal::identify(document).ok().flatten();
+    known.extend(structures(&findings));
     let matching = shelf.matching(&Facts {
         document,
         file_name,
@@ -338,7 +350,7 @@ pub fn suit<'s>(
         oscal: oscal.as_ref(),
         root: &root,
         declared: declared.as_deref(),
-        structures: &structures(&findings),
+        structures: &known,
     })?;
     Ok((findings, matching))
 }
@@ -463,26 +475,33 @@ impl Service {
 
     /// Every view in use. Built when first needed and again after a change.
     pub(crate) fn shelf(&self) -> Arc<Shelf> {
+        self.built().0
+    }
+
+    /// The views in use, with the packs from outside that they come from.
+    pub(crate) fn built(&self) -> (Arc<Shelf>, Arc<shelf::Outside>) {
         let ready = || self.state().shelf.clone();
-        if let Some(shelf) = ready() {
-            return shelf;
+        if let Some(built) = ready() {
+            return built;
         }
         // Those who ask meanwhile wait for this one, and do not build their own.
         let _turn = self.shelf_turn.lock();
-        if let Some(shelf) = ready() {
-            return shelf;
+        if let Some(built) = ready() {
+            return built;
         }
         let (settings, changes) = {
             let state = self.state();
             (state.settings.clone(), state.shelf_changes)
         };
         // Not while holding the lock: packs may be on a slow network share.
-        let shelf = Arc::new(shelf::build(&settings, self.folders.readable()));
+        let data = self.folders.readable();
+        let outside = Arc::new(crate::packs::active(&settings, data));
+        let shelf = Arc::new(shelf::build_with(&settings, data, &outside));
         let mut state = self.state();
         if state.shelf_changes == changes {
-            state.shelf = Some(Arc::clone(&shelf));
+            state.shelf = Some((Arc::clone(&shelf), Arc::clone(&outside)));
         }
-        shelf
+        (shelf, outside)
     }
 
     pub(crate) fn view_call(&self, command: &str, args: Value) -> Answer<Value> {
@@ -559,6 +578,7 @@ impl Service {
             _ => None,
         };
         Ok(json!({
+            "provided": self.describe_provided(session, &document, name, document_type, &findings)?,
             "check": check,
             "recognition": describe_findings(&shelf, &findings),
             "matching": matching.iter().map(|v| &v.view.id).collect::<Vec<_>>(),
@@ -570,6 +590,44 @@ impl Service {
             // An archive is a file, so it is no folder either.
             "canBind": !session.library.starts_with(LOOSE) && session.location.inside.is_none(),
         }))
+    }
+
+    /// The pack that came with the file: its views made for this file, or why
+    /// they are not offered.
+    fn describe_provided(
+        &self,
+        session: &Session,
+        document: &Document,
+        name: &str,
+        document_type: Option<&str>,
+        known: &Findings,
+    ) -> Answer<Value> {
+        let Some(found) = self.provided(session) else {
+            return Ok(Value::Null);
+        };
+        Ok(match &found.pack {
+            Err((reason, detail)) => {
+                json!({"folder": found.folder, "refused": reason, "detail": detail})
+            }
+            Ok(pack) => {
+                // A view may be for a format that the app or a pack describes.
+                let known = structures(known);
+                let (_, matching) =
+                    suit_knowing(&pack.shelf, document, name, document_type, known)?;
+                let views: Vec<Value> = matching.into_iter().map(describe_view).collect();
+                if views.is_empty() {
+                    return Ok(Value::Null);
+                }
+                json!({
+                    "folder": found.folder,
+                    "name": pack.name,
+                    "publisher": pack.publisher,
+                    "namespace": pack.namespace,
+                    "trust": pack.trust,
+                    "views": views,
+                })
+            }
+        })
     }
 
     /// Remember a view for the folder of this file, in the app only.

@@ -101,6 +101,17 @@ Rules:
 - Installation copies the pack after validation and hash verification. Exactly the bytes that were checked are written, and if the pack changed after the user was shown it, nothing is. It never runs anything.
 - Every pack is checked again each time the views are loaded. One that was changed stops being used and is listed with the reason.
 
+## 5A. Packs that come with a package
+
+A provider can ship one pack inside its package, in a folder named `foliolight-views`. The guide for making one is [provider-views](../community/provider-views.md).
+
+- **Where it is looked for.** In the folder of the opened file, then in each folder above it up to the folder of the system (for a file opened on its own, only its folder). For a file in a zip archive, first inside the archive, from the folder of the file to the top. The first `foliolight-views` found is the only one used, also when it is a link or holds something a pack may not have: then it is refused, and no other is looked for. Capitals in the name do not matter in a zip, or on Windows and macOS.
+- **Offered, not applied.** The views that match the file are offered as **Suggested by the provider**, and used only when the reviewer chooses one, for that file. A folder cannot be bound to one, and the view builder does not change one. To keep the views, the reviewer installs the pack (Section 5), for which a zip is extracted first.
+- **The same checks** as every pack: files, names, limits, hashes, signature, revoked keys, and `allowUnsignedPacks: false`. It is also refused when it defines what a pack in use or a bundled pack defines, and when it has the id of an installed pack and neither a trusted signature nor an approval, because anyone can give a pack any id. A refused pack is not offered, and the reason is shown with the place of the first mistake. A pack already installed, byte for byte, is not offered again.
+- A view from a package has its own id, which starts with `provider:` and part of the hash of the pack, so it is never taken for an installed view, or for an earlier state of the same pack.
+- Files and folders that reading would download from the cloud are not read, and the pack is refused with that reason. A zip in the cloud is not opened to look, and then no pack is looked for elsewhere.
+- The files of a `foliolight-views` folder are listed as attachments, not as documents.
+
 ## 6. Trust model
 
 | Trust level | Meaning | UI treatment |

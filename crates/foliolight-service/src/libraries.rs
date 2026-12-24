@@ -184,10 +184,15 @@ fn list_archive(place: &Place, relative: &str, location: &Location) -> Answer<Va
         if item.is_folder {
             types.push(&item.name);
         }
-        let document_type = place.rules.document_type(&types);
+        let in_views = library::holds_views(types.iter().copied());
+        let document_type = (!in_views).then(|| place.rules.document_type(&types));
+        let document_type = document_type.flatten();
         let kind = if item.is_folder {
             EntryKind::Folder
-        } else if place.rules.is_primary(&item.name) && !item.name.to_lowercase().ends_with(".gz") {
+        } else if !library::holds_views(relative.split('/'))
+            && place.rules.is_primary(&item.name)
+            && !item.name.to_lowercase().ends_with(".gz")
+        {
             EntryKind::Document
         } else {
             EntryKind::Attachment

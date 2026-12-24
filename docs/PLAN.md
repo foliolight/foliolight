@@ -534,10 +534,10 @@ Not built as of 2026-12-23:
 - Release provenance attestation, which depends on a build service.
 - Everything that needs people: the moderated sessions and builder tests, screen reader walkthroughs, Windows 10 and Server testing, code signing, the external security review, the conformance report, and tagging 1.0.
 
-Added after the owner's first use on a Mac, 2026-12-23, in this order. The first is built, and the others are not yet:
+Added after the owner's first use on a Mac, 2026-12-23, in this order. The first two are built, and the third is not yet:
 
 1. **Search stays in the Document tab.** *Built 2026-12-24.* A result found from Document used to open Outline. Now Document stays open and moves to the section, row or value that holds the result, on whichever page it is. When the view does not show that part of the file, Foliolight says so and offers **Show in outline**. Outline and Source keep working as they do now. Done when browser tests cover a result in a field, in a table row beyond the first page, in a row hidden by a filter, on another page of the view, and in a field the view does not show.
-2. **Views from providers.** Three parts:
+2. **Views from providers.** *Built 2026-12-24.* Three parts:
    - *Views in the package.* A provider can ship a view pack inside its package, at a documented place. Foliolight finds it and offers its views as "Suggested by the provider". They are never applied without the user's choice, because anyone who can write to the folder could have put them there. The pack rules stay as they are: no code, the same limits, hashes and signatures, revoked keys, and an administrator's `allowUnsignedPacks: false`.
    - *A provider guide written for AI agents.* Steps in order, exact commands, a template to copy, and `foliolight-cli pack validate` as the test of success. It tells the agent to work from made-up samples and never to include package data.
    - *Contributing views by pull request.* A folder for provider packs that ship with later releases, a pull request checklist, and checks in `scripts/check` for the format, made-up samples, license and namespace. Being listed means "follows the format", not "endorsed". Taking pull requests needs a public repository and maintainers to review them.

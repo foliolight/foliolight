@@ -1,0 +1,23 @@
+{
+  "scanReport": {
+    "scanner": "Example Scanner",
+    "scope": "The invented payroll service",
+    "scannedOn": "2026-11-20",
+    "findings": [
+      {
+        "id": "F-1",
+        "title": "Old library in the upload service",
+        "severity": "high",
+        "status": "open",
+        "remediation": "Move to the current release."
+      },
+      {
+        "id": "F-2",
+        "title": "Verbose error page",
+        "severity": "low",
+        "status": "fixed",
+        "remediation": "Show a short message and log the rest."
+      }
+    ]
+  }
+}

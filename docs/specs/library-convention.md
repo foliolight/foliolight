@@ -51,6 +51,8 @@ ASSUMPTION A-14: `SAP` is included in the default scaffold alongside the owner's
 
 Folders under a CSP that match no rule are marked **Type not known**, with their files still listed, so nothing is hidden. `library verify` reports them as unmapped.
 
+A folder named `foliolight-views` holds the [views a provider ships with its package](schema-pack.md#5a-packs-that-come-with-a-package). It is marked **Provider's views**, and the files in it are attachments, not documents: they are not checked when a new system is reviewed, and have no versions.
+
 ## 4. Mapping rules
 
 Mapping rules let agencies keep their existing layout. Rules come from two places, merged in this order (later wins on conflicts):

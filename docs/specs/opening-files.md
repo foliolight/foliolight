@@ -53,6 +53,8 @@ When a file is opened in a document-type folder that has no view yet:
    "Use this view for this folder" saves a binding for the folder (Section 6) so every file in it opens the same way.
 3. **Build.** If nothing matches, the file opens in Outline with a quiet notice that offers **Build a view**. The builder never opens by itself, because most people who open a file want to read it. "Build a view", or "Build my own view" in a suggestion, opens the [view builder](ui.md#5-schema-builder) with a draft inferred from the file, already showing a preview. The reviewer can save it for this folder.
 
+When the package ships views of its own ([packs that come with a package](schema-pack.md#5a-packs-that-come-with-a-package)), a notice also offers those made for the file, above the other suggestion: **Suggested by the provider**, with what the pack calls itself and its publisher, whether anything vouches for that, and **Use this view**. Nothing changes until it is chosen. A pack that cannot be offered is named with the reason.
+
 ## 3A. Reviewing a new system's files
 
 When a system folder is seen for the first time, Foliolight checks its files against the formats it knows and offers one screen, **Review files**. The first library added does this for each system in it.

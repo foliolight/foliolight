@@ -127,7 +127,7 @@ fn fail(outcome: &mut Outcome, failure: &Failure, at: &str) {
 fn refuse(outcome: &mut Outcome, refusal: &Refusal, at: &str) {
     let (exit, name) = match refusal {
         Refusal::Changed(_) => (code::MISMATCH, "PACK_CHANGED"),
-        Refusal::Invalid(_) => (code::INVALID, "INVALID_PACK"),
+        Refusal::Invalid(_) | Refusal::Cloud(_) => (code::INVALID, "INVALID_PACK"),
     };
     for mistake in refusal.mistakes() {
         let place = if mistake.at.is_empty() {

@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  # The same publisher as the pack.
+  id: example-provider/scan-report
+  name: Example scan report
+  version: 1.0.0
+  description: What was scanned, and what was found.
+  license: Apache-2.0
+# Which files this view is for. It must match your files and no others.
+match:
+  formats: [json]
+  all:
+    - rootKey: scanReport
+display:
+  summary:
+    - { path: /scanReport/scannedOn, label: Scanned on, format: date }
+sections:
+  - id: scan
+    label: Scan
+    source: /scanReport
+    layout: fields
+    fields:
+      - { path: scanner, label: Scanner }
+      - { path: scope, label: Scope }
+  - id: findings
+    label: Findings
+    source: /scanReport/findings/*
+    layout: table
+    rowKey: id
+    columns:
+      - { path: id, label: Finding, width: narrow }
+      - { path: title, label: Title }
+      - path: severity
+        label: Severity
+        format: badge
+        badges: { high: danger, medium: warning, low: neutral }
+      - { path: status, label: Status }
+    filters:
+      - { column: Severity, type: enum }
+      - { column: Status, type: enum }
+    detail:
+      layout: fields
+      fields:
+        - { path: title, label: Title }
+        - { path: remediation, label: Remediation }

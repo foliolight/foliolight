@@ -60,10 +60,16 @@ function about(entry: Entry): string {
   return entry.inArchive ? size : `${size}, ${day(entry.version?.date ?? entry.modified)}`
 }
 
+/** A provider's views, or a folder among them. */
+function ofViews(entry: Entry): boolean {
+  return entry.kind === 'folder' && entry.path.toLowerCase().split('/').includes('foliolight-views')
+}
+
 /** One line about the selected row. */
 function footText(entry: Entry): string {
   if (entry.kind === 'archive') return `Archive, ${about(entry)}`
   if (!isFolder(entry)) return about(entry)
+  if (ofViews(entry)) return "Provider's views"
   if (entry.typeLabel) return entry.typeLabel
   if (entry.kind === 'system') return 'System folder'
   return entry.inArchive ? 'Folder in an archive' : 'Folder of a type Foliolight does not know'
@@ -75,6 +81,8 @@ function EntryRow({ entry }: { entry: Entry }) {
   if (entry.kind === 'link') notes.push('Link, not followed')
   else if (entry.cloudOnly) notes.push('In the cloud')
   else if (entry.tooLarge) notes.push('Over the size limit')
+  // A provider's views are not a type of document.
+  else if (ofViews(entry)) notes.push("Provider's views")
   else if (entry.kind === 'folder' && !entry.type && !entry.inArchive) notes.push('Type not known')
   else if (entry.kind === 'folder' && entry.typeLabel && entry.type !== entry.name) {
     notes.push(entry.type ?? '')
@@ -267,7 +275,7 @@ export function LibraryPanel(props: {
         run: () => void change('pin', { path: entry.path, pinned }),
       })
     }
-    if (entry.kind === 'folder' && !entry.inArchive) {
+    if (entry.kind === 'folder' && !entry.inArchive && !ofViews(entry)) {
       items.push({ label: 'Set what this folder holds...', run: () => setMapping(entry) })
     }
     items.push(

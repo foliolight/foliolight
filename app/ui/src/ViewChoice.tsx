@@ -5,7 +5,7 @@ import { useId, useState } from 'react'
 import { ListChecksIcon } from './icons'
 import { Dialog, Notice, Status } from './parts'
 import { useAnswer } from './useAnswer'
-import type { Check, Fit, Recognition, ViewsAnswer } from './view-types'
+import type { Check, Fit, Provided, Recognition, ViewsAnswer } from './view-types'
 import { differenceText } from './words'
 
 const option = (v: { id: string; name: string }) => (
@@ -18,6 +18,8 @@ const option = (v: { id: string; name: string }) => (
 export function ViewSelect(props: {
   views: ViewsAnswer
   active: string | null
+  /** The view shown is from the package, and nothing vouches for it. */
+  unsigned: boolean
   onChoose: (view: string | null) => void
   onBind: (view: string | null) => void
   /** Build a view, or change the one shown. Null while the file is read. */
@@ -27,16 +29,21 @@ export function ViewSelect(props: {
   const id = useId()
   const matching = views.all.filter((v) => views.matching.includes(v.id))
   const others = views.all.filter((v) => !views.matching.includes(v.id))
+  const provided = views.provided?.views ?? []
+  // A view from a package cannot be kept for a folder or changed: install it first.
+  const theirs = active?.startsWith('provider:') ?? false
   return (
     <div className="view-choice">
       <label htmlFor={id}>View</label>
       <select id={id} value={active ?? ''} onChange={(event) => props.onChoose(event.target.value || null)}>
         <option value="">None</option>
         {views.plain && <option value={views.plain}>Plain table</option>}
+        {provided.length > 0 && <optgroup label="Suggested by the provider">{provided.map(option)}</optgroup>}
         {matching.length > 0 && <optgroup label="Made for this kind of file">{matching.map(option)}</optgroup>}
         <optgroup label={matching.length > 0 ? 'Other views' : 'Views'}>{others.map(option)}</optgroup>
       </select>
-      {views.canBind && active !== null && active !== views.plain && active !== views.bound?.view && (
+      {props.unsigned && <Status tone="warning">From the package, not signed</Status>}
+      {views.canBind && !theirs && active !== null && active !== views.plain && active !== views.bound?.view && (
         <button type="button" className="button small" onClick={() => props.onBind(active)}>
           Use for this folder
         </button>
@@ -48,7 +55,7 @@ export function ViewSelect(props: {
       )}
       {props.onBuild && (
         <button type="button" className="button small" onClick={props.onBuild}>
-          {active === null || active === views.plain ? 'Build a view' : 'Change this view'}
+          {active === null || active === views.plain || theirs ? 'Build a view' : 'Change this view'}
         </button>
       )}
     </div>
@@ -106,6 +113,59 @@ export function Suggestion(props: {
   )
 }
 
+const VOUCHED: Record<string, string> = {
+  signed: 'It is signed with a key you trust for',
+  pinned: 'This exact pack was approved. It names itself',
+}
+
+/** What came with the package. Nothing changes until someone agrees. */
+export function ProvidedNotice(props: {
+  provided: Provided
+  onUse: (view: string) => void
+  onDismiss: () => void
+}) {
+  const { provided } = props
+  if (provided.refused !== undefined) {
+    return (
+      <Notice tone="warning" title="The provider's views are not offered" onDismiss={props.onDismiss}>
+        <p>{`${provided.refused} The pack is in ${provided.folder}.`}</p>
+        {provided.detail && <p className="path">{provided.detail}</p>}
+      </Notice>
+    )
+  }
+  const { views, trust } = provided
+  const first = views[0]
+  if (!first) return null
+  return (
+    <Notice
+      tone="info"
+      title={views.length === 1 ? `Suggested by the provider: ${first.name}` : 'Views suggested by the provider'}
+      onDismiss={props.onDismiss}
+      actions={views.slice(0, 3).map((v) => (
+        <button key={v.id} type="button" className="button" onClick={() => props.onUse(v.id)}>
+          {views.length === 1 ? 'Use this view' : `Use ${v.name}`}
+        </button>
+      ))}
+    >
+      <p>
+        {trust === 'signed'
+          ? `This package comes with ${provided.name}, from ${provided.publisher}.`
+          : `This package comes with a view pack calling itself ${provided.name}, by ${provided.publisher}.`}
+      </p>
+      <p>
+        {VOUCHED[trust]
+          ? `${VOUCHED[trust]} ${provided.namespace}.`
+          : 'Nothing vouches for it: anyone who can change the package could have made it.'}
+      </p>
+      <p>
+        {/\.zip\//i.test(provided.folder)
+          ? 'To keep its views for other files, extract the archive, then install the pack in Settings, under View packs.'
+          : 'To keep its views for other files, install the pack in Settings, under View packs.'}
+      </p>
+    </Notice>
+  )
+}
+
 export function Differences({ recognition }: { recognition: Recognition }) {
   const differences = recognition.formats[0]?.differences ?? []
   const texts = [
@@ -134,7 +194,7 @@ export function FitNotice(props: {
   dismissed: string[]
   onAdd: (() => void) | null
   onLater: () => void
-  onNever: () => void
+  onNever: (() => void) | null
 }) {
   const { fit } = props
   const fresh = fit.new.filter((f) => !props.dismissed.includes(f.name))
@@ -153,7 +213,7 @@ export function FitNotice(props: {
           <button type="button" className="button small" onClick={props.onLater}>
             Not now
           </button>
-          {fresh.length > 0 && (
+          {fresh.length > 0 && props.onNever && (
             <button type="button" className="button small" onClick={props.onNever}>
               Don't show again for these fields
             </button>

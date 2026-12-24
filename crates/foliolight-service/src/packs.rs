@@ -5,13 +5,15 @@
 //! Every one is checked again each time the views are loaded.
 
 use crate::failure::{Answer, Failure};
-use crate::shelf;
+use crate::shelf::{self, Outside};
 use crate::tables::now;
 use foliolight_core::condition::Mistake;
 use foliolight_core::config::{Loaded, write_whole};
 use foliolight_core::dates::to_iso;
 use foliolight_core::pack::{MANIFEST, Pack, Trust};
-use foliolight_core::pack_folder::{Checked, Reason, Refusal, SIGNATURE, check, gather};
+use foliolight_core::pack_folder::{
+    Checked, Reason, Refusal, SIGNATURE, check, check_files, gather,
+};
 use foliolight_core::paths::segments;
 use foliolight_core::trust::{self, Key, KeyStatus, Pinned, TrustStore, key_id};
 use foliolight_core::view::is_id;
@@ -124,7 +126,7 @@ fn places(settings: &Loaded, data: Option<&Path>) -> Vec<(PathBuf, bool)> {
     found
 }
 
-fn views_of(packs: &[Pack]) -> Vec<&Value> {
+pub(crate) fn views_of(packs: &[Pack]) -> Vec<&Value> {
     packs.iter().flat_map(Pack::views).collect()
 }
 
@@ -244,12 +246,81 @@ fn clash(pack: &Pack, others: &[Pack]) -> Option<String> {
     None
 }
 
+/// What to do with a pack a provider shipped with its package.
+pub enum Offer {
+    /// It may be chosen. `beside` holds the other packs in use.
+    Ready(Box<Checked>, Vec<Pack>),
+    /// This very pack is in use already, so there is nothing to offer.
+    InUse,
+    /// Why it cannot be chosen, and what is wrong where.
+    Refused(String, Option<String>),
+}
+
+/// The rules for a pack in a shared folder, except that an unsigned one may be
+/// chosen, because nothing uses it until someone does.
+pub fn offer(
+    files: Result<BTreeMap<String, Vec<u8>>, Refusal>,
+    settings: &Loaded,
+    data: Option<&Path>,
+    installed: &Outside,
+) -> Offer {
+    let refused = |reason: &str| Offer::Refused(reason.to_owned(), None);
+    let Ok(store) = trusted(settings, data) else {
+        return refused("The list of trusted keys has mistakes, so no pack is used.");
+    };
+    let mut beside = in_use(settings);
+    let others = views_of(&beside);
+    let checked = match files.and_then(|f| check_files(f, &store, &app_version(), &others)) {
+        Ok(checked) => checked,
+        Err(refusal) => {
+            let reason = match refusal {
+                Refusal::Changed(_) => "Its files were changed after its publisher listed them.",
+                Refusal::Invalid(_) => "It has mistakes.",
+                Refusal::Cloud(_) => "It is in the cloud, and was not downloaded to look at it.",
+            };
+            let first = refusal.mistakes().first();
+            let detail = first.map(|m| {
+                let at = if m.at.is_empty() { "" } else { ": " };
+                format!("{}{at}{}", m.at, m.message)
+            });
+            return Offer::Refused(reason.to_owned(), detail);
+        }
+    };
+    if checked.reason == Reason::RevokedKey {
+        return refused("It is signed with a key that is no longer trusted.");
+    }
+    if checked.pack.trust == Trust::Unsigned && !settings.trust.allow_unsigned {
+        return refused("Your organization allows only signed or approved packs.");
+    }
+    if installed.iter().any(|(sums, _)| *sums == checked.sums) {
+        return Offer::InUse;
+    }
+    // A pack switched off still keeps its names.
+    let mut taken = shelf::bundled();
+    for (_, pack) in installed {
+        if pack.id != checked.pack.id {
+            beside.push(pack.clone());
+            taken.push(pack.clone());
+        } else if checked.pack.trust == Trust::Unsigned {
+            // Anyone can give a pack any name. Only a key or an approval
+            // shows that it comes from the same hand.
+            return refused(
+                "A pack with the same name is installed, and nothing vouches that this one is from the same publisher.",
+            );
+        }
+    }
+    match clash(&checked.pack, &taken) {
+        Some(problem) => Offer::Refused(problem, None),
+        None => Offer::Ready(Box::new(checked), beside),
+    }
+}
+
 /// The packs to use, beside the ones in the program.
-pub fn active(settings: &Loaded, data: Option<&Path>) -> Vec<Pack> {
+pub fn active(settings: &Loaded, data: Option<&Path>) -> Outside {
     let found = find(settings, data).into_iter().filter(|f| f.active);
     found
         .filter_map(|f| f.result.ok())
-        .map(|c| c.pack)
+        .map(|c| (c.sums, c.pack))
         .collect()
 }
 
@@ -294,7 +365,7 @@ pub fn mistakes(refusal: &Refusal) -> Value {
 fn refused(refusal: &Refusal) -> Failure {
     let code = match refusal {
         Refusal::Changed(_) => "pack-changed",
-        Refusal::Invalid(_) => "pack-invalid",
+        Refusal::Invalid(_) | Refusal::Cloud(_) => "pack-invalid",
     };
     let first = refusal.mistakes().first();
     let detail = first.map(|m| format!("{}: {}", m.at, m.message));
@@ -346,7 +417,7 @@ pub fn install(
         }
     }
     let mut others = shelf::bundled();
-    others.extend(active(settings, data));
+    others.extend(active(settings, data).into_iter().map(|o| o.1));
     if let Some(problem) = clash(pack, &others) {
         return Err(Failure::with("pack-clash", problem));
     }

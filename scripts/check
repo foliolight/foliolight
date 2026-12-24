@@ -44,6 +44,9 @@ step "OSCAL views match their source" python3 tools/make-oscal-views.py --check
 step "fixtures match their generator" python3 fixtures/generator/generate.py --check
 step "expected counts match the fixtures" python3 fixtures/generator/count.py --check
 step "fixture data scan" python3 scripts/check-fixtures
+# Provider packs hold made-up samples only. Their format is checked by the tests.
+step "provider template data scan" python3 scripts/check-fixtures packs/template
+step "provider pack data scan" python3 scripts/check-fixtures packs/providers
 step "color contrast" python3 tools/check-contrast.py
 step "what ships" python3 scripts/check-bundle
 

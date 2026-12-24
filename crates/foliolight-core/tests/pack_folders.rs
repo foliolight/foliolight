@@ -108,6 +108,7 @@ fn refused(folder: &Path) -> String {
     let kind = match &refusal {
         Refusal::Changed(_) => "changed",
         Refusal::Invalid(_) => "invalid",
+        Refusal::Cloud(_) => "cloud",
     };
     let first = &refusal.mistakes()[0];
     format!("{kind} {}: {}", first.at, first.message)

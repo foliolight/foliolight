@@ -7,7 +7,7 @@
 use crate::Limits;
 use crate::open::{Capped, far};
 use crate::paths::segments;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -123,6 +123,10 @@ pub struct Archive<R: Read + Seek> {
     /// Files left out: names that are not safe, links, and second files with
     /// a name that was already there.
     pub left_out: u64,
+    /// The names of those, as far as they are known.
+    dropped: Vec<String>,
+    /// Some entries have the very same name, and only one can be seen.
+    repeated: bool,
 }
 
 fn number(bytes: &[u8], at: usize, size: usize) -> Option<u64> {
@@ -235,6 +239,8 @@ impl<R: Read + Seek> Archive<R> {
         }
         // The same raw name twice is already gone from this list.
         let mut left_out = stated.saturating_sub(zip.len() as u64);
+        let repeated = left_out > 0;
+        let mut dropped = Vec::new();
         let mut files = BTreeMap::new();
         for index in 0..zip.len() {
             let file = zip.by_index_data(index)?;
@@ -249,6 +255,7 @@ impl<R: Read + Seek> Archive<R> {
             let size = file.size();
             if segments(&name).is_err() || file.is_symlink() || files.contains_key(&name) {
                 left_out += 1;
+                dropped.push(name);
                 continue;
             }
             files.insert(name, Inside { index, size });
@@ -259,7 +266,35 @@ impl<R: Read + Seek> Archive<R> {
             meter: left,
             files,
             left_out,
+            dropped,
+            repeated,
         })
+    }
+
+    /// What is called `name` in one folder, whatever its capitals, as written.
+    /// Entries that were left out count too.
+    pub fn called(&self, folder: &str, name: &str) -> BTreeSet<String> {
+        let shown = self.list(folder).into_iter().map(|i| i.name);
+        let left_out = self.dropped.iter().filter_map(|path| {
+            let rest = path.strip_prefix(folder)?;
+            let rest = if folder.is_empty() {
+                rest
+            } else {
+                rest.strip_prefix('/')?
+            };
+            rest.split('/').next().map(str::to_owned)
+        });
+        let all = shown.chain(left_out);
+        all.filter(|n| n.eq_ignore_ascii_case(name)).collect()
+    }
+
+    /// Whether some of what the archive holds in a folder cannot be seen.
+    pub fn lacks(&self, folder: &str) -> bool {
+        let under = |path: &String| {
+            let rest = path.strip_prefix(folder);
+            rest.is_some_and(|r| r.is_empty() || r.starts_with('/'))
+        };
+        self.repeated || self.dropped.iter().any(under)
     }
 
     /// The files and folders in one folder. `folder` is empty for the top.

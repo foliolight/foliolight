@@ -20,7 +20,7 @@ import { useAnswer } from './useAnswer'
 import type { Seek } from './useSeek'
 import type { Opened } from './useSession'
 import type { ViewAnswer, ViewsAnswer } from './view-types'
-import { FitNotice, StructureCheck, Suggestion, ViewSelect } from './ViewChoice'
+import { FitNotice, ProvidedNotice, StructureCheck, Suggestion, ViewSelect } from './ViewChoice'
 import { fileSize, noticeText } from './words'
 
 export type Tab = 'document' | 'outline' | 'source'
@@ -119,8 +119,14 @@ export function Viewer(props: {
   useEffect(() => onLeft({ picked }), [onLeft, picked])
   const [later, setLater] = useState<string[]>([])
   const [bindProblem, setBindProblem] = useState<Problem | null>(null)
-  const views = useAnswer<ViewsAnswer>('views', readable && session !== null ? { session, again, viewsAt } : null)
+  // An answer about another file is no answer about this one.
+  const views = useAnswer<ViewsAnswer>(
+    'views',
+    readable && session !== null ? { session, again, viewsAt } : null,
+    session,
+  )
   const bound = views.value?.bound ?? null
+  const provided = views.value?.provided ?? null
   const plain = views.value?.plain ?? null
   const usual = bound?.installed ? bound.view : plain
   const wanted = picked === undefined ? usual : picked
@@ -129,10 +135,24 @@ export function Viewer(props: {
     readable && session !== null && wanted ? { session, view: wanted, again, viewsAt } : null,
   )
   const view = wanted && answer.value?.about.id === wanted ? answer.value : null
+  // Without a view to ask for, what was last said about one no longer matters.
+  const viewProblem = wanted ? answer.problem : null
+
+  // A view from a package can go away: its pack was installed, changed or
+  // removed. Then the installed one takes its place, or the folder's choice.
+  useEffect(() => {
+    if (!picked?.startsWith('provider:') || !views.value || views.old) return
+    if (views.value.provided?.views?.some((v) => v.id === picked)) return
+    const installed = picked.slice(picked.indexOf(':', 'provider:'.length) + 1)
+    setPicked(views.value.all.some((v) => v.id === installed) ? installed : undefined)
+  }, [picked, views.value, views.old])
   // A folder's view that does not fit is not forced on a file.
   const misfit = picked === undefined && view?.fit.outcome === 'does-not-fit' ? view : null
   const active = misfit ? null : view
-  const settling = !views.problem && (!views.value || (!!wanted && !view && !answer.problem))
+  const settling = !views.problem && (!views.value || (!!wanted && !view && !viewProblem))
+  // The plain table and a view from the package cannot be changed, only replaced.
+  const theirs = active?.about.id.startsWith('provider:') ?? false
+  const changeable = active && active.about.id !== plain && !theirs ? active.about.id : null
   // A workbook is not text, so it has no source to show.
   const hasSource = status?.format !== 'XLSX'
   const hasDocument = !!active || settling
@@ -353,9 +373,10 @@ export function Viewer(props: {
           <ViewSelect
             views={views.value}
             active={active?.about.id ?? null}
+            unsigned={theirs && active?.about.trust === 'unsigned'}
             onChoose={choose}
             onBind={(v) => void bind(v)}
-            onBuild={canBuild ? () => build(active && active.about.id !== plain ? active.about.id : null) : null}
+            onBuild={canBuild ? () => build(changeable) : null}
           />
           {format && status?.finished && (
             <StructureCheck
@@ -481,6 +502,12 @@ export function Viewer(props: {
             {status.notices.length > 5 && <p>There are more like these.</p>}
           </Notice>
         )}
+        {readable &&
+          provided &&
+          !later.includes('provided') &&
+          (provided.refused !== undefined || (!bound && picked === undefined)) && (
+            <ProvidedNotice provided={provided} onUse={choose} onDismiss={() => notNow('provided')} />
+          )}
         {readable && views.value && (!wanted || wanted === plain) && picked === undefined && !later.includes('suggestion') && (
           <Suggestion
             views={views.value}
@@ -494,6 +521,7 @@ export function Viewer(props: {
           !plain &&
           picked === undefined &&
           views.value?.matching.length === 0 &&
+          !provided?.views &&
           !later.includes('build') && (
             <Notice
               tone="neutral"
@@ -553,20 +581,25 @@ export function Viewer(props: {
             dismissed={dismissedFields
               .filter((d) => d.startsWith(`${active.about.id}#`))
               .map((d) => d.slice(active.about.id.length + 1))}
-            onAdd={canBuild && active.about.id !== plain ? () => build(active.about.id, true) : null}
+            onAdd={canBuild && changeable ? () => build(changeable, true) : null}
             onLater={() => notNow('fit')}
-            onNever={() =>
-              props.onSetting('openChecks.dismissedFields', [
-                ...new Set([...dismissedFields, ...active.fit.new.map((f) => `${active.about.id}#${f.name}`)]),
-              ])
+            // A view from a package lasts as long as its pack, so nothing is
+            // kept about it.
+            onNever={
+              theirs
+                ? null
+                : () =>
+                    props.onSetting('openChecks.dismissedFields', [
+                      ...new Set([...dismissedFields, ...active.fit.new.map((f) => `${active.about.id}#${f.name}`)]),
+                    ])
             }
           />
         )}
-        {(bindProblem ?? answer.problem) && (
+        {(bindProblem ?? viewProblem) && (
           <FailurePanel
             title={bindProblem ? 'Could not save this choice' : 'Cannot use this view'}
-            code={(bindProblem ?? answer.problem)?.code ?? ''}
-            detail={(bindProblem ?? answer.problem)?.detail}
+            code={(bindProblem ?? viewProblem)?.code ?? ''}
+            detail={(bindProblem ?? viewProblem)?.detail}
           />
         )}
         {status && (phase === 'indexing' || phase === 'opening') && (

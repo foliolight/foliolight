@@ -244,6 +244,12 @@ pub struct Shelf {
 impl Shelf {
     /// `own` holds the user's views, with the name of the file of each.
     pub fn new(packs: &[Pack], own: &[(String, Value)]) -> Self {
+        Self::building_on(packs, own, &[])
+    }
+
+    /// The same, where `others` are views that these may extend and that are
+    /// not to be on the shelf themselves.
+    pub fn building_on(packs: &[Pack], own: &[(String, Value)], others: &[&Value]) -> Self {
         let mut schemas = SchemaSet::default();
         for schema in packs.iter().flat_map(|p| &p.schemas) {
             schemas.add(schema.clone());
@@ -278,9 +284,10 @@ impl Shelf {
         let mine = own.iter().map(|(file, value)| (file, value, None));
         let all: Vec<_> = from_packs.chain(mine).collect();
         let mut views = Vec::new();
+        let base = all.iter().map(|a| a.1).chain(others.iter().copied());
+        let base: Vec<&Value> = base.collect();
         for (file, value, pack) in &all {
-            let others: Vec<&Value> = all.iter().map(|a| a.1).collect();
-            let whole = view::whole(value, &others);
+            let whole = view::whole(value, &base);
             let (view, mistakes) = match whole {
                 Ok(whole) => {
                     let (view, report) = view::parse(&whole);

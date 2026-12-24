@@ -58,6 +58,8 @@ Changes to parsers, the external launcher, the updater, config and policy handli
 
 View schemas and schema packs are data, not code, and are a great way to contribute without programming. See the [view schema spec](docs/specs/view-schema.md) and the [schema pack spec](docs/specs/schema-pack.md).
 
+Providers can ship views inside their packages, and can offer a pack to the project: see the [guide for providers](docs/community/provider-views.md), written for AI agents, and [packs/providers](packs/providers/README.md).
+
 ## Writing style for docs
 
 - Plain language, short sentences.

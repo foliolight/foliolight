@@ -139,7 +139,25 @@ export interface Recognition {
   issues: Issue[]
 }
 
+/**
+ * The view pack a provider shipped with the package: its views made for this
+ * file, or why they are not offered.
+ */
+export type Provided =
+  | {
+      folder: string
+      name: string
+      publisher: string
+      /** The name a key is trusted for. */
+      namespace: string
+      trust: string
+      views: ViewAbout[]
+      refused?: undefined
+    }
+  | { folder: string; refused: string; detail: string | null; views?: undefined }
+
 export interface ViewsAnswer {
+  provided: Provided | null
   recognition: Recognition
   /** The format whose published structure the file can be compared with. */
   check: string | null

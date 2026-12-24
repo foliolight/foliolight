@@ -11,6 +11,7 @@ use crate::failure::{Answer, Failure};
 use crate::hashes;
 use crate::libraries::Location;
 use crate::lookup::Lookups;
+use crate::provided::Provided;
 use crate::tables::Records;
 use foliolight_core::Limits;
 use foliolight_core::dataset::Definition;
@@ -66,6 +67,9 @@ pub struct Session {
     drafts: Mutex<VecDeque<Arc<Shelf>>>,
     /// The plain table of a CSV file, once it was asked for.
     plain: OnceLock<Option<Arc<Shelf>>>,
+    /// The pack that came with the file, and the changes to packs and
+    /// settings there had been when it was checked.
+    pub provided: Mutex<Option<(u64, Option<Arc<Provided>>)>>,
     /// Comparisons with other files, the newest last.
     pub comparisons: Mutex<Comparisons>,
     /// Identifiers already searched for.
@@ -101,6 +105,7 @@ impl Session {
             records: Mutex::default(),
             drafts: Mutex::default(),
             plain: OnceLock::new(),
+            provided: Mutex::default(),
             comparisons: Mutex::default(),
             lookups: Mutex::default(),
             resolutions: Mutex::default(),
