@@ -38,7 +38,7 @@ to foliolight.portable.
 
 
 def run(*command: str, cwd: Path = ROOT) -> str:
-    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True)
+    done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
     if done.returncode:
         sys.exit(f"{' '.join(command)} failed:\n{done.stderr or done.stdout}")
     return done.stdout
@@ -121,8 +121,9 @@ def sbom(target: str, version: str) -> str:
 
 
 def build(target: str) -> list[Path]:
-    run("node_modules/.bin/tsc", "--noEmit", cwd=APP)
-    run("node_modules/.bin/vite", "build", "--logLevel", "warn", cwd=APP)
+    # Through node, because Windows cannot start the files in node_modules/.bin this way.
+    run("node", "node_modules/typescript/bin/tsc", "--noEmit", cwd=APP)
+    run("node", "node_modules/vite/bin/vite.js", "build", "--logLevel", "warn", cwd=APP)
     run("cargo", "build", "--release", "--locked", "--target", target, "-p", "foliolight",
         "--features", "tauri/custom-protocol")
     run("cargo", "build", "--release", "--locked", "--target", target, "-p", "foliolight-cli")
