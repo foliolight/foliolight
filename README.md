@@ -4,7 +4,11 @@ A free, fully local, open-source viewer that turns machine-readable security pac
 
 Think of it as a "PDF reader for machine-readable authorization packages."
 
-> **Status: planning.** There is no application code yet. The plan and specifications are in [docs/PLAN.md](docs/PLAN.md). Feedback is welcome.
+> **Status: early build, not released.** There is nothing to download yet, and it has had little testing on Windows, which it is meant for. The plan and specifications are in [docs/PLAN.md](docs/PLAN.md). Feedback is welcome.
+
+![A vulnerability report shown as a dashboard: counts of records, how many are overdue, and a chart by current rating](docs/images/dashboard.png)
+
+*All data in these pictures is made up.*
 
 ## Why the name
 
@@ -19,19 +23,48 @@ Machine-readable authorization packages (for example, OSCAL in JSON, XML, or YAM
 
 Foliolight is a **stopgap and a demonstration**. It shows how much easier review becomes with modern packages, so agencies can ask more of the tools they buy. It is not a product, has no revenue plan, and is not meant to be maintained forever.
 
-## What it will do
+## What it does
 
-- Browse a folder of packages organized by provider and document type, without parsing anything until you open it.
-- Show any JSON, XML, or YAML file as a readable outline, with OSCAL-aware views for common package documents.
-- Display embedded images and open linked local files safely in your default application.
-- Let you build your own views for new file types with a friendly schema builder, and load ready-made view packs from partners. A pack of views for the JSON schemas that FedRAMP publishes comes bundled, copied from the public schema repository, and can be switched off. Those schemas are suggested formats. Foliolight is not affiliated with or endorsed by FedRAMP.
-- Let reviewers keep local comments that survive when a provider sends a newer version.
-- Provide a command-line companion for scripting.
+- Browses a folder of packages arranged by provider and document type. Listing reads only names. Opening a document type reads the start of each of its files, for the date, and new folders are sampled to suggest a view.
+- Shows JSON, XML, YAML, CSV and XLSX files as an outline, the source, or a document with tables and charts. It has views for the six OSCAL document types, and for SARIF, CycloneDX and SPDX files. It also shows Markdown files and reads zip archives.
+- Lets you build your own views for other files, and load view packs from others, signed or not. A pack of views for the JSON schemas that FedRAMP publishes comes bundled, copied from the public schema repository, and can be switched off. Those schemas are suggested formats. Foliolight is not affiliated with or endorsed by FedRAMP.
+- Says where a file differs from its published structure, for information only.
+- Compares two versions of a file.
+- Keeps your comments beside the files, and finds their places again in a newer version.
+- Exports tables and chart numbers to XLSX or CSV.
+- Shows embedded images, and opens attachments and linked files in your usual application after asking.
+- Has a command line for scripts: [docs/specs/cli.md](docs/specs/cli.md).
+
+The update check in the plan is not built.
+
+![Comments on a plan of action, with one marked as written about content that has changed since](docs/images/comments.png)
+
+## Try it
+
+There is no release, so build it from source. You need [Rust](https://rustup.rs) (current stable), [Node.js](https://nodejs.org) 22.12 or newer, and on Windows the Microsoft C++ build tools and the WebView2 runtime.
+
+```sh
+cd app
+npm ci --ignore-scripts
+npm run build
+cd ..
+cargo run --release -p foliolight --features tauri/custom-protocol
+```
+
+In the window, choose **Choose a folder...** and pick `fixtures/library`, a made-up set of packages.
+
+The command line:
+
+```sh
+cargo run --release -p foliolight-cli -- detect "fixtures/library/Aster Example Cloud/SSP/ssp-2026-10.json"
+```
+
+`scripts/package` builds a zip with both programs, the license notices, a list of what is inside, and checksums. It signs nothing.
 
 ## What it will never do
 
 - Send your data anywhere. No telemetry, no analytics, no accounts, no cloud features.
-- Make any network connection except an optional update check that you can turn off.
+- Make any network connection except an optional update check that you can turn off. (That check is not built, so today it makes none.)
 - Run in the background, install services, or start automatically.
 - Modify, move, or delete the package files you review.
 - Run code from packages or view packs.
@@ -49,12 +82,14 @@ Foliolight is provided "as is," without warranty of any kind. It is not an offic
 | [Threat model](docs/security/threat-model.md) | Security analysis and controls |
 | [Release plan](docs/release/release-and-distribution.md) | Signing, distribution, and updates |
 | [Test strategy](docs/testing/test-strategy.md) | Synthetic packages, hostile inputs, performance, accessibility |
+| [Performance](docs/testing/performance.md) | Measured times and memory |
+| [IT administrator guide](docs/release/it-administrator-guide.md) | What it writes, policy, allowlisting, removal |
 | [Open questions](docs/community/open-questions.md) | Decisions we would like the community to weigh in on |
 | [Licensing and governance](docs/community/licensing-and-governance.md) | License choice, contribution terms, trademark, dependency policy |
 
 ## Contributing
 
-Contributions are welcome from anyone acting in good faith. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Commits must be signed off under the [Developer Certificate of Origin](DCO) (`git commit -s`). No separate agreement is required.
+Contributions are welcome from anyone acting in good faith. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). To check a change, run `scripts/check`. Commits must be signed off under the [Developer Certificate of Origin](DCO) (`git commit -s`). No separate agreement is required.
 
 **Never attach real package data to issues or pull requests.** Use the synthetic samples instead.
 
