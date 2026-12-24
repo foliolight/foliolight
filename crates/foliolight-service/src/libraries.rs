@@ -128,7 +128,7 @@ impl Location {
     /// Whether a file inside the archive is there. A file on disk always is.
     pub fn exists(&self) -> Answer<()> {
         match &self.inside {
-            Some(inside) if Archive::open(&self.file)?.size_of(inside).is_none() => {
+            Some(inside) if self.archive()?.size_of(inside).is_none() => {
                 Err(Failure::new("path-missing"))
             }
             _ => Ok(()),
@@ -140,7 +140,23 @@ impl Location {
         let Some(inside) = &self.inside else {
             return Ok(None);
         };
+        Ok(Some(self.archive()?.read(inside, limits)?))
+    }
+
+    /// The same, for someone who has agreed to download the archive.
+    pub fn downloaded(&self, limits: &Limits) -> Answer<Option<Vec<u8>>> {
+        let Some(inside) = &self.inside else {
+            return Ok(None);
+        };
         Ok(Some(Archive::open(&self.file)?.read(inside, limits)?))
+    }
+
+    /// The archive, unless reading it would download it.
+    fn archive(&self) -> Answer<Archive<std::fs::File>> {
+        if is_cloud_only(&std::fs::metadata(&self.file)?) {
+            return Err(Failure::new("cloud-only"));
+        }
+        Ok(Archive::open(&self.file)?)
     }
 }
 

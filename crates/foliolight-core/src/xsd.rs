@@ -9,6 +9,7 @@
 //!
 //! The file is read once from start to end, so its size does not matter.
 
+use crate::dates::day_number;
 use crate::document::{Document, Format};
 use crate::parsers::node::{Flow, Position};
 use crate::parsers::xml;
@@ -34,12 +35,29 @@ const LISTED: usize = 6;
 const MOST_WORK: usize = 500_000;
 /// Tries at finding what is missing before an element.
 const TRIES: usize = 2000;
+/// XML Schema types whose values are compared.
+const COMPARED: [&str; 12] = [
+    "string",
+    "normalizedString",
+    "token",
+    "anyURI",
+    "base64Binary",
+    "date",
+    "dateTime",
+    "nonNegativeInteger",
+    "positiveInteger",
+    "integer",
+    "boolean",
+    "NCName",
+];
 
 /// A schema, ready to compare documents with.
 #[derive(Debug)]
 pub struct Xsd {
     pub namespace: String,
     pub version: Option<String>,
+    /// Every element inside has to be in the namespace too.
+    qualified: bool,
     /// Elements a file may start with, and their types.
     roots: HashMap<String, TypeRef>,
     complex: Vec<Complex>,
@@ -117,6 +135,7 @@ impl Xsd {
             out: Self {
                 namespace: attribute(&root, "targetNamespace").unwrap_or_default(),
                 version: attribute(&root, "version"),
+                qualified: attribute(&root, "elementFormDefault").is_some_and(|f| f == "qualified"),
                 roots: HashMap::new(),
                 complex: Vec::new(),
                 simple: Vec::new(),
@@ -177,6 +196,7 @@ impl Xsd {
         let mut walk = Walk {
             schema: self,
             open: Vec::new(),
+            spaces: Vec::new(),
             report: Report {
                 incomplete_schema: self.partial,
                 ..Report::default()
@@ -189,6 +209,129 @@ impl Xsd {
         report.issues.sort_by_key(|i| i.line);
         Ok(report)
     }
+}
+
+/// An XML Schema pattern written for the regex library: its spaces are the
+/// four of XML, its `.` stops at both line ends, and `^` and `$` are letters.
+fn as_rust(pattern: &str) -> String {
+    let mut out = String::with_capacity(pattern.len());
+    let mut classes = 0usize;
+    let mut chars = pattern.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.next() {
+                Some('s') => out.push_str("[ \\t\\r\\n]"),
+                Some('S') => out.push_str("[^ \\t\\r\\n]"),
+                Some(next) => {
+                    out.push('\\');
+                    out.push(next);
+                }
+                None => out.push('\\'),
+            },
+            '[' => {
+                classes += 1;
+                out.push(c);
+            }
+            ']' => {
+                classes = classes.saturating_sub(1);
+                out.push(c);
+            }
+            '.' if classes == 0 => out.push_str("[^\\n\\r]"),
+            '^' | '$' if classes == 0 => {
+                out.push('\\');
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Four letters for every three bytes, with nothing left over.
+fn is_base64(value: &str) -> bool {
+    let letters: Vec<u8> = value.bytes().filter(|b| *b != b' ').collect();
+    let padding = letters.iter().rev().take_while(|b| **b == b'=').count();
+    let data = &letters[..letters.len() - padding];
+    let last = data.last().copied().unwrap_or_default();
+    letters.len().is_multiple_of(4)
+        && data
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/'))
+        && match padding {
+            0 => true,
+            // The bits that the padding leaves unused are zero.
+            1 => b"AEIMQUYcgkosw048".contains(&last),
+            2 => b"AQgw".contains(&last),
+            _ => false,
+        }
+}
+
+fn is_uri(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    let escaped = |i: usize| {
+        let pair = bytes.get(i + 1..i + 3);
+        pair.is_some_and(|p| p.iter().all(u8::is_ascii_hexdigit))
+    };
+    bytes.iter().filter(|b| **b == b'#').count() <= 1
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(i, b)| *b != b'%' || escaped(i))
+}
+
+/// A real day, with a real time when `timed`, and a real zone when there is one.
+fn is_date(value: &str, timed: bool) -> bool {
+    let number = |t: &str, width: usize| {
+        let digits = t.len() == width && t.bytes().all(|b| b.is_ascii_digit());
+        digits.then(|| t.parse::<u32>().ok()).flatten()
+    };
+    let (value, zone) = match value.strip_suffix('Z') {
+        Some(rest) => (rest, None),
+        None => match value
+            .len()
+            .checked_sub(6)
+            .and_then(|at| value.split_at_checked(at))
+        {
+            Some((rest, zone)) if zone.starts_with(['+', '-']) && zone.contains(':') => {
+                (rest, Some(&zone[1..]))
+            }
+            _ => (value, None),
+        },
+    };
+    if zone.is_some_and(|z| {
+        let parts = z.split_once(':');
+        let parts = parts.and_then(|(h, m)| Some((number(h, 2)?, number(m, 2)?)));
+        !parts.is_some_and(|(h, m)| h < 14 && m < 60 || (h, m) == (14, 0))
+    }) {
+        return false;
+    }
+    let (day, time) = match value.split_once('T') {
+        Some((day, time)) if timed => (day, Some(time)),
+        None if !timed => (value, None),
+        _ => return false,
+    };
+    let mut parts = day.strip_prefix('-').unwrap_or(day).split('-');
+    let (year, month, date) = (parts.next(), parts.next(), parts.next());
+    let year = year.filter(|y| y.len() >= 4 && y.bytes().all(|b| b.is_ascii_digit()));
+    let real = || {
+        let year = year?.parse().ok()?;
+        day_number(year, number(month?, 2)?, number(date?, 2)?)
+    };
+    if parts.next().is_some() || real().is_none() {
+        return false;
+    }
+    time.is_none_or(|time| {
+        let (whole, fraction) = time
+            .split_once('.')
+            .map_or((time, None), |p| (p.0, Some(p.1)));
+        let mut parts = whole.split(':').map(|p| number(p, 2));
+        let clock = (parts.next(), parts.next(), parts.next(), parts.next());
+        let fraction_fits =
+            fraction.is_none_or(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()));
+        fraction_fits
+            && matches!(clock, (Some(Some(h)), Some(Some(m)), Some(Some(s)), None)
+                if h < 24 && m < 60 && s < 60 || (h, m, s) == (24, 0, 0))
+    })
 }
 
 fn local(name: &str) -> &str {
@@ -286,6 +429,7 @@ impl<'t> Reader<'t> {
             return self.unread();
         }
         if let Some(builtin) = name.strip_prefix("xs:") {
+            self.out.partial |= !COMPARED.contains(&builtin);
             self.out.simple.push(Simple {
                 name: builtin.to_owned(),
                 spaces: if builtin == "string" {
@@ -345,7 +489,7 @@ impl<'t> Reader<'t> {
         for facet in elements(restriction) {
             let value = attribute(facet, "value").unwrap_or_default();
             match kind(facet) {
-                "pattern" => match Regex::new(&format!("^(?:{value})$")) {
+                "pattern" => match Regex::new(&format!("^(?:{})$", as_rust(&value))) {
                     Ok(pattern) => patterns.push(pattern),
                     Err(_) => self.out.partial = true,
                 },
@@ -464,6 +608,9 @@ impl<'t> Reader<'t> {
             count.is_some_and(|n| !matches!(n.as_str(), "0" | "1" | "unbounded"))
         });
         self.out.partial |= counted;
+        if attribute(part, "maxOccurs").is_some_and(|n| n == "0") {
+            return from;
+        }
         self.work += 1;
         if self.work > MOST_WORK {
             model.full = true;
@@ -627,11 +774,15 @@ struct Frame {
     text: String,
     /// It holds text it should not, and that has been said.
     stray: bool,
+    /// How many namespaces were declared before this element.
+    declared: usize,
 }
 
 struct Walk<'s> {
     schema: &'s Xsd,
     open: Vec<Frame>,
+    /// Prefixes and the namespaces they stand for, innermost last.
+    spaces: Vec<(String, String)>,
     report: Report,
     deadline: Instant,
     seen: u32,
@@ -684,8 +835,16 @@ impl Simple {
         }
         let number = || value.strip_prefix('+').unwrap_or(value);
         let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+        let zero = || {
+            let rest = value.strip_prefix('-').unwrap_or_default();
+            !rest.is_empty() && rest.bytes().all(|b| b == b'0')
+        };
         let fits = match self.builtin.as_str() {
-            "nonNegativeInteger" => digits(number()),
+            "base64Binary" => is_base64(value),
+            "anyURI" => is_uri(value),
+            "date" => is_date(value, false),
+            "dateTime" => is_date(value, true),
+            "nonNegativeInteger" => digits(number()) || zero(),
             "positiveInteger" => digits(number()) && number().bytes().any(|b| b != b'0'),
             "integer" => digits(value.strip_prefix('-').unwrap_or_else(number)),
             "boolean" => matches!(value, "true" | "false" | "1" | "0"),
@@ -753,10 +912,20 @@ impl Walk<'_> {
     }
 
     /// Put an element in its place in the parent, and give its type.
-    fn place(&mut self, name: &str, address: &str, line: u64) -> TypeRef {
+    fn place(&mut self, name: &str, space: &str, address: &str, line: u64) -> TypeRef {
         let schema = self.schema;
         let Some(parent) = self.open.last_mut() else {
-            return schema.roots.get(name).copied().unwrap_or(TypeRef::Any);
+            let found = schema.roots.get(name).copied();
+            return found
+                .filter(|_| space == schema.namespace)
+                .unwrap_or_else(|| {
+                    let message = format!(
+                        "The first element, {}, is not the one this structure starts with.",
+                        quoted(name)
+                    );
+                    self.issue(address.to_owned(), line, message);
+                    TypeRef::Any
+                });
         };
         let TypeRef::Complex(index) = parent.ty else {
             if let TypeRef::Simple(_) = parent.ty
@@ -770,6 +939,14 @@ impl Walk<'_> {
         };
         let ty = &schema.complex[index];
         if ty.open {
+            return TypeRef::Any;
+        }
+        if schema.qualified && space != schema.namespace && ty.children.contains_key(name) {
+            let message = format!(
+                "{} is in another namespace than the one this structure uses.",
+                quoted(name)
+            );
+            self.issue(address.to_owned(), line, message);
             return TypeRef::Any;
         }
         let Some(&found) = ty.children.get(name) else {
@@ -823,9 +1000,9 @@ impl Walk<'_> {
             let key = attribute.key.as_ref().to_string();
             // About XML itself, not about the content.
             if key == "xmlns"
-                || ["xmlns:", "xml:", "xsi:"]
-                    .iter()
-                    .any(|p| key.starts_with(p))
+                || key.starts_with("xmlns:")
+                || key == "xsi:schemaLocation"
+                || key == "xsi:noNamespaceSchemaLocation"
             {
                 continue;
             }
@@ -886,6 +1063,8 @@ impl Walk<'_> {
 
 impl xml::Sink for Walk<'_> {
     const WANTS_TEXT: bool = true;
+    // They are part of a value.
+    const KEEPS_SPACES: bool = true;
 
     fn enter(&mut self, tag: &BytesStart<'_>, at: Position) -> Result<Flow, ReadError> {
         let full = tag.name().as_ref().to_string();
@@ -899,7 +1078,25 @@ impl xml::Sink for Walk<'_> {
             None => format!("/{full}[0]"),
         };
         let name = local(&full).to_owned();
-        let ty = self.place(&name, &address, at.line);
+        let declared = self.spaces.len();
+        for attribute in tag.attributes().flatten() {
+            let key = attribute.key.as_ref().to_string();
+            let prefix = match key.strip_prefix("xmlns") {
+                Some("") => "",
+                Some(rest) => match rest.strip_prefix(':') {
+                    Some(prefix) => prefix,
+                    None => continue,
+                },
+                None => continue,
+            };
+            let space = attribute.normalized_value(XmlVersion::Implicit1_0);
+            let space = space.map(std::borrow::Cow::into_owned).unwrap_or_default();
+            self.spaces.push((prefix.to_owned(), space));
+        }
+        let prefix = full.rsplit_once(':').map_or("", |p| p.0);
+        let space = self.spaces.iter().rev().find(|s| s.0 == prefix);
+        let space = space.map_or_else(String::new, |s| s.1.clone());
+        let ty = self.place(&name, &space, &address, at.line);
         self.attributes(tag, ty, &name, &address, at.line)?;
         let states = match ty {
             TypeRef::Complex(index) => self.schema.complex[index].closure([0]),
@@ -914,6 +1111,7 @@ impl xml::Sink for Walk<'_> {
             inside: 0,
             text: String::new(),
             stray: false,
+            declared,
         });
         Ok(self.stop())
     }
@@ -922,6 +1120,7 @@ impl xml::Sink for Walk<'_> {
         let Some(frame) = self.open.pop() else {
             return Flow::Stop;
         };
+        self.spaces.truncate(frame.declared);
         let schema = self.schema;
         let mut value = None;
         match frame.ty {
@@ -931,9 +1130,18 @@ impl xml::Sink for Walk<'_> {
                 if let Some(TypeRef::Simple(index)) = ty.value {
                     value = Some(index);
                 } else if !ty.open && !frame.at.contains(&ty.accept) {
-                    let needed = ty.needed(&frame.at, None);
-                    for names in needed.map(|n| n.0).unwrap_or_default() {
-                        self.missing(&frame.name, &frame.address, frame.line, &names);
+                    match ty.needed(&frame.at, None) {
+                        Some((steps, _)) => {
+                            for names in steps {
+                                self.missing(&frame.name, &frame.address, frame.line, &names);
+                            }
+                        }
+                        // Too many ways to try. Say that much.
+                        None => {
+                            let message =
+                                format!("\"{}\" ends before the elements it requires.", frame.name);
+                            self.issue(frame.address.clone(), frame.line, message);
+                        }
                     }
                 }
             }
@@ -954,7 +1162,8 @@ impl xml::Sink for Walk<'_> {
             return Flow::Continue;
         };
         let index = frame.inside;
-        frame.inside += 1;
+        // The document tree does not count text of only spaces.
+        frame.inside += u64::from(!content.trim().is_empty());
         match frame.ty {
             TypeRef::Simple(_) => frame.text.push_str(&content),
             TypeRef::Complex(ty) => {
@@ -1079,7 +1288,7 @@ mod tests {
 
     #[test]
     fn values_and_attributes_are_compared() {
-        let text = r#"<list xmlns="urn:test" id="ab" extra="1" xmlns:xsi="x" xsi:y="z">
+        let text = r#"<list xmlns="urn:test" id="ab" extra="1" xmlns:xsi="x" xsi:schemaLocation="urn:test list.xsd">
             <title>two words</title>
             <item><name>one</name><open>-1</open></item>
             <item><name>two</name><done>maybe</done>loose</item>
@@ -1175,6 +1384,99 @@ mod tests {
         let schema = Xsd::parse(text.as_bytes(), &Limits::default()).unwrap();
         assert!(schema.partial);
         assert!(started.elapsed().as_secs() < 5);
+    }
+
+    #[test]
+    fn namespaces_are_compared_on_every_element() {
+        let schema = SCHEMA.replace("version=\"2.0\"", "elementFormDefault=\"qualified\"");
+        let schema = Xsd::parse(schema.as_bytes(), &Limits::default()).unwrap();
+        let found = |text: &str| {
+            check(&schema, text)
+                .into_iter()
+                .map(|i| i.1)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            found(r#"<t:list xmlns:t="urn:test" id="AB"><title>A</title></t:list>"#),
+            [
+                "\"title\" is in another namespace than the one this structure uses.",
+                "The required element \"title\" is missing from \"list\".",
+            ]
+        );
+        assert_eq!(
+            found(r#"<list xmlns="urn:other"/>"#),
+            ["The first element, \"list\", is not the one this structure starts with."]
+        );
+        // A prefix declared inside holds only inside.
+        let text = r#"<list xmlns="urn:test" id="AB"><title xmlns="urn:test">A</title>
+            <item><name>n</name><open>1</open></item></list>"#;
+        assert_eq!(found(text), Vec::<String>::new());
+    }
+
+    #[test]
+    fn values_of_xml_schema_types_are_compared() {
+        assert!(is_base64("aGVsbG8=") && is_base64("aGVs bG8=") && is_base64(""));
+        assert!(!is_base64("A") && !is_base64("aGVsbG9=") && !is_base64("a=Vs"));
+        assert!(is_uri("a b#c%20") && !is_uri("a#b#c") && !is_uri("100%"));
+        for (value, timed, fits) in [
+            ("2024-02-29", false, true),
+            ("2023-02-29", false, false),
+            ("19-02-28", false, false),
+            ("2026-01-31T09:00:00Z", true, true),
+            ("2026-01-31T09:00:00.5+14:00", true, true),
+            ("2026-01-31T24:00:00", true, true),
+            ("2026-01-31T09:60:00Z", true, false),
+            ("2026-01-31T09:00:00+15:00", true, false),
+            ("2026-01-31", true, false),
+        ] {
+            assert_eq!(is_date(value, timed), fits, "{value}");
+        }
+    }
+
+    #[test]
+    fn patterns_mean_what_xml_schema_means_by_them() {
+        let text = Regex::new(&format!("^(?:{})$", as_rust(r"\S(.*\S)?"))).unwrap();
+        assert!(text.is_match("\u{a0}1.0") && !text.is_match("   1.0") && !text.is_match("a\rb"));
+        let letters = Regex::new(&format!("^(?:{})$", as_rust(r"[\s.]+^$"))).unwrap();
+        assert!(letters.is_match(" .^$") && !letters.is_match("a^$"));
+    }
+
+    #[test]
+    fn spaces_are_part_of_a_value_and_not_of_an_address() {
+        let found = messages("<title>A</title><item><name> </name><open> 2 </open></item>");
+        assert_eq!(found, Vec::<String>::new());
+        let text = "<list xmlns=\"urn:test\" id=\"AB\">\n  <title>A</title>\n  <other/>\n</list>";
+        let document = from_text(text, Format::Xml, &Limits::default()).unwrap();
+        let issue = &check(&schema(), text)[0];
+        assert_eq!(issue.0, "/list[0]/other[1]");
+        assert!(document.find(&issue.0).unwrap().is_some());
+    }
+
+    #[test]
+    fn attributes_about_xml_are_compared_too() {
+        let text = r#"<list xmlns="urn:test" id="AB" xml:lang="en" xsi:schemaLocation="a b"
+            xsi:nil="true"><title>A</title></list>"#;
+        assert_eq!(
+            check(&schema(), text)
+                .into_iter()
+                .map(|i| i.1)
+                .collect::<Vec<_>>(),
+            [
+                "The attribute \"xml:lang\" is not part of \"list\".",
+                "The attribute \"xsi:nil\" is not part of \"list\".",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_count_of_none_allows_none() {
+        let text = SCHEMA.replace(
+            "<xs:element name=\"title\" type=\"Word\"/>",
+            "<xs:element name=\"title\" type=\"Word\"/><xs:element name=\"old\" minOccurs=\"0\" maxOccurs=\"0\"/>",
+        );
+        let schema = Xsd::parse(text.as_bytes(), &Limits::default()).unwrap();
+        let text = r#"<list xmlns="urn:test" id="AB"><title>A</title><old/></list>"#;
+        assert_eq!(check(&schema, text).len(), 1);
     }
 
     #[test]

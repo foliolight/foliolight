@@ -5,7 +5,7 @@
 //! expanded, in memory. Nothing is ever extracted to disk.
 
 use crate::Limits;
-use crate::open::Capped;
+use crate::open::{Capped, far};
 use crate::paths::segments;
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -25,6 +25,8 @@ const MAX_TAIL: u64 = 22 + 65_535;
 const END: &[u8] = b"PK\x05\x06";
 const END_64_LOCATOR: &[u8] = b"PK\x06\x07";
 const END_64: &[u8] = b"PK\x06\x06";
+/// More than is ever read ahead of what is being expanded.
+const READ_AHEAD: u64 = 64 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArchiveError {
@@ -115,6 +117,8 @@ struct Inside {
 
 pub struct Archive<R: Read + Seek> {
     zip: ZipArchive<BufReader<Metered<R>>>,
+    /// Counts down as the archive is read.
+    meter: Arc<AtomicU64>,
     files: BTreeMap<String, Inside>,
     /// Files left out: names that are not safe, links, and second files with
     /// a name that was already there.
@@ -136,30 +140,76 @@ fn stated_count<R: Read + Seek>(reader: &mut R) -> Result<u64, ArchiveError> {
     reader.take(MAX_TAIL + 20).read_to_end(&mut tail)?;
     let mut most = None;
     for at in 0..tail.len() {
-        let rest = &tail[at..];
-        let count = if rest.starts_with(END) {
-            match number(rest, 10, 2) {
-                // The number is in a larger record, which has its own locator.
-                Some(0xFFFF) => Some(0),
-                count => count,
-            }
-        } else if rest.starts_with(END_64_LOCATOR) {
-            let Some(place) = number(rest, 8, 8) else {
-                continue;
-            };
-            let mut record = Vec::new();
-            reader.seek(SeekFrom::Start(place))?;
-            reader.take(56).read_to_end(&mut record)?;
-            if !record.starts_with(END_64) {
-                return Err(ArchiveError::Damaged);
-            }
-            number(&record, 32, 8)
-        } else {
-            None
+        let record = &tail[at..];
+        if !record.starts_with(END) {
+            continue;
+        }
+        let (Some(mut count), Some(mut size), Some(comment)) = (
+            number(record, 10, 2),
+            number(record, 12, 4),
+            number(record, 20, 2),
+        ) else {
+            continue;
         };
-        most = most.max(count);
+        let position = start + at as u64;
+        // Numbers that do not fit are in a larger record before this one.
+        if let Some(locator) = at.checked_sub(20).map(|a| &tail[a..])
+            && locator.starts_with(END_64_LOCATOR)
+            && let Some(larger) = larger_record(reader, locator, position)?
+        {
+            (count, size) = larger;
+        }
+        // Readers look first for the record that ends with the file. Another
+        // may be bytes of a stored file, so its numbers have to add up.
+        let last = record.len() as u64 == 22 + comment;
+        let adds_up = count.saturating_mul(46) <= size && size <= position;
+        most = most.max(Some(if last || adds_up { count } else { 0 }));
     }
     most.ok_or(ArchiveError::Damaged)
+}
+
+/// The count and directory size of a ZIP64 end record.
+fn larger_record<R: Read + Seek>(
+    reader: &mut R,
+    locator: &[u8],
+    end: u64,
+) -> Result<Option<(u64, u64)>, ArchiveError> {
+    // The stated place is wrong when something was put before the archive, so
+    // also look where the record normally is.
+    for place in [number(locator, 8, 8), end.checked_sub(76)]
+        .into_iter()
+        .flatten()
+    {
+        let mut record = Vec::new();
+        reader.seek(SeekFrom::Start(place))?;
+        reader.take(56).read_to_end(&mut record)?;
+        if record.starts_with(END_64) {
+            return Ok(number(&record, 32, 8).zip(number(&record, 40, 8)));
+        }
+    }
+    Ok(None)
+}
+
+/// Holds what comes out of a file against what was really read for it. The
+/// archive states the packed size, and it can lie.
+struct Paced<R> {
+    inner: R,
+    left: Arc<AtomicU64>,
+    before: u64,
+    produced: u64,
+}
+
+impl<R: Read> Read for Paced<R> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        let n = self.inner.read(out)?;
+        self.produced += n as u64;
+        // Some of it can have been read ahead of the start.
+        let read = self.before - self.left.load(Relaxed) + READ_AHEAD;
+        if self.produced > far(read) {
+            return Err(io::ErrorKind::FileTooLarge.into());
+        }
+        Ok(n)
+    }
 }
 
 impl Archive<File> {
@@ -206,6 +256,7 @@ impl<R: Read + Seek> Archive<R> {
         left.store(u64::MAX, Relaxed);
         Ok(Self {
             zip,
+            meter: left,
             files,
             left_out,
         })
@@ -261,12 +312,20 @@ impl<R: Read + Seek> Archive<R> {
         limits: &Limits,
     ) -> Result<impl Read, ArchiveError> {
         let index = self.files.get(path).ok_or(ArchiveError::Missing)?.index;
+        let left = Arc::clone(&self.meter);
+        let before = left.load(Relaxed);
         let file = self.zip.by_index(index)?;
         if file.size() > limits.max_file_bytes {
             return Err(ArchiveError::TooLarge);
         }
         let packed = file.compressed_size();
-        Ok(Capped::new(file, packed, limits))
+        let paced = Paced {
+            inner: file,
+            left,
+            before,
+            produced: 0,
+        };
+        Ok(Capped::new(paced, packed, limits))
     }
 }
 
@@ -390,6 +449,18 @@ mod tests {
         assert_eq!(archive.size_of("zeros.json"), Some(5));
         assert!(archive.read("zeros.json", &limits).is_err());
 
+        // Nor does a false packed size, which would raise what is allowed.
+        let mut lying = pack(&[("zeros.json", &zeros)]);
+        for (header, at) in [(&b"PK\x03\x04"[..], 18), (b"PK\x01\x02", 20)] {
+            let found = lying.windows(4).position(|w| w == header).unwrap();
+            lying[found + at..found + at + 4].copy_from_slice(&(64_u32 << 20).to_le_bytes());
+        }
+        let mut archive = open(lying).unwrap();
+        assert_eq!(
+            archive.read("zeros.json", &limits),
+            Err(ArchiveError::TooLarge)
+        );
+
         let small = Limits {
             max_file_bytes: 3,
             ..Limits::default()
@@ -410,6 +481,27 @@ mod tests {
         let end = claims.len() - 22;
         claims[end + 10..end + 12].copy_from_slice(&60_000_u16.to_le_bytes());
         assert_eq!(open(claims).err(), Some(ArchiveError::TooManyFiles));
+    }
+
+    #[test]
+    fn bytes_of_a_stored_file_are_not_taken_for_the_end() {
+        // An archive inside, or a file that only mentions the signatures.
+        let inner = pack(&[("a", b"1")]);
+        let mut mentions = b"PK\x05\x06".to_vec();
+        mentions.extend([0xEE; 40]);
+        mentions.extend(b"PK\x06\x07");
+        mentions.extend([0xEE; 40]);
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        let stored =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        for (name, content) in [("inner.zip", &inner), ("mentions.bin", &mentions)] {
+            zip.start_file(name, stored).unwrap();
+            zip.write_all(content).unwrap();
+        }
+        let mut archive = open(zip.finish().unwrap().into_inner()).unwrap();
+        assert_eq!(names(&archive, ""), ["inner.zip", "mentions.bin"]);
+        let limits = Limits::default();
+        assert_eq!(archive.read("inner.zip", &limits).unwrap(), inner);
     }
 
     #[test]

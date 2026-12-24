@@ -232,7 +232,8 @@ An `.xlsx` or `.xlsm` file opens as a set of tables, one for each sheet. It is r
 - **Dates:** a number with a date format becomes `2026-10-14`, or `2026-10-14T09:30:00` with a time. Other number formats are not applied, so 50% is shown as `0.5`.
 - **Hidden sheets** are shown, and a notice names them. Hidden rows and columns are shown without a notice.
 - **Not read:** macros, links to other workbooks, charts, pictures, and the comments and colors of cells.
-- **Limits:** those of archives, and 256 MB of text in all sheets together.
+- **Limits:** those of archives, 500 sheets, 1 GB expanded from all parts together, and 256 MB of text in all sheets together. A worksheet part that two sheets name is refused.
+- A column without a heading appears only in the rows where it has a value.
 - There is no source tab, because the file is not text.
 - A file with a password, and the older `.xls` format, are not read.
 

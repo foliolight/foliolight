@@ -172,7 +172,7 @@ impl Session {
         let Some(inside) = &self.location.inside else {
             return Ok(Document::open(&self.location.file, limits, progress)?);
         };
-        let bytes = self.location.unpacked(limits)?.unwrap_or_default();
+        let bytes = self.location.downloaded(limits)?.unwrap_or_default();
         let source = self.unpacked.get_or_init(|| Source::from_bytes(bytes));
         let format = extension_format(Path::new(inside));
         let source = source.clone();

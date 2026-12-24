@@ -15,7 +15,7 @@ use crate::{Limits, ReadError, Reason};
 use quick_xml::XmlVersion;
 use quick_xml::events::BytesStart;
 use std::collections::{HashMap, HashSet};
-use std::io::{Read, Seek};
+use std::io::{self, Read, Seek};
 use std::sync::Arc;
 
 /// Most text that the sheets of one workbook may become.
@@ -24,6 +24,10 @@ const MAX_TEXT: usize = 256 * 1024 * 1024;
 const MAX_COLUMNS: usize = 16_384;
 /// Rows looked at to find the headings.
 const LOOKED_AT: usize = 30;
+/// Most sheets in one workbook.
+const MAX_SHEETS: usize = 500;
+/// Most bytes that all the parts of one workbook may expand to.
+const MAX_EXPANDED: u64 = 1024 * 1024 * 1024;
 const LONGEST_HEADING: usize = 200;
 const LONGEST_LINE: usize = 2000;
 const NO_VALUE: &str = "(a formula with no saved value)";
@@ -131,6 +135,9 @@ impl xml::Sink for Texts {
     fn text(&mut self, at: Position, _end: u64, content: String) -> Flow {
         if is_shown_text(&self.names[..at.depth.min(self.names.len())]) {
             self.now.push_str(&content);
+        }
+        if self.size + self.now.len() > MAX_TEXT {
+            return Flow::Stop;
         }
         Flow::Continue
     }
@@ -264,7 +271,8 @@ fn number(raw: &str) -> Value {
     // Excel keeps 15 digits. The rest is how computers store fractions.
     let digits = raw.bytes().filter(u8::is_ascii_digit).count();
     let short = format!("{value:.14e}").parse::<f64>().ok();
-    match short.filter(|_| digits > 15) {
+    // Rounding the very largest numbers gives infinity, which JSON has not.
+    match short.filter(|short| digits > 15 && short.is_finite()) {
         Some(short) => Value::Plain(short.to_string()),
         None => Value::Plain(raw.to_owned()),
     }
@@ -289,6 +297,10 @@ struct Records<'a> {
     held: Vec<Row>,
     /// Names of the columns. No names at all for a sheet with one column.
     names: Option<Vec<String>>,
+    /// The columns that have a heading. Only these are listed when empty.
+    headed: Vec<usize>,
+    /// The same names, to look one up.
+    taken: HashSet<String>,
     any: bool,
 }
 
@@ -370,7 +382,11 @@ impl Records<'_> {
             let words: Vec<&str> = plain(value).split_whitespace().collect();
             headings[*column] = words.join(" ").chars().take(LONGEST_HEADING).collect();
         }
-        self.names = Some(header_names(headings.iter().map(String::as_str)));
+        let headed = headings.iter().enumerate().filter(|h| !h.1.is_empty());
+        self.headed = headed.map(|h| h.0).collect();
+        let names = header_names(headings.iter().map(String::as_str));
+        self.taken = names.iter().cloned().collect();
+        self.names = Some(names);
         for row in &held[at + 1..] {
             self.record(row);
         }
@@ -407,16 +423,25 @@ impl Records<'_> {
                 None => out.extend_from_slice(b"null"),
             }
         };
-        for (column, name) in names.iter().enumerate() {
-            write(name, cells.next_if(|c| c.0 == column).map(|c| &c.1));
-        }
-        // Cells to the right of the last heading.
-        for (column, value) in cells {
+        // Every heading, and every other column that has a value.
+        let mut headed = self.headed.iter().copied().peekable();
+        loop {
+            let value = cells.peek().map(|c| c.0);
+            let Some(column) = headed.peek().copied().into_iter().chain(value).min() else {
+                break;
+            };
+            headed.next_if_eq(&column);
+            let value = cells.next_if(|c| c.0 == column).map(|c| &c.1);
+            if let Some(name) = names.get(column) {
+                write(name, value);
+                continue;
+            }
+            // To the right of the last heading.
             let mut name = format!("Column {}", column + 1);
-            while names.contains(&name) {
+            while self.taken.contains(&name) {
                 name.push('+');
             }
-            write(&name, Some(value));
+            write(&name, value);
         }
         out.push(b'}');
     }
@@ -522,6 +547,8 @@ impl xml::Sink for Sheet<'_> {
                 self.cell.style = style.unwrap_or(0);
             }
             (4, "f") => self.cell.formula = Some(String::new()),
+            // A formula whose result is empty text.
+            (4, "v") if self.cell.kind == "str" => self.cell.value = Some(String::new()),
             _ => {}
         }
         Ok(Flow::Continue)
@@ -556,7 +583,12 @@ impl xml::Sink for Sheet<'_> {
             Some("v") if at.depth == 5 => self.cell.value = Some(content),
             Some("f") if at.depth == 5 => self.cell.formula = Some(content),
             Some("t") if names.get(4).is_some_and(|n| n == "is") && is_shown_text(names) => {
-                self.cell.value.get_or_insert_default().push_str(&content);
+                let value = self.cell.value.get_or_insert_default();
+                value.push_str(&content);
+                if value.len() > MAX_TEXT {
+                    self.error = Some(too_large());
+                    return Flow::Stop;
+                }
             }
             _ => {}
         }
@@ -580,12 +612,33 @@ fn part(target: &str) -> String {
 struct Package<R: Read + Seek> {
     archive: Archive<R>,
     limits: Limits,
+    /// Bytes that may still be expanded.
+    left: u64,
+}
+
+/// Counts what comes out of a part against what the workbook may hold.
+struct Counted<'a, R> {
+    inner: R,
+    left: &'a mut u64,
+}
+
+impl<R: Read> Read for Counted<'_, R> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        let n = self.inner.read(out)?;
+        let left = self.left.checked_sub(n as u64);
+        *self.left = left.ok_or(io::ErrorKind::FileTooLarge)?;
+        Ok(n)
+    }
 }
 
 impl<R: Read + Seek> Package<R> {
     fn walk<S: xml::Sink>(&mut self, name: &str, sink: &mut S) -> Result<Outcome, ReadError> {
         let stream = self.archive.stream(name, &self.limits).map_err(packed)?;
-        walk(stream, 0, 1, false, &self.limits, sink)
+        let counted = Counted {
+            inner: stream,
+            left: &mut self.left,
+        };
+        walk(counted, 0, 1, false, &self.limits, sink)
     }
 
     /// Look at the elements of a part. A part that is not there has none.
@@ -611,6 +664,7 @@ pub fn read(
     let mut package = Package {
         archive,
         limits: limits.clone(),
+        left: MAX_EXPANDED,
     };
     if package.archive.size_of("xl/workbook.xml").is_none() {
         return Err(fail(Reason::UnknownFormat, "an archive, not a workbook"));
@@ -685,8 +739,12 @@ pub fn read(
         shared.texts = texts.all;
     }
 
+    if sheets.len() > MAX_SHEETS {
+        return Err(fail(Reason::TooLarge, "the workbook has too many sheets"));
+    }
     let mut found = Sheets::default();
     let mut used = HashSet::new();
+    let mut read_parts = HashSet::new();
     found.json.push(b'{');
     for (name, id, hidden) in sheets {
         let Some((kind, target)) = parts.get(&id) else {
@@ -696,7 +754,9 @@ pub fn read(
         if kind != "worksheet" {
             continue;
         }
-        if name.len() > limits.max_name_bytes || !used.insert(name.clone()) {
+        // Naming one part for many sheets would multiply the work.
+        let again = !read_parts.insert(target.as_str());
+        if again || name.len() > limits.max_name_bytes || !used.insert(name.clone()) {
             return Err(damaged());
         }
         found
@@ -711,6 +771,8 @@ pub fn read(
                 above: Vec::new(),
                 held: Vec::new(),
                 names: None,
+                headed: Vec::new(),
+                taken: HashSet::new(),
                 any: false,
             },
             names: Vec::new(),
@@ -903,6 +965,75 @@ b_x</t></si>"#;
         let expected = serde_json::json!([{"a": "2026-10-01", "b": 46296,
             "c": "2026-10-01T12:00:00", "d": "06:00:00", "e": 1.5}]);
         assert_eq!(json["S"], expected);
+    }
+
+    #[test]
+    fn a_far_heading_does_not_fill_every_row() {
+        let mut rows = format!(
+            "<row>{}{}{}</row>",
+            text("A1", "a"),
+            text("B1", "b"),
+            text("XFD1", "z")
+        );
+        rows += &format!("<row>{}</row>", text("A2", "1"));
+        rows += &format!("<row>{}{}</row>", text("B3", "2"), text("D3", "3"));
+        let (json, _) = load(&workbook(&[("S", &rows)], "")).unwrap();
+        let expected = serde_json::json!([
+            {"a": "1", "b": null, "z": null},
+            {"a": null, "b": "2", "Column 4": "3", "z": null},
+        ]);
+        assert_eq!(json["S"], expected);
+    }
+
+    #[test]
+    fn odd_values_stay_readable() {
+        let heads: String = ["a", "b", "c", "d"]
+            .iter()
+            .map(|t| text("", t).replace(r#" r="""#, ""))
+            .collect();
+        let rows = format!(
+            "<row>{heads}</row>{}",
+            r#"<row><c><v>1.7976931348623157E308</v></c>
+            <c t="str"><f>""</f><v></v></c><c t="str"><f>A1</f><v/></c><c><v>2</v></c></row>"#
+        );
+        let (json, found) = load(&workbook(&[("S", &rows)], "")).unwrap();
+        let row = json["S"][0].as_object().unwrap();
+        let values: Vec<String> = row.values().map(ToString::to_string).collect();
+        assert_eq!(values, ["1.7976931348623157e+308", "null", "null", "2"]);
+        assert_eq!(found.formulas, 2);
+    }
+
+    #[test]
+    fn sheets_cannot_multiply_the_work() {
+        let one = |id: usize| format!(r#"<sheet name="s{id}" r:id="r0"/>"#);
+        let book = |count: usize| {
+            let names: String = (0..count).map(one).collect();
+            pack(&[
+                (
+                    "xl/workbook.xml".into(),
+                    format!("<workbook><sheets>{names}</sheets></workbook>"),
+                ),
+                (
+                    "xl/_rels/workbook.xml.rels".into(),
+                    r#"<Relationships><Relationship Id="r0" Type="x/worksheet" Target="s.xml"/></Relationships>"#.into(),
+                ),
+                ("xl/s.xml".into(), "<worksheet><sheetData/></worksheet>".into()),
+            ])
+        };
+        assert!(load(&book(1)).is_ok());
+        assert_eq!(load(&book(2)).unwrap_err().reason, Reason::Syntax);
+        assert_eq!(
+            load(&book(MAX_SHEETS + 1)).unwrap_err().reason,
+            Reason::TooLarge
+        );
+
+        let mut left = 10;
+        let mut counted = Counted {
+            inner: &b"more than ten bytes"[..],
+            left: &mut left,
+        };
+        let error = counted.read_to_end(&mut Vec::new()).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::FileTooLarge);
     }
 
     #[test]

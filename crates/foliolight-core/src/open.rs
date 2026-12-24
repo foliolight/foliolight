@@ -14,6 +14,11 @@ use std::path::Path;
 const MAX_RATIO: u64 = 200;
 const RATIO_FLOOR: u64 = 16 * 1024 * 1024;
 
+/// The most that `packed` bytes can be expected to expand to.
+pub(crate) fn far(packed: u64) -> u64 {
+    RATIO_FLOOR.max(packed.saturating_mul(MAX_RATIO))
+}
+
 /// Open for reading only. On Windows the standard library already shares the
 /// file for reading, writing and deleting, so sync tools are never blocked.
 pub fn open_document(path: &Path, limits: &Limits) -> io::Result<Box<dyn Read + Send>> {
@@ -39,11 +44,10 @@ pub(crate) struct Capped<R> {
 impl<R> Capped<R> {
     /// `packed` is the size of what `inner` expands.
     pub(crate) fn new(inner: R, packed: u64, limits: &Limits) -> Self {
-        let far = RATIO_FLOOR.max(packed.saturating_mul(MAX_RATIO));
         Self {
             inner,
             produced: 0,
-            limit: limits.max_file_bytes.min(far),
+            limit: limits.max_file_bytes.min(far(packed)),
         }
     }
 }
