@@ -1040,7 +1040,7 @@ impl Document {
             for node in &found {
                 match node {
                     None => {
-                        if step.matches_name(root.name.as_deref()) {
+                        if step.matches_name(root.name.as_deref(), xml) {
                             next.push(Some(root.clone()));
                         }
                     }
@@ -1056,7 +1056,7 @@ impl Document {
                             next.extend(
                                 page.items
                                     .into_iter()
-                                    .filter(|n| step.matches_name(n.name.as_deref()))
+                                    .filter(|n| step.matches_name(n.name.as_deref(), xml))
                                     .map(Some),
                             );
                             // A repeated JSON key counts once, as its last value.

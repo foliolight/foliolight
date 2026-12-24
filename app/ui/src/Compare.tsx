@@ -85,7 +85,8 @@ function Side({ name, pieces }: { name: string; pieces: Piece[] | null | undefin
   )
 }
 
-function OneDifference({ found, otherName }: { found: Difference; otherName: string }) {
+function OneDifference({ found, otherName, level }: { found: Difference; otherName: string; level: 'h3' | 'h4' }) {
+  const Heading = level
   const { how } = found
   const [mine, theirs] =
     how === 'value' && found.this !== null && found.other !== null
@@ -93,7 +94,7 @@ function OneDifference({ found, otherName }: { found: Difference; otherName: str
       : [found.this, found.other].map((text) => (text === null ? null : [{ text, differs: false }]))
   return (
     <li>
-      <h4>{found.place.join(' / ') || 'The whole record'}</h4>
+      <Heading>{found.place.join(' / ') || 'The whole record'}</Heading>
       {how === 'written' && (
         <p>The words are the same. How they are written differs, such as formatting or a link.</p>
       )}
@@ -109,7 +110,7 @@ function OneDifference({ found, otherName }: { found: Difference; otherName: str
   )
 }
 
-function DifferenceList({ found, otherName }: { found: Found; otherName: string }) {
+function DifferenceList({ found, otherName, level }: { found: Found; otherName: string; level: 'h3' | 'h4' }) {
   if (found.differences.length === 0) return <Status tone="matches">No differences found.</Status>
   return (
     <>
@@ -117,7 +118,7 @@ function DifferenceList({ found, otherName }: { found: Found; otherName: string 
         {found.differences.map((d, i) => (
           // The order never changes, so the position is a stable key.
           // eslint-disable-next-line react/no-array-index-key
-          <OneDifference key={i} found={d} otherName={otherName} />
+          <OneDifference key={i} found={d} otherName={otherName} level={level} />
         ))}
       </ul>
       {found.more && <p>There are more differences than shown here.</p>}
@@ -168,10 +169,16 @@ function ComparedRecord(props: {
       {item.outcome === 'only-other' && <p>{`This record is only in ${otherName}.`}</p>}
       {problem && <FailurePanel title="Cannot compare this record" code={problem.code} detail={problem.detail} />}
       {!value && !problem && <Busy read={read} />}
-      {value && <DifferenceList found={value} otherName={otherName} />}
+      {value && <DifferenceList found={value} otherName={otherName} level="h4" />}
     </section>
   )
 }
+
+const WrongView = ({ otherName }: { otherName: string }) => (
+  <Notice tone="warning" title={`This view does not fit ${otherName}`}>
+    <p>Most of what is listed here may only mean that the two files are of different kinds.</p>
+  </Notice>
+)
 
 /** The records of one table that are not the same in both files. */
 function ComparedRecords(props: {
@@ -205,11 +212,7 @@ function ComparedRecords(props: {
   }
   return (
     <>
-      {!value.fitsOther && (
-        <Notice tone="warning" title={`This view does not fit ${otherName}`}>
-          <p>Most of what is listed here may only mean that the two files are of different kinds.</p>
-        </Notice>
-      )}
+      {!value.fitsOther && <WrongView otherName={otherName} />}
       <p role="status">
         {all === 0
           ? `No differences. ${count(value.same, 'record is', 'records are')} the same in both files.`
@@ -307,7 +310,13 @@ function ComparedRecords(props: {
 function ComparedRest({ question, otherName }: { question: Question; otherName: string }) {
   const { value, read, problem } = useAnswer<Found>('compare', question, JSON.stringify(question))
   if (problem) return <FailurePanel title="Cannot compare these files" code={problem.code} detail={problem.detail} />
-  return value ? <DifferenceList found={value} otherName={otherName} /> : <Busy read={read} />
+  if (!value) return <Busy read={read} />
+  return (
+    <>
+      {value.fitsOther === false && <WrongView otherName={otherName} />}
+      <DifferenceList found={value} otherName={otherName} level="h3" />
+    </>
+  )
 }
 
 function Compared(props: {
@@ -356,7 +365,7 @@ function Compared(props: {
       />
     )
   }
-  if (!other.status) return <Busy read={null} />
+  if (!other.status?.finished) return <Busy read={null} />
   const question: Question = {
     session: status.session,
     other: other.status.session,
@@ -406,17 +415,21 @@ export function Compare(props: {
   view: ViewAnswer | null
   /** The table of a CSV file, for when no view is in use. */
   plain: string | null
+  /** Whether it is on screen, not set aside to look at the file. */
+  shown: boolean
   onOutline: (address: string) => void
   onClose: () => void
 }) {
-  const { place, status, view, plain } = props
+  const { place, status, view, plain, shown } = props
   const { library, path } = place
   const [documents, setDocuments] = useState<Entry[] | null>(null)
   const [other, setOther] = useState<Place | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const id = useId()
-  useEffect(() => heading.current?.focus(), [])
+  useEffect(() => {
+    if (shown) heading.current?.focus()
+  }, [shown])
   useEffect(() => {
     let stop = false
     call<Listing>('list', { library, path: folderOf(path) })

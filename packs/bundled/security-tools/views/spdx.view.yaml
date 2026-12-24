@@ -59,9 +59,9 @@ pages:
           - { type: tile, label: Packages }
           - type: tile
             label: No license concluded
-            note: The file says NOASSERTION, or states none.
+            note: The file says NOASSERTION or NONE, or states nothing.
             ofTotal: true
-            filter: { any: [ { field: concluded, missing: true }, { field: concluded, equals: NOASSERTION } ] }
+            filter: { any: [ { field: concluded, missing: true }, { field: concluded, equals: NOASSERTION }, { field: concluded, equals: NONE } ] }
           - { type: bar, label: Purpose, note: As stated in the file., groupBy: purpose }
           - { type: bar, label: License concluded, groupBy: concluded, span: 2 }
           - { type: bar, label: Supplier, groupBy: supplier }

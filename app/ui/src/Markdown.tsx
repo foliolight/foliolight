@@ -44,6 +44,8 @@ const HEADING = /^(#{1,6})\s+(.*)$/
 const ITEM = /^(\s*)([-*+]|\d{1,4}[.)])\s+(.*)$/
 const ROW = /^\s*\|.*\|\s*$/
 const RULE = /^[\s|:-]+$/
+// Back quotes later in the line make it code within a sentence.
+const FENCE = /^\s*```[^`]*$/
 
 function cells(row: string): string[] {
   return row.trim().slice(1, -1).split('|')
@@ -60,7 +62,7 @@ function blocks(text: string): Block[] {
   let open: Block | null = null
   let fenced = false
   for (const line of text.split(/\r?\n/)) {
-    if (line.trim().startsWith('```')) {
+    if (FENCE.test(line)) {
       fenced = !fenced
       open = fenced ? { kind: 'code', lines: [] } : null
       if (open) out.push(open)
@@ -80,7 +82,8 @@ function blocks(text: string): Block[] {
     } else if (item) {
       const [, space = '', mark = '', words = ''] = item
       const ordered = /\d/.test(mark)
-      if (open?.kind !== 'list') {
+      // Another kind of mark at the outer level starts another list.
+      if (open?.kind !== 'list' || (space.length < 2 && open.ordered !== ordered)) {
         open = { kind: 'list', ordered, items: [] }
         out.push(open)
       }
@@ -138,7 +141,8 @@ function draw(block: Block, key: number, headings: boolean): ReactNode {
   }
   if (block.kind === 'table') {
     const headed = block.rows.length > 1 && RULE.test(block.rows[1] ?? '')
-    const rows = block.rows.filter((row) => !RULE.test(row))
+    // Only the line under the headings is a rule. A later row of dashes is a row.
+    const rows = block.rows.filter((_, i) => !(headed && i === 1))
     return (
       <div key={key} className="md-table">
         <table>

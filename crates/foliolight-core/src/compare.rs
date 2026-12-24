@@ -7,6 +7,7 @@
 //! The order of names in an object, and spaces between XML elements, mean
 //! nothing and are not compared. Everything else is.
 
+use crate::dataset::{Field, Origin};
 use crate::fpath::Path as FPath;
 use crate::parsers::node::{Flow, Kind};
 use crate::tree::{Tree, is_markup};
@@ -44,6 +45,8 @@ type Print = [u8; 32];
 enum Content {
     /// The words, and all of the markup when there is some.
     Value(String, Option<String>),
+    /// A number, or true or false, which is not the same as text.
+    Plain(String),
     Nothing,
     Group(BTreeMap<String, Content>),
     List(Vec<Content>),
@@ -55,14 +58,27 @@ fn is_uuid_name(name: &str) -> bool {
     name.ends_with("uuid") || name.ends_with("uuids")
 }
 
-fn markup(tree: &Tree, out: &mut String) {
+/// Whether a field holds a UUID, by its name or by where it is read.
+pub fn holds_uuid(field: &Field) -> bool {
+    let from = match &field.origin {
+        Origin::Path(path) => path.as_str(),
+        Origin::Column(name) => name,
+    };
+    let last = from.rsplit('/').next().unwrap_or_default();
+    is_uuid_name(&field.id) || is_uuid_name(last.trim_matches(['"', '\'']))
+}
+
+fn markup(tree: &Tree, without_uuids: bool, out: &mut String) {
     match tree.kind {
         Kind::Element => {
             let name = tree.name.as_deref().unwrap_or_default();
             out.push('<');
             out.push_str(name);
             let mut attributes: Vec<_> = tree.children.iter().collect();
-            attributes.retain(|c| c.kind == Kind::Attribute);
+            attributes.retain(|c| {
+                c.kind == Kind::Attribute
+                    && !(without_uuids && is_uuid_name(c.name.as_deref().unwrap_or_default()))
+            });
             attributes.sort_by_key(|c| c.name.as_deref());
             for each in attributes {
                 let name = each.name.as_deref().unwrap_or_default();
@@ -70,7 +86,7 @@ fn markup(tree: &Tree, out: &mut String) {
             }
             out.push('>');
             let inside = tree.children.iter().filter(|c| c.kind != Kind::Attribute);
-            inside.for_each(|c| markup(c, out));
+            inside.for_each(|c| markup(c, without_uuids, out));
             out.push_str("</>");
         }
         _ if tree.text.trim().is_empty() && tree.text.contains('\n') => {}
@@ -101,22 +117,28 @@ fn content(tree: &Tree, without_uuids: bool, depth: usize) -> Content {
                 .children
                 .iter()
                 .partition(|c| c.kind == Kind::Attribute);
+            let attributes: Vec<_> = attributes
+                .into_iter()
+                .filter(|a| !left_out(a.name.as_deref().unwrap_or_default()))
+                .collect();
             let has_text = inside.iter().any(|c| c.kind == Kind::Text && !is_blank(c));
-            let has_elements = inside.iter().any(|c| c.kind == Kind::Element);
+            let elements = || inside.iter().filter(|c| c.kind == Kind::Element);
+            let has_elements = elements().next().is_some();
+            let formatted = |c: &&&Tree| is_markup(c.name.as_deref());
+            // Text with formatting is one value. A structure that happens to
+            // hold a paragraph is not.
             let is_text = !has_elements
                 || has_text
                 || depth >= DEPTH
-                || inside
-                    .iter()
-                    .any(|c| c.kind == Kind::Element && is_markup(c.name.as_deref()));
+                || elements().all(|c| is_markup(c.name.as_deref()));
+            let written = |all: &[&Tree]| {
+                let mut out = String::new();
+                all.iter().for_each(|c| markup(c, without_uuids, &mut out));
+                out
+            };
             let own = is_text.then(|| {
                 let text = tree.scalar().unwrap_or_default();
-                let whole = has_elements.then(|| {
-                    let mut whole = String::new();
-                    inside.iter().for_each(|c| markup(c, &mut whole));
-                    whole
-                });
-                Content::Value(text, whole)
+                Content::Value(text, has_elements.then(|| written(&inside)))
             });
             if attributes.is_empty()
                 && let Some(own) = own
@@ -126,9 +148,7 @@ fn content(tree: &Tree, without_uuids: bool, depth: usize) -> Content {
             let mut group = BTreeMap::new();
             for each in attributes {
                 let name = each.name.as_deref().unwrap_or_default();
-                if !left_out(name) {
-                    group.insert(format!("@{name}"), Content::Value(each.text.clone(), None));
-                }
+                group.insert(format!("@{name}"), Content::Value(each.text.clone(), None));
             }
             if let Some(own) = own {
                 if own != Content::Value(String::new(), None) {
@@ -136,8 +156,15 @@ fn content(tree: &Tree, without_uuids: bool, depth: usize) -> Content {
                 }
                 return Content::Group(group);
             }
+            // Paragraphs next to other elements keep their order among them.
+            let prose: Vec<&Tree> = elements().filter(formatted).copied().collect();
+            if !prose.is_empty() {
+                let words: Vec<String> = prose.iter().filter_map(|c| c.scalar()).collect();
+                let whole = Some(written(&prose));
+                group.insert("#text".into(), Content::Value(words.join(" "), whole));
+            }
             let mut children: BTreeMap<String, Vec<Content>> = BTreeMap::new();
-            for each in inside.into_iter().filter(|c| c.kind == Kind::Element) {
+            for each in elements().filter(|c| !formatted(c)) {
                 let name = each.name.clone().unwrap_or_default();
                 if !left_out(&name) {
                     children.entry(name).or_default().push(inner(each));
@@ -149,6 +176,7 @@ fn content(tree: &Tree, without_uuids: bool, depth: usize) -> Content {
             }
             Content::Group(group)
         }
+        Kind::Number | Kind::Bool => Content::Plain(tree.text.clone()),
         _ => Content::Value(tree.text.clone(), None),
     }
 }
@@ -180,6 +208,7 @@ fn feed(content: &Content, hash: &mut Sha256) {
             piece(4, &items.len().to_string());
             items.iter().for_each(|i| feed(i, hash));
         }
+        Content::Plain(text) => piece(5, text),
     }
 }
 
@@ -396,7 +425,17 @@ fn walk(
             items(std::slice::from_ref(a), b, place, result);
         }
         _ => {
-            let (a, b) = (this.map(words), other.map(words));
+            // 1 and "1" read alike, so the text is shown in quotes.
+            let quoted = matches!(
+                (this, other),
+                (Some(Content::Plain(_)), Some(Content::Value(..)))
+                    | (Some(Content::Value(..)), Some(Content::Plain(_)))
+            );
+            let shown = |c: &Content| match c {
+                Content::Value(text, _) if quoted => format!("\"{text}\""),
+                other => words(other),
+            };
+            let (a, b) = (this.map(shown), other.map(shown));
             let how = if a == b { How::Written } else { How::Value };
             add(a, b, how, place, result);
         }
@@ -473,7 +512,7 @@ fn own_name<'c>(item: &'c Content, name: &str) -> Option<&'c str> {
     };
     let found = fields.get(name).or_else(|| fields.get(&format!("@{name}")));
     match found {
-        Some(Content::Value(text, _)) => Some(text),
+        Some(Content::Value(text, _) | Content::Plain(text)) => Some(text),
         _ => None,
     }
 }
@@ -507,7 +546,7 @@ fn items(this: &[Content], other: &[Content], place: &mut Vec<String>, result: &
                 step(name.clone(), None, Some(item), result);
             }
         }
-        if result.found.len() == before && !result.more {
+        if result.found.len() == before && !result.more && names != others {
             let (a, b) = (names.join(", "), others.join(", "));
             add(Some(a), Some(b), How::Order, place, result);
         }
@@ -533,7 +572,7 @@ fn items(this: &[Content], other: &[Content], place: &mut Vec<String>, result: &
 fn words(content: &Content) -> String {
     match content {
         Content::Nothing => "null".into(),
-        Content::Value(text, _) => text.clone(),
+        Content::Value(text, _) | Content::Plain(text) => text.clone(),
         Content::Group(fields) if fields.is_empty() => "{}".into(),
         Content::List(items) if items.is_empty() => "[]".into(),
         // A value in one file and a group in the other.
@@ -671,6 +710,55 @@ mod tests {
         assert_eq!(told(&a, &b).len(), 2);
         assert_eq!(print_of(&a, true), print_of(&b, true));
         assert!(differences(Some(&a), Some(&b), true).found.is_empty());
+    }
+
+    #[test]
+    fn a_number_is_not_the_text_that_reads_like_it() {
+        let a = json(r#"{"a": 1, "b": true, "l": [{"id": 1}]}"#);
+        let b = json(r#"{"a": "1", "b": "true", "l": [{"id": 1}]}"#);
+        assert_eq!(
+            told(&a, &b),
+            ["A: 1 | \"1\" Value", "B: true | \"true\" Value"]
+        );
+        let yaml = tree("a: 1\nb: true\nl: [{id: 1}]\n", Format::Yaml);
+        assert!(told(&a, &yaml).is_empty());
+    }
+
+    #[test]
+    fn xml_left_without_uuids_says_nothing_about_them() {
+        for (a, b) in [
+            ("<r><t uuid='1'>x</t></r>", "<r><t uuid='2'>x</t></r>"),
+            ("<r><t uuid='1'>x</t></r>", "<r><t>x</t></r>"),
+            (
+                "<r><p>See <a uuid='1'>it</a></p></r>",
+                "<r><p>See <a uuid='2'>it</a></p></r>",
+            ),
+            (
+                "<r><l uuid='1'><i id='a' uuid='2'/></l></r>",
+                "<r><l uuid='3'><i id='a' uuid='4'/></l></r>",
+            ),
+        ] {
+            let (a, b) = (tree(a, Format::Xml), tree(b, Format::Xml));
+            assert_eq!(print_of(&a, true), print_of(&b, true));
+            let found = differences(Some(&a), Some(&b), true).found;
+            assert!(found.is_empty(), "{found:?}");
+        }
+    }
+
+    #[test]
+    fn a_paragraph_does_not_turn_a_structure_into_text() {
+        let a = tree(
+            "<r><part><title>T</title><p>a</p><part><p>b</p></part></part></r>",
+            Format::Xml,
+        );
+        let b = tree(
+            "<r><part><title>U</title><p>a</p><part><p>c</p></part></part></r>",
+            Format::Xml,
+        );
+        assert_eq!(
+            told(&a, &b),
+            ["Part > Part: b | c Value", "Part > Title: T | U Value"]
+        );
     }
 
     #[test]

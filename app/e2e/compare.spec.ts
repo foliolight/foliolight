@@ -70,6 +70,7 @@ for (const { theme, size, scale } of looks) {
     await expect(page.getByRole('tab', { name: 'Outline' })).toHaveAttribute('aria-selected', 'true')
     await expect(page.locator('.outline [aria-selected=true], [role=treeitem][aria-selected=true]').last()).toBeVisible()
     await page.getByRole('button', { name: 'Back to the comparison' }).click()
+    await expect(panel.getByRole('heading', { name: 'Compare files' })).toBeFocused()
     await expect(panel.locator('.two-sides mark')).toHaveText(['30', '90'])
 
     await panel.getByLabel('What to compare').selectOption('The rest of the file')

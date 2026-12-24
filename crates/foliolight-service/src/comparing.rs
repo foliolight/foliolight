@@ -9,16 +9,17 @@ use crate::session::Session;
 use crate::tables::Records;
 use crate::viewing::{find_dataset, find_view, waiting, whole_record};
 use crate::{Service, read};
+use foliolight_core::Limits;
 use foliolight_core::compare::{
-    Difference, Differences, How, Matched, Outcome, Pair, Record, differences, match_up, prints,
-    rest_differences,
+    Difference, Differences, How, Matched, Outcome, Pair, Record, differences, holds_uuid,
+    match_up, prints, rest_differences,
 };
 use foliolight_core::dataset::{Cell, Table};
-use foliolight_core::document::{Document, Format, Shared};
+use foliolight_core::document::{Document, Format, Shared, from_text};
 use foliolight_core::fpath::Path as FPath;
 use foliolight_core::parsers::node::{Flow, Kind};
 use foliolight_core::tree::Tree;
-use foliolight_core::view;
+use foliolight_core::view::{self, Dataset, View};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -209,6 +210,27 @@ fn family(format: Format) -> Format {
     }
 }
 
+/// What is in no list of records. All of a CSV file is in its one list, so
+/// only the headings are left.
+fn rest_of(
+    this: &Document,
+    other: &Document,
+    sources: &[&FPath],
+    without_uuids: bool,
+) -> Answer<Differences> {
+    let (Some(a), Some(b)) = (this.table(), other.table()) else {
+        let (this, other) = (whole(this)?, whole(other)?);
+        return Ok(rest_differences(this, other, sources, without_uuids));
+    };
+    let headings = |columns: &[String]| {
+        let text = json!({ "columns": columns }).to_string();
+        let document = from_text(&text, Format::Json, &Limits::default())?;
+        whole(&document)
+    };
+    let (a, b) = (headings(&a.columns)?, headings(&b.columns)?);
+    Ok(differences(Some(&a), Some(&b), false))
+}
+
 fn outcome_word(outcome: Outcome) -> &'static str {
     match outcome {
         Outcome::Different => "different",
@@ -296,17 +318,17 @@ impl Service {
 
     fn other_side(&self, session: &Session, other: u64) -> Answer<Arc<Session>> {
         let other = self.session(&json!({ "session": other }))?;
-        let formats = [session.document()?.format, other.document()?.format].map(family);
-        if formats[0] != formats[1] {
+        let (a, b) = (session.document()?, other.document()?);
+        // A workbook is read as JSON, but is not the same kind of file.
+        if (family(a.format), a.is_workbook()) != (family(b.format), b.is_workbook()) {
             return Err(Failure::new("other-format"));
         }
         Ok(other)
     }
 
-    fn side(&self, session: &Session, view: &str, dataset: &str) -> Answer<Side> {
-        let shelf = self.shelf_for(session, view);
-        let view = find_view(&shelf, view)?;
-        let dataset = find_dataset(view, dataset)?;
+    /// Both files are read with the view and dataset of this one. The other
+    /// file may have no plain table of its own.
+    fn side(&self, session: &Session, view: &View, dataset: &Dataset) -> Answer<Side> {
         Ok(Side {
             document: session.document()?,
             records: self.records(session, view, dataset)?,
@@ -317,7 +339,11 @@ impl Service {
 
     fn compare(&self, session: &Session, asked: &Asked) -> Answer<Value> {
         let other = match self.other_side(session, asked.other) {
-            Err(failure) if failure.code == "still-opening" => return Ok(waiting(0)),
+            Err(failure) if failure.code == "still-opening" => {
+                // The window asks again at once.
+                std::thread::sleep(FIRST_WAIT);
+                return Ok(waiting(0));
+            }
             other => other?,
         };
         let without = asked.without_uuids;
@@ -337,10 +363,16 @@ impl Service {
         let job = match known {
             Some(job) => job,
             None => {
-                let job = if let (Some(id), Some(dataset)) = (&asked.view, &asked.dataset) {
-                    let this = self.side(session, id, dataset)?;
-                    let mut that = self.side(&other, id, dataset)?;
-                    that.key.clone_from(&this.key);
+                let job = if let (Some(view), Some(dataset)) = (view, &asked.dataset) {
+                    let dataset = find_dataset(view, dataset)?;
+                    let mut this = self.side(session, view, dataset)?;
+                    let mut that = self.side(&other, view, dataset)?;
+                    let fields = &dataset.definition.fields;
+                    let key = fields.iter().find(|f| Some(&f.id) == dataset.key.as_ref());
+                    if without && key.is_some_and(holds_uuid) {
+                        this.key = None;
+                        that.key = None;
+                    }
                     Job::start(move |job| {
                         let this = job.read_side(&this, without)?;
                         let other = job.read_side(&that, without)?;
@@ -358,8 +390,7 @@ impl Service {
                     Job::start(move |_| {
                         let [this, other] = documents;
                         let sources: Vec<&FPath> = sources.iter().collect();
-                        let (this, other) = (whole(&this)?, whole(&other)?);
-                        let found = rest_differences(this, other, &sources, without);
+                        let found = rest_of(&this, &other, &sources, without)?;
                         Ok(Outcomes::Rest(found))
                     })?
                 };
@@ -394,10 +425,13 @@ impl Service {
 
     fn compare_record(&self, session: &Session, asked: &RecordAsked) -> Answer<Value> {
         let other = self.other_side(session, asked.other)?;
+        let shelf = self.shelf_for(session, &asked.view);
+        let view = find_view(&shelf, &asked.view)?;
+        let dataset = find_dataset(view, &asked.dataset)?;
         let mut address = None;
         let mut read = |session: &Session, row: Option<usize>| -> Answer<Option<Tree>> {
             let Some(row) = row else { return Ok(None) };
-            let side = self.side(session, &asked.view, &asked.dataset)?;
+            let side = self.side(session, view, dataset)?;
             let Ok(table) = side.records.table()? else {
                 return Err(Failure::new("still-opening"));
             };

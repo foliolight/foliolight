@@ -588,11 +588,20 @@ impl Service {
                 max_file_bytes: most * 1024 * 1024,
                 ..foliolight_core::Limits::default()
             };
-            location.unpacked(&limits)?.unwrap_or_default()
+            match location.unpacked(&limits) {
+                Err(failure) if failure.code == "too-large" => {
+                    return Err(Failure::new("attachment-too-large"));
+                }
+                bytes => bytes?.unwrap_or_default(),
+            }
         } else {
             let path = location.file;
-            if !std::fs::metadata(&path)?.is_file() {
+            let meta = std::fs::metadata(&path)?;
+            if !meta.is_file() {
                 return Err(Failure::new("not-a-file"));
+            }
+            if foliolight_core::library::is_cloud_only(&meta) {
+                return Err(Failure::new("cloud-only"));
             }
             let mut start = Vec::new();
             let file = std::fs::File::open(path)?;
@@ -600,7 +609,15 @@ impl Service {
             start
         };
         let shortened = bytes.len() > MARKDOWN;
-        bytes.truncate(MARKDOWN);
+        if shortened {
+            bytes.truncate(MARKDOWN);
+            // The cut can fall inside a character.
+            if let Err(split) = std::str::from_utf8(&bytes)
+                && split.error_len().is_none()
+            {
+                bytes.truncate(split.valid_up_to());
+            }
+        }
         let text = String::from_utf8_lossy(&bytes);
         let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
         Ok(json!({"text": text, "shortened": shortened}))

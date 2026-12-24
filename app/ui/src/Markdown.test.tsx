@@ -27,6 +27,19 @@ describe('Markdown', () => {
     expect(box.querySelector('.md-heading')?.textContent).toBe('Heading')
   })
 
+  it('keeps a row of dashes, and tells code from a sentence about it', () => {
+    const box = draw('| a |\n|---|\n| - |\n\n```x``` is inline\n\nafter')
+    expect([...box.querySelectorAll('td')].map((td) => td.textContent)).toEqual(['-'])
+    expect(box.querySelector('pre')).toBeNull()
+    expect(box.textContent).toContain('after')
+  })
+
+  it('does not join a numbered list to a bulleted one', () => {
+    const box = draw('- a\n  1. inner\n- b\n1. one')
+    expect(box.querySelectorAll('ul li')).toHaveLength(3)
+    expect(box.querySelectorAll('ol li')).toHaveLength(1)
+  })
+
   it('keeps markup as text and fetches nothing', () => {
     const hostile = [
       '<script>alert(1)</script>',

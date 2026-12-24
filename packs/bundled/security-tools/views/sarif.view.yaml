@@ -12,7 +12,11 @@ match:
   formats: [json, yaml]
   all:
     - rootKey: version
+    - exists: "/runs"
+  # A file without any run has no tool to name.
+  any:
     - exists: "/runs/*/tool/driver/name"
+    - jsonSchemaId: "*sarif*"
 datasets:
   - id: results
     label: Results
@@ -28,7 +32,8 @@ datasets:
       suppressed: { path: "suppressions/*", label: Suppressions, type: count }
   - id: rules
     label: Rules
-    source: "/runs/*/tool/driver/rules/*"
+    # The tool and its extensions each describe their own rules.
+    source: "/runs/*/tool/**/rules/*"
     key: rule
     fields:
       rule: { path: id, label: Rule }

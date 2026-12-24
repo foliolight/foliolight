@@ -200,6 +200,40 @@ fn two_versions_of_a_plan_add_up() {
 }
 
 #[test]
+fn a_file_without_the_rows_is_compared_as_empty() {
+    let workbook = fixture("formats/workbook/plan.xlsx");
+    let app = start(&[
+        ("Example/A/a.csv", b"ID,Name\n1,x\n2,y\n"),
+        ("Example/A/empty.csv", b"ID,Title\n"),
+        ("Example/A/plan.xlsx", &workbook),
+        ("Example/A/a.json", b"{\"a\": 1}"),
+    ]);
+    let open = |name: &str| app.open(&format!("Example/A/{name}"));
+    let (this, other) = (open("a.csv"), open("empty.csv"));
+    let args = json!({"session": this, "other": other, "view": "plain:csv",
+        "dataset": "rows", "count": 10});
+    let found = app.ask("compare", args);
+    assert_eq!((&found["onlyThis"], &found["same"]), (&json!(2), &json!(0)));
+    let detail = app.ask(
+        "compareRecord",
+        json!({"session": this, "other": other, "view": "plain:csv", "dataset": "rows",
+            "this": 0, "otherRow": null}),
+    );
+    assert_eq!(detail["differences"].as_array().unwrap().len(), 2);
+    // What is left over is the headings.
+    let args = json!({"session": this, "other": other, "view": "plain:csv"});
+    let rest = app.ask("compare", args);
+    assert_eq!(
+        rest["differences"][0]["place"],
+        json!(["Columns", "Item 2"])
+    );
+
+    let args = json!({"session": open("plan.xlsx"), "other": open("a.json")});
+    let failed = app.service.call("compare", args);
+    assert_eq!(failed.unwrap_err().code, "other-format");
+}
+
+#[test]
 fn files_that_cannot_be_compared_say_so() {
     let app = start(&[
         ("Example/A/a.json", b"{\"a\": 1}"),

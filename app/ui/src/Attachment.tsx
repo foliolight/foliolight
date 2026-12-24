@@ -99,7 +99,7 @@ export function Attachment({ place }: { place: Place }) {
       </div>
       <div className="notices">
         {problem && (
-          <FailurePanel title="Cannot show this file" code={problem.code} detail={problem.detail} />
+          <FailurePanel title="Cannot show this file" code={problem.code} detail={problem.detail} actions={button} />
         )}
         {!showable && !written && (
           <Notice tone="info" title="Foliolight does not show this kind of file" actions={button}>

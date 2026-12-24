@@ -182,6 +182,14 @@ fn describe_view(installed: &Installed) -> Value {
 }
 
 fn plain(tree: &Tree) -> Value {
+    // <property name="a">b</property> says what JSON writes as two keys.
+    if tree.kind == Kind::Element
+        && let [name, text] = tree.children.as_slice()
+        && (name.kind, name.name.as_deref()) == (Kind::Attribute, Some("name"))
+        && text.kind == Kind::Text
+    {
+        return json!({"name": name.text, "value": text.text});
+    }
     // An XML element can say everything in attributes and have no text.
     if tree.kind == Kind::Element && tree.scalar().is_none_or(|t| t.trim().is_empty()) {
         let attributes = tree.children.iter().filter(|c| c.kind == Kind::Attribute);

@@ -366,6 +366,53 @@ fn files_of_scanners_and_build_tools_find_their_view_and_count_right() {
 }
 
 #[test]
+fn tool_files_written_other_ways_are_still_read() {
+    let shelf = Shelf::new(&[pack("security-tools")], &[]);
+    let folder = tempfile::tempdir().unwrap();
+    let open_as = |name: &str, text: &str| {
+        let path = folder.path().join(name);
+        std::fs::write(&path, text).unwrap();
+        open(&path)
+    };
+    // A rule of an extension is a rule too.
+    let sarif = open_as(
+        "a.sarif",
+        r#"{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "a",
+            "rules": [{"id": "R1"}]}, "extensions": [{"name": "b",
+            "rules": [{"id": "R2"}]}]}, "results": []}]}"#,
+    );
+    assert_eq!(views_for(&shelf, &sarif), ["foliolight/sarif"]);
+    let view = &shelf.get("foliolight/sarif").unwrap().view;
+    assert_eq!(table(view, "rules", &sarif).len(), 2);
+
+    // Another prefix for the same namespace changes nothing.
+    let xml = open_as(
+        "b.xml",
+        r#"<c:bom xmlns:c="http://cyclonedx.org/schema/bom/1.5"><c:components>
+            <c:component type="library"><c:name>x</c:name></c:component>
+            </c:components></c:bom>"#,
+    );
+    assert_eq!(views_for(&shelf, &xml), ["foliolight/cyclonedx-xml"]);
+    let view = &shelf.get("foliolight/cyclonedx-xml").unwrap().view;
+    assert_eq!(table(view, "components", &xml).len(), 1);
+
+    let spdx = open_as(
+        "c.json",
+        r#"{"spdxVersion": "SPDX-2.3", "SPDXID": "SPDXRef-DOCUMENT", "packages": [
+            {"name": "a", "licenseConcluded": "NONE"},
+            {"name": "b", "licenseConcluded": "MIT"}]}"#,
+    );
+    assert_eq!(views_for(&shelf, &spdx), ["foliolight/spdx"]);
+    let view = &shelf.get("foliolight/spdx").unwrap().view;
+    let packages = table(view, "packages", &spdx);
+    let tile = view.sections().into_iter().flat_map(widgets);
+    let mut tile = tile.filter(|w| w.label == "No license concluded");
+    let filter = tile.next().unwrap().filter.clone().unwrap();
+    let chosen = packages.select(&filter).unwrap();
+    assert_eq!(chosen, [true, false]);
+}
+
+#[test]
 fn every_bundled_view_passes_its_author_checks() {
     let packs = ["fedramp-json", "oscal", "security-tools"].map(pack);
     let others: Vec<&Value> = packs.iter().flat_map(Pack::views).collect();

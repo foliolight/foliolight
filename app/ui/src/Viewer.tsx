@@ -375,6 +375,7 @@ export function Viewer(props: {
             status={status}
             view={active}
             plain={plain}
+            shown={isComparing}
             onOutline={showInOutline}
             onClose={() => {
               setComparing('no')

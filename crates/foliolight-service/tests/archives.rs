@@ -335,3 +335,21 @@ fn a_workbook_has_a_table_for_each_sheet() {
         }
     }
 }
+
+#[test]
+fn a_long_markdown_file_is_cut_between_characters() {
+    // The cut falls inside the two bytes of the é.
+    let long = format!("# Notes\n{}é and more", "x".repeat(512 * 1024 - 9));
+    let app = start(&[
+        ("Example/A/a.md", long.as_bytes()),
+        ("Example/A/b.txt", b"text"),
+    ]);
+    let ask = |name: &str| {
+        let args = json!({"library": app.library, "path": format!("Example/A/{name}")});
+        app.service.call("markdown", args)
+    };
+    let found = ask("a.md").unwrap();
+    assert_eq!(found["shortened"], true);
+    assert!(found["text"].as_str().unwrap().ends_with('x'));
+    assert_eq!(ask("b.txt").unwrap_err().code, "not-markdown");
+}

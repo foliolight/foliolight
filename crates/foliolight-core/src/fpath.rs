@@ -227,13 +227,20 @@ impl Step {
         matches!(self.name, Name::Attribute(_))
     }
 
-    pub(crate) fn matches_name(&self, name: Option<&str>) -> bool {
-        matches!(&self.name, Name::Exact(n) if Some(n.as_str()) == name)
+    /// `element` when the name is that of an XML element.
+    pub(crate) fn matches_name(&self, name: Option<&str>, element: bool) -> bool {
+        let Name::Exact(wanted) = &self.name else {
+            return false;
+        };
+        name.is_some_and(|found| same_name(wanted, found, element))
     }
 
     pub(crate) fn name_matches(&self, tree: &Tree) -> bool {
         match &self.name {
-            Name::Exact(name) => tree.kind != Kind::Attribute && tree.name.as_deref() == Some(name),
+            Name::Exact(_) => {
+                tree.kind != Kind::Attribute
+                    && self.matches_name(tree.name.as_deref(), tree.kind == Kind::Element)
+            }
             // In JSON and YAML an attribute is the same as a key.
             Name::Attribute(name) => {
                 tree.kind != Kind::Element && tree.name.as_deref() == Some(name)
@@ -249,6 +256,13 @@ impl Step {
     }
 }
 
+/// Which prefix an XML file gives a namespace is its own choice, so a name
+/// written without one matches an element with any.
+fn same_name(wanted: &str, found: &str, element: bool) -> bool {
+    let unprefixed = || found.rsplit_once(':').is_some_and(|f| f.1 == wanted);
+    found == wanted || element && !wanted.contains(':') && unprefixed()
+}
+
 impl Filter {
     fn keeps(&self, tree: &Tree) -> bool {
         match self {
@@ -260,7 +274,12 @@ impl Filter {
             } => tree.children.iter().any(|c| {
                 let right_kind =
                     c.kind == Kind::Attribute || !attribute || tree.kind == Kind::Object;
-                right_kind && c.name.as_deref() == Some(key) && c.scalar().as_deref() == Some(value)
+                let element = c.kind == Kind::Element;
+                let named = c
+                    .name
+                    .as_deref()
+                    .is_some_and(|n| same_name(key, n, element));
+                right_kind && named && c.scalar().as_deref() == Some(value)
             }),
         }
     }

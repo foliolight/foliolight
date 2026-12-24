@@ -92,6 +92,8 @@ FPath is a deliberately small, bounded path language that works the same on JSON
 | `@name` | XML attribute; for JSON and YAML, same as a key | `@uuid` |
 | `#text` | XML element text content | `title/#text` |
 
+A name written without a prefix matches an XML element with any prefix, because the prefix a file gives a namespace is the file's own choice.
+
 FPath evaluates over the node model, so JSON `props[name=x]/value` and XML `prop[@name=x]/@value` are both supported. Built-in OSCAL schemas use format-specific paths where the two formats differ, selected with a `formats` list on a section.
 
 ## 6. Sections and layouts
