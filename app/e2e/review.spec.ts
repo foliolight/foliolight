@@ -126,3 +126,10 @@ test.describe('pictures of the review screen', () => {
     }
   }
 })
+
+test('a view can be built for an unknown file from the review', async ({ app, page }) => {
+  await add(app, page, library(app))
+  await page.getByRole('button', { name: /^Build a view from .*Notes/ }).click()
+  await expect(page.getByRole('heading', { name: 'Step 1 of 5: Sample' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'notes.json' })).toBeVisible()
+})
