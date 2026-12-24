@@ -240,12 +240,15 @@ export function CommentsPanel(props: {
   /** Whether words of the document are kept with comments. */
   excerpts: boolean
   loose: boolean
+  /** Only the comments on the record in front, below it. */
+  only?: boolean
   onStart: () => void
   onGo: (address: string) => void
   onSetting: (name: string, value: unknown) => Promise<void>
 }) {
-  const { state, spot } = props
-  const { session, answer, draft, moving, refused } = state
+  const { state, spot, only = false } = props
+  const { session, answer, draft, refused } = state
+  const moving = only ? null : state.moving
   const [status, setStatus] = useState<CommentStatus | 'all'>('all')
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState<ReviewComment | null>(null)
@@ -287,7 +290,8 @@ export function CommentsPanel(props: {
     state.reload()
   }
   const closed = answer.problem ?? refused
-  const found = group(answer.comments, spot, status)
+  const all = group(answer.comments, spot, status)
+  const found = only ? { here: all.here, file: [], lost: [] } : all
   const list = (title: string, comments: ReviewComment[]) =>
     comments.length > 0 && (
       <section>
@@ -359,7 +363,7 @@ export function CommentsPanel(props: {
               Add comment
             </button>
           )}
-          {(answer.exists || !props.loose) && (
+          {!only && (answer.exists || !props.loose) && (
             <button type="button" className="button" onClick={() => setExporting(true)}>
               <DownloadSimpleIcon aria-hidden />
               Export…
@@ -403,7 +407,7 @@ export function CommentsPanel(props: {
         </Notice>
       )}
       {problem && <FailurePanel title="The comment was not changed" code={problem.code} detail={problem.detail} />}
-      {answer.comments.length > 0 && (
+      {!only && answer.comments.length > 0 && (
         <label className="comment-filter">
           <span>Show</span>
           <select
@@ -423,15 +427,21 @@ export function CommentsPanel(props: {
       {list(`On ${spot?.title ?? 'this item'}`, found.here)}
       {list(found.here.length > 0 ? 'Elsewhere in this file' : 'In this file', found.file)}
       {list('Not found in this version', found.lost)}
-      {answer.comments.length === 0 && !answer.problem && !draft && (
+      {only && found.here.length === 0 && !answer.problem && !draft && (
+        <p className="quiet">No comments on this record yet.</p>
+      )}
+      {only && all.file.length + all.lost.length > 0 && (
+        <p className="quiet">{`${count(all.file.length + all.lost.length, 'other comment')} on this file. Close this window to see all of them.`}</p>
+      )}
+      {!only && answer.comments.length === 0 && !answer.problem && !draft && (
         <p className="empty-note">
           {spot ? `No comments yet. A new one will be about ${spot.title}.` : 'No comments yet.'}
         </p>
       )}
-      {answer.comments.length > 0 && found.here.length + found.file.length + found.lost.length === 0 && (
+      {!only && answer.comments.length > 0 && found.here.length + found.file.length + found.lost.length === 0 && (
         <p className="empty-note">No comments with this status.</p>
       )}
-      {answer.others > 0 && (
+      {!only && answer.others > 0 && (
         <p className="quiet">{`${count(answer.others, 'comment')} in this folder ${answer.others === 1 ? 'is' : 'are'} about other files.`}</p>
       )}
       <p className="quiet">

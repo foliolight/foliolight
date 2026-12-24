@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { failureText } from './words'
 import {
   CheckCircleIcon,
@@ -256,14 +256,18 @@ export function Dialog(props: {
   title: string
   onClose: () => void
   children: ReactNode
-  footer: ReactNode
+  footer?: ReactNode
   wide?: boolean
+  /** Most of the window. The parts inside scroll by themselves. */
+  large?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const id = useId()
   useKeptFocus(body)
-  useEffect(() => {
+  // Closed while it is still in the page, so that focus goes back to what
+  // opened it. An ordinary effect is cleaned up too late for that.
+  useLayoutEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
     return () => dialog?.close()
@@ -271,9 +275,11 @@ export function Dialog(props: {
   return (
     <dialog
       ref={ref}
-      className={props.wide ? 'dialog wide' : 'dialog'}
+      className={`dialog${props.wide ? ' wide' : ''}${props.large ? ' large' : ''}`}
       aria-labelledby={id}
       onCancel={(event) => {
+        // Not when it comes from a dialog opened inside this one.
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         props.onClose()
       }}
@@ -285,7 +291,7 @@ export function Dialog(props: {
         </IconButton>
       </header>
       <div className="dialog-body" ref={body}>{props.children}</div>
-      <footer className="actions">{props.footer}</footer>
+      {props.footer && <footer className="actions">{props.footer}</footer>}
     </dialog>
   )
 }

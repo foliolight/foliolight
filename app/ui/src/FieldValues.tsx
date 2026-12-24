@@ -149,12 +149,20 @@ export function marked(mark: Mark | null | undefined | false) {
   return mark ? { ref: mark.reveal, 'data-found': true } : {}
 }
 
-export function FieldList({ fields, mark }: { fields: Filled[]; mark?: Mark | null }) {
+/** Values this long get a line of their own where fields stand side by side. */
+const WIDE = 120
+
+export function FieldList({ fields, mark, spread }: { fields: Filled[]; mark?: Mark | null; spread?: boolean }) {
+  const wide = (field: Filled) => spread && JSON.stringify(field.values).length > WIDE
   return (
-    <dl className="field-list" {...marked(mark?.field === null && mark)}>
+    <dl className={spread ? 'field-list spread' : 'field-list'} {...marked(mark?.field === null && mark)}>
       {fields.map((field, i) => (
-        // eslint-disable-next-line react/no-array-index-key
-        <div key={`${field.label}-${i}`} {...marked(mark?.field === i && mark)}>
+        <div
+          // eslint-disable-next-line react/no-array-index-key
+          key={`${field.label}-${i}`}
+          className={wide(field) ? 'wide' : undefined}
+          {...marked(mark?.field === i && mark)}
+        >
           <dt>{field.label}</dt>
           <dd>
             <Values field={field} />

@@ -1104,6 +1104,85 @@ dd {
   width: calc(42rem * var(--text-scale));
 }
 
+.dialog.large {
+  height: calc(100vh - 2rem);
+  width: calc(80rem * var(--text-scale));
+}
+
+/* The record and its comments each scroll, so a long record can be read while
+   a comment is written. Where there is no room for both, all of it scrolls. */
+.dialog.large > .dialog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+}
+
+.record-part {
+  display: flex;
+  flex: 1 0 calc(13rem * var(--text-scale));
+  flex-direction: column;
+  min-height: 0;
+}
+
+.record-part > .details {
+  min-height: 0;
+  padding: var(--space-3) var(--space-5);
+}
+
+.record-comments {
+  background: var(--bg-surface-subtle);
+  border-top: 1px solid var(--border-default);
+  flex: 0 0 auto;
+  max-height: max(50%, calc(17rem * var(--text-scale)));
+}
+
+.record-comments textarea {
+  height: calc(4.5rem * var(--text-scale));
+}
+
+.record-comments fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.record-comments legend {
+  float: left;
+}
+
+.record-comments .comment-form {
+  border-bottom: 0;
+}
+
+.record-comments .comment-choices {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.record-comments .comment-choices > select {
+  flex: none;
+}
+
+.record-comments .comment-choices > input {
+  flex: 1 1 calc(10rem * var(--text-scale));
+}
+
+.details .field-list.spread {
+  gap: var(--space-3) var(--space-6);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(18rem * var(--text-scale))), 1fr));
+}
+
+.field-list.spread > .wide {
+  grid-column: 1 / -1;
+}
+
+.field-list.spread .prose {
+  max-width: 100ch;
+}
+
 .dialog::backdrop {
   background: var(--bg-scrim);
   opacity: var(--scrim-opacity);

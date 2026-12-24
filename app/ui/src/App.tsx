@@ -26,7 +26,7 @@ import type { Pending } from './review-types'
 import { ask } from './useAnswer'
 import type { CrossLink } from './view-types'
 import { PendingNotice, ReviewFiles } from './ReviewFiles'
-import { FailurePanel, IconButton, Notice } from './parts'
+import { Dialog, FailurePanel, IconButton, Notice } from './parts'
 import { SettingsDialog } from './SettingsDialog'
 import type { About, Entry, Node, Place, Settings, Status } from './types'
 import { canWrite, useComments } from './useComments'
@@ -227,6 +227,8 @@ export function App() {
   const [sideTab, setSideTab] = useState<SideTab>('details')
   // Where the record beside the table is. The table itself knows only its row.
   const [recordPlace, setRecordPlace] = useState<{ address: string; title: string } | null>(null)
+  // The record is in a large window, with its comments below it.
+  const [large, setLarge] = useState(false)
   const [firstNotice, setFirstNotice] = useState(false)
   // An item to go to in a file that is being opened.
   const [sought, setSought] = useState<Sought | null>(null)
@@ -323,6 +325,7 @@ export function App() {
     setSelected(null)
     setChosen(null)
     setRecordPlace(null)
+    setLarge(false)
     setFirstNotice(false)
     setOutlinePlace(null)
     setSourceLine(null)
@@ -538,8 +541,11 @@ export function App() {
   }, [setDraft, spot])
   const startComment = useCallback(async () => {
     if (!canComment || commentSession === null) return
-    setSideTab('comments')
-    if (!sideOpen) toggle('side')
+    // The large window has the comments of its record already.
+    if (!large) {
+      setSideTab('comments')
+      if (!sideOpen) toggle('side')
+    }
     if (draft) return
     const refused = commentsAnswer?.problem ? null : await canWrite(commentSession)
     // Another file was opened while this was tried.
@@ -548,7 +554,7 @@ export function App() {
     if (refused || commentsAnswer?.problem) return
     if (commentsAnswer?.noticed) openDraft()
     else setFirstNotice(true)
-  }, [canComment, commentSession, commentsAnswer, draft, openDraft, setRefused, sideOpen, toggle])
+  }, [canComment, commentSession, commentsAnswer, draft, large, openDraft, setRefused, sideOpen, toggle])
 
   useEffect(() => {
     // At once if it is showing, so the next key typed is not lost.
@@ -619,6 +625,40 @@ export function App() {
 
   const libraryWidth = Math.max(libraryMin, widths.library ?? pixels(19, textScale))
   const sideWidth = Math.max(sideMin, widths.side ?? pixels(20, textScale))
+  const enlarged = large && !!chosen && !!status && !busy && !inReview
+  const recordSource =
+    busy || status?.format === 'XLSX'
+      ? null
+      : (line: number) => {
+          setLarge(false)
+          showSource(line)
+          setDrawer(null)
+        }
+  const recordOutline =
+    building || session === null
+      ? null
+      : (address: string) => {
+          setLarge(false)
+          showAddress(address)
+        }
+  const commentsPanel = (only: boolean) => (
+    <CommentsPanel
+      key={status?.session}
+      only={only}
+      state={comments}
+      spot={spot}
+      author={about.settings.comments.author}
+      authorLocked={about.locked.some((l) => l === 'comments' || l === 'comments.author')}
+      loose={!libraries.some((l) => l.id === shown?.library)}
+      onStart={() => void startComment()}
+      onGo={(address) => {
+        setLarge(false)
+        showAddress(address)
+      }}
+      onSetting={saveSetting}
+      excerpts={about.settings.comments.storeExcerpts}
+    />
+  )
   return (
     <LinksContext value={links}>
       <div className="shell" data-layout={layout}>
@@ -884,15 +924,9 @@ export function App() {
                   onPlace={setRecordPlace}
                   session={status.session}
                   chosen={chosen}
-                  onShowSource={
-                    busy || status.format === 'XLSX'
-                      ? null
-                      : (line) => {
-                          showSource(line)
-                          setDrawer(null)
-                        }
-                  }
-                  onShowOutline={building || session === null ? null : showAddress}
+                  onShowSource={recordSource}
+                  onShowOutline={recordOutline}
+                  onEnlarge={busy ? null : () => setLarge(true)}
                 />
               ) : (
                 <DetailsPanel
@@ -911,18 +945,8 @@ export function App() {
               </div>
               {!busy && sideTab === 'comments' && (
                 <div className="side-panel" id="side-comments" role="tabpanel" aria-labelledby="side-tab-comments">
-                  <CommentsPanel
-                    key={status?.session}
-                    state={comments}
-                    spot={spot}
-                    author={about.settings.comments.author}
-                    authorLocked={about.locked.some((l) => l === 'comments' || l === 'comments.author')}
-                    loose={!libraries.some((l) => l.id === shown?.library)}
-                    onStart={() => void startComment()}
-                    onGo={showAddress}
-                    onSetting={saveSetting}
-                    excerpts={about.settings.comments.storeExcerpts}
-                  />
+                  {/* What is being written is in one place only. */}
+                  {!enlarged && commentsPanel(false)}
                 </div>
               )}
             </aside>
@@ -951,6 +975,26 @@ export function App() {
               })
             }}
           />
+        )}
+        {enlarged && chosen && status && (
+          <Dialog
+            large
+            title={recordPlace?.title ?? 'Record'}
+            onClose={() => setLarge(false)}
+          >
+            <section className="record-part" aria-label="Record">
+              <RecordPanel
+                large
+                session={status.session}
+                chosen={chosen}
+                onShowSource={recordSource}
+                onShowOutline={recordOutline}
+              />
+            </section>
+            <section className="record-part record-comments" aria-label="Comments on this record">
+              {commentsPanel(true)}
+            </section>
+          </Dialog>
         )}
         {firstNotice && commentsAnswer && (
           <FirstNotice

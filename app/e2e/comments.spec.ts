@@ -185,6 +185,66 @@ test('a record in a table gets a comment, and comments are exported', async ({ a
   expect(readFileSync(save, 'utf8')).toContain("'=1+1 is a formula")
 })
 
+for (const [width, height, scale, theme] of [
+  [1440, 900, 100, 'light'],
+  [960, 640, 100, 'dark'],
+  [960, 640, 160, 'light'],
+] as const) {
+  test(`a record opens in a large window with its comments (${width} ${scale} ${theme})`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height })
+    const { folder } = copy(app)
+    await app.start({ 'comments.author': 'A', 'ui.theme': theme, 'ui.textScale': scale }, folder)
+    const tree = page.getByRole('tree', { name: 'Systems and files' })
+    if (!(await tree.isVisible())) await page.getByRole('button', { name: 'Library', exact: true }).click()
+    await app.open(SYSTEM, 'VulnReports', 'report.json')
+    await page.getByRole('button', { name: 'Just this file' }).click()
+    await page.locator('.tile').first().click()
+    await page.locator('.row-button').first().click()
+    const title = (await panel(page).getByRole('heading', { level: 3 }).textContent()) ?? ''
+    // What is being written goes along, and is never in two places.
+    await panel(page).getByRole('tab', { name: 'Comments' }).click()
+    await panel(page).getByRole('button', { name: 'Add comment' }).click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await write(page, 'Begun beside the table')
+    await panel(page).getByRole('tab', { name: 'Details' }).click()
+    await panel(page).getByRole('button', { name: 'Open larger' }).click()
+    const large = page.getByRole('dialog', { name: title })
+    await expect(large.locator('.field-list')).toBeVisible()
+    await expect(page.getByRole('form', { includeHidden: true })).toHaveCount(1)
+    const text = large.getByRole('textbox', { name: 'Comment', exact: true })
+    await expect(text).toHaveValue('Begun beside the table')
+    await text.fill('Written below the record')
+    await app.checkAccessible()
+    await app.checkFit()
+    if (process.env.LOOK) await page.screenshot({ path: `test-results/look/record-${width}-${scale}-form.png` })
+    await large.getByRole('button', { name: 'Save comment' }).click()
+    await expect(large.getByText('Written below the record')).toBeVisible()
+    await expect(large.getByRole('button', { name: 'Add comment' })).toBeFocused()
+
+    // A second one, without leaving. A question asked on top closes alone.
+    await large.getByRole('button', { name: 'Add comment' }).click()
+    await text.fill('And another')
+    await large.getByRole('button', { name: 'Save comment' }).click()
+    await expect(large.getByRole('article')).toHaveCount(2)
+    await large.getByRole('button', { name: /^Delete/ }).first().click()
+    await expect(page.getByRole('dialog', { name: 'Delete this comment?' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'Delete this comment?' })).toHaveCount(0)
+    await expect(large).toBeVisible()
+    await app.checkAccessible()
+    if (process.env.LOOK) await page.screenshot({ path: `test-results/look/record-${width}-${scale}-comments.png` })
+
+    await page.keyboard.press('Escape')
+    await expect(large).toHaveCount(0)
+    await expect(panel(page).getByRole('button', { name: 'Open larger' })).toBeFocused()
+    await expect(panel(page).getByRole('tab', { name: 'Comments (2)' })).toBeVisible()
+    await panel(page).getByRole('button', { name: 'Open larger' }).click()
+    await large.getByRole('button', { name: 'Show in outline' }).click()
+    await expect(large).toHaveCount(0)
+    await expect(page.getByRole('tab', { name: 'Outline' })).toHaveAttribute('aria-selected', 'true')
+  })
+}
+
 test('while the comments of a file are read, those of the last file are gone', async ({ app, page }) => {
   const { folder } = copy(app)
   await app.start({}, folder)

@@ -6,6 +6,7 @@ import { Dashboard } from './Dashboard'
 import { DataTable, freshAsk, type TableAsk } from './DataTable'
 import { ExportDialog, type Exported } from './ExportDialog'
 import { FieldList, Values, marked, type Mark } from './FieldValues'
+import { ArrowsOutIcon } from './icons'
 import { FailurePanel, Notice } from './parts'
 import type { Settings } from './types'
 import { useAnswer } from './useAnswer'
@@ -495,15 +496,19 @@ export function RecordPanel(props: {
   onShowSource: ((line: number) => void) | null
   onShowOutline: ((address: string) => void) | null
   /** Where the record is and what it is called, once that is known. */
-  onPlace: (place: { address: string; title: string } | null) => void
+  onPlace?: (place: { address: string; title: string } | null) => void
+  /** Open the record in a large window. */
+  onEnlarge?: (() => void) | null
+  /** It is in the large window: fields side by side, and the name is in its title. */
+  large?: boolean
 }) {
-  const { session, chosen, onShowSource, onShowOutline, onPlace } = props
+  const { session, chosen, onShowSource, onShowOutline, onPlace, onEnlarge, large = false } = props
   const { view, section, row, field = null } = chosen
   const answer = useAnswer<RecordAnswer>('record', { session, view, section, row })
   const record = answer.value
   const current = answer.old ? null : record
   useEffect(() => {
-    onPlace(current && { address: current.address, title: recordTitle(current) })
+    onPlace?.(current && { address: current.address, title: recordTitle(current) })
   }, [current, onPlace])
   if (answer.problem) {
     return (
@@ -515,8 +520,14 @@ export function RecordPanel(props: {
   if (!record) return <p className="empty-note">Reading...</p>
   return (
     <div className="details" aria-busy={answer.old}>
-      <h3>{recordTitle(record)}</h3>
+      {!large && <h3>{recordTitle(record)}</h3>}
       <div className="actions">
+        {onEnlarge && (
+          <button type="button" className="button small" onClick={onEnlarge}>
+            <ArrowsOutIcon aria-hidden />
+            Open larger
+          </button>
+        )}
         {onShowOutline && (
           <button type="button" className="button small" onClick={() => onShowOutline(record.address)}>
             Show in outline
@@ -528,7 +539,7 @@ export function RecordPanel(props: {
           </button>
         )}
       </div>
-      <FieldList fields={record.fields} mark={field === null || answer.old ? null : { field, reveal: showField }} />
+      <FieldList spread={large} fields={record.fields} mark={field === null || answer.old ? null : { field, reveal: showField }} />
     </div>
   )
 }
