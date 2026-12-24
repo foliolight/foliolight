@@ -3,9 +3,11 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import { asProblem, call, type Problem } from './api'
-import type { CommentsAnswer, Draft, ReviewComment } from './comment-model'
+import type { CommentStatus, CommentsAnswer, Draft, ReviewComment } from './comment-model'
 import type { Status } from './types'
 import { useAnswer } from './useAnswer'
+
+type Filter = CommentStatus | 'all'
 
 const NONE: ReviewComment[] = []
 
@@ -28,6 +30,9 @@ export interface CommentsState {
   /** The comment that gets a new place. */
   moving: ReviewComment | null
   setMoving: (comment: ReviewComment | null) => void
+  /** Which comments the side panel lists. */
+  filter: Filter
+  setFilter: (filter: Filter) => void
 }
 
 /**
@@ -41,6 +46,12 @@ export function useComments(status: Status | null, file: string | null): Comment
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [refusals, setRefusals] = useState<Record<string, Problem>>({})
   const [move, setMove] = useState<{ session: number; comment: ReviewComment } | null>(null)
+  const [filtered, setFiltered] = useState<{ session: number; filter: Filter } | null>(null)
+  const filter = filtered && filtered.session === session ? filtered.filter : 'all'
+  const setFilter = useCallback(
+    (to: Filter) => setFiltered(session === null ? null : { session, filter: to }),
+    [session],
+  )
   const open = readable ? session : null
   const { value: mine, problem } = useAnswer<CommentsAnswer>(
     'comments',
@@ -76,8 +87,10 @@ export function useComments(status: Status | null, file: string | null): Comment
       setDraft,
       moving: move && move.session === session ? move.comment : null,
       setMoving,
+      filter,
+      setFilter,
     }),
-    [drafts, key, mine, move, open, problem, refusals, reload, session, setDraft, setMoving, setRefused],
+    [drafts, filter, key, mine, move, open, problem, refusals, reload, session, setDraft, setFilter, setMoving, setRefused],
   )
 }
 

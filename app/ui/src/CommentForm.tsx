@@ -22,7 +22,7 @@ export function CommentForm(props: {
   const [saving, setSaving] = useState(false)
   // Asked for only while there is no name yet.
   const [askName] = useState(!props.author && !authorLocked)
-  const [name, setName] = useState('')
+  const name = draft.name ?? ''
   const text = useRef<HTMLTextAreaElement>(null)
   useEffect(() => text.current?.focus(), [])
   const change = (to: Partial<Draft>) => state.setDraft({ ...draft, ...to })
@@ -179,7 +179,7 @@ export function CommentForm(props: {
               maxLength={100}
               placeholder="Shown with your comments"
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => change({ name: event.target.value })}
             />
           </>
         )}

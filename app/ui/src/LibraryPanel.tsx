@@ -172,6 +172,7 @@ export function LibraryPanel(props: {
   const [menu, setMenu] = useState<{ entry: Entry; at: { x: number; y: number } } | null>(null)
   const [mapping, setMapping] = useState<Entry | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
+  const moreButton = useRef<HTMLButtonElement>(null)
 
   const wanted = filter.trim().toLowerCase()
 
@@ -403,9 +404,10 @@ export function LibraryPanel(props: {
             type="button"
             className="button small"
             aria-haspopup="menu"
+            ref={moreButton}
             onClick={(event) => {
               const box = event.currentTarget.getBoundingClientRect()
-              setMenu({ entry: selected, at: { x: box.left, y: box.top } })
+              setMenu(menu ? null : { entry: selected, at: { x: box.left, y: box.top } })
             }}
           >
             <DotsThreeIcon aria-hidden />
@@ -419,6 +421,7 @@ export function LibraryPanel(props: {
           at={menu.at}
           items={menuItems(menu.entry)}
           onClose={closeMenu}
+          button={moreButton}
         />
       )}
       {mapping && (

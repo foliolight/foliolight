@@ -245,6 +245,61 @@ for (const [width, height, scale, theme] of [
   })
 }
 
+test('writing in the large window loses nothing', async ({ app, page }) => {
+  const { folder } = copy(app)
+  // One long record with an address, so that the window has to scroll inside.
+  const change = {
+    changeType: 'Adaptive',
+    changeDescription: 'An example change',
+    impactAnalysis: 'A long example text. '.repeat(900),
+    certificationPackageOverviewUri: 'https://example.com/overview.json',
+  }
+  const other = { ...change, changeDescription: 'Another example change' }
+  writeFileSync(join(folder, SYSTEM, 'VulnReports', 'changes.json'), JSON.stringify({ notifications: [change, other] }))
+  await app.start({ 'comments.noticed': ['packages'] }, folder)
+  await app.open(SYSTEM, 'VulnReports', 'changes.json')
+  await page.getByRole('button', { name: 'Just this file' }).click()
+  await page.getByRole('button', { name: 'An example change' }).click()
+  await panel(page).getByRole('button', { name: 'Open larger' }).click()
+  const large = page.getByRole('dialog', { name: 'An example change' })
+  await expect(large.getByText('https://example.com/overview.json')).toBeAttached()
+  const over = () => large.evaluate((d) => [d, d.querySelector('.dialog-body')].map((e) => e && e.scrollHeight - e.clientHeight))
+  expect(await over()).toEqual([0, 0])
+
+  await page.keyboard.press('ControlOrMeta+Alt+m')
+  const text = large.getByRole('textbox', { name: 'Comment', exact: true })
+  await text.fill('About all of it')
+  await large.getByRole('textbox', { name: 'Your name' }).fill('Example Writer')
+  // Loading the page again would lose it.
+  await page.keyboard.press('F5')
+  await page.keyboard.press('ControlOrMeta+r')
+  await expect(text).toHaveValue('About all of it')
+  await page.keyboard.press('Escape')
+  await panel(page).getByRole('button', { name: 'Open larger' }).click()
+  await expect(text).toHaveValue('About all of it')
+  await expect(large.getByRole('textbox', { name: 'Your name' })).toHaveValue('Example Writer')
+
+  // It is not about this record, which is said.
+  await large.getByRole('radio', { name: 'The whole document' }).check()
+  await large.getByRole('button', { name: 'Save comment' }).click()
+  await expect(large.getByText('It is about the whole document, so it is not listed here.')).toBeVisible()
+  await expect(large.getByText('1 other comment on this file.')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // Another record does not open the window by itself, and a filter is kept.
+  await page.getByRole('button', { name: 'Another example change' }).click()
+  await expect(panel(page).getByRole('heading', { name: 'Another example change' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await panel(page).getByRole('tab', { name: 'Comments (1)' }).click()
+  await panel(page).getByRole('combobox', { name: 'Show comments that are' }).selectOption('resolved')
+  await panel(page).getByRole('tab', { name: 'Details' }).click()
+  await panel(page).getByRole('button', { name: 'Open larger' }).click()
+  await expect(page.getByRole('dialog').getByText('1 other comment on this file.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await panel(page).getByRole('tab', { name: 'Comments (1)' }).click()
+  await expect(panel(page).getByRole('combobox', { name: 'Show comments that are' })).toHaveValue('resolved')
+})
+
 test('while the comments of a file are read, those of the last file are gone', async ({ app, page }) => {
   const { folder } = copy(app)
   await app.start({}, folder)

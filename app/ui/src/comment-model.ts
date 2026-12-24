@@ -62,6 +62,8 @@ export interface Draft {
   status: CommentStatus
   severity: Severity | null
   tags: string
+  /** The writer's name, while it is asked for. */
+  name?: string
   problem: Problem | null
 }
 

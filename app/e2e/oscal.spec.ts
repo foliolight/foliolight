@@ -50,11 +50,21 @@ test('a control of an open item opens in the plan of the same system', async ({ 
   await expect(page.getByRole('tree', { name: 'Outline' })).toBeFocused()
 
   // Back at the same page of the same file, with the same record.
-  await page.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('heading', { name: 'poam-2026-10.json' })).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Items' })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('row', { name: /POAM-004/ })).toHaveAttribute('aria-current', 'true')
-  await expect(link).toBeVisible()
+  const back = async () => {
+    await page.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByRole('heading', { name: 'poam-2026-10.json' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Items' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('row', { name: /POAM-004/ })).toHaveAttribute('aria-current', 'true')
+    await expect(link).toBeVisible()
+  }
+  await back()
+  // The same from the large window, which closes and stays closed.
+  await page.getByRole('button', { name: 'Open larger' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'IA-2: Open in the system security plan' }).click()
+  await expect(page.getByRole('heading', { name: 'ssp-2026-10.json' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await back()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   // A control the plan does not have is named, and the way back is offered.
   await page.getByRole('row', { name: /ZZ-99/ }).click()
   await page.getByRole('button', { name: 'ZZ-99: Open in the system security plan' }).click()

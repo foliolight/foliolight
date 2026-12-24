@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useCallback, useId, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { DotsThreeIcon, ListChecksIcon } from './icons'
 import { Dialog, Menu, type MenuItem, Notice, Status } from './parts'
 import { useAnswer } from './useAnswer'
@@ -34,6 +34,7 @@ export function ViewSelect(props: {
   const theirs = active?.startsWith('provider:') ?? false
   const changeable = active !== null && active !== views.plain && !theirs
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
   const closeMenu = useCallback(() => setMenu(null), [setMenu])
   // Seldom needed, so they do not take room from the file.
   const items: MenuItem[] = [
@@ -68,16 +69,17 @@ export function ViewSelect(props: {
           aria-label="View options"
           aria-haspopup="menu"
           aria-expanded={menu !== null}
+          ref={menuButton}
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect()
-            setMenu({ x: box.left, y: box.bottom + 4 })
+            setMenu(menu ? null : { x: box.left, y: box.bottom + 4 })
           }}
         >
           <DotsThreeIcon aria-hidden />
           Options
         </button>
       )}
-      {menu && <Menu label="View options" at={menu} items={items} onClose={closeMenu} />}
+      {menu && <Menu label="View options" at={menu} items={items} onClose={closeMenu} button={menuButton} />}
     </div>
   )
 }

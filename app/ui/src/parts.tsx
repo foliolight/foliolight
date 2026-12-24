@@ -308,9 +308,11 @@ export function Menu(props: {
   at: { x: number; y: number }
   items: MenuItem[]
   onClose: () => void
+  /** The button that opens and closes it. A press there is not one elsewhere. */
+  button?: RefObject<HTMLButtonElement | null>
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const { onClose, at } = props
+  const { onClose, at, button } = props
   useEffect(() => {
     const menu = ref.current
     if (!menu) return
@@ -320,14 +322,15 @@ export function Menu(props: {
     menu.style.top = `${Math.max(8, Math.min(at.y, window.innerHeight - box.height - 8))}px`
     menu.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus()
     const outside = (event: PointerEvent) => {
-      if (!menu.contains(event.target as globalThis.Node)) onClose()
+      const target = event.target as globalThis.Node
+      if (!menu.contains(target) && !button?.current?.contains(target)) onClose()
     }
     document.addEventListener('pointerdown', outside)
     return () => {
       document.removeEventListener('pointerdown', outside)
       if (before instanceof HTMLElement) before.focus()
     }
-  }, [at.x, at.y, onClose])
+  }, [at.x, at.y, button, onClose])
   const onKeyDown = (event: React.KeyboardEvent) => {
     const all = [...(ref.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])]
     const items = all.filter((item) => !item.matches(':disabled'))

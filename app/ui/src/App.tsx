@@ -373,11 +373,15 @@ export function App() {
 
   const select = useCallback((address: string, node: Node | null) => {
     setSelected(node && { address, node })
-    if (node) setChosen(null)
+    if (!node) return
+    setChosen(null)
+    setLarge(false)
   }, [])
 
   const session = status?.session ?? null
+  // What a link leads to is behind the large window, so that closes.
   const showAddress = useCallback((address: string) => {
+    setLarge(false)
     setTab('outline')
     setOutlinePlace((p) => ({ address, ask: (p?.ask ?? 0) + 1 }))
     setDrawer(null)
@@ -389,8 +393,12 @@ export function App() {
         : {
             session,
             showAddress,
-            showFile: (library, path) => show({ library, path, attachment: !isDocument(path) }),
+            showFile: (library, path) => {
+              setLarge(false)
+              show({ library, path, attachment: !isDocument(path) })
+            },
             showOther: async (link, id, name) => {
+              setLarge(false)
               seeking.current += 1
               const mine = seeking.current
               try {
@@ -567,12 +575,22 @@ export function App() {
       else setTimeout(now)
     }
     const onKey = (event: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return
       const ctrl = event.ctrlKey || event.metaKey
       const key = event.key.toLowerCase()
+      // These would load the window again, and lose what is being written.
+      if (key === 'f5' || (ctrl && key === 'r')) event.preventDefault()
+      // AltGr is Ctrl+Alt too, so not where something is being typed.
+      const comment = ctrl && event.altKey && !event.shiftKey && event.code === 'KeyM' && !typing(event.target)
+      const dialogs = document.querySelectorAll('dialog[open]').length
+      if (dialogs > 0) {
+        if (comment && large && dialogs === 1) {
+          event.preventDefault()
+          void startComment()
+        }
+        return
+      }
       if (busy && key !== 'f6' && key !== 'escape') {
-        // These would load the window again, and with it an empty builder.
-        if (key === 'f5' || (ctrl && key === 'r') || (event.altKey && key.startsWith('arrow'))) event.preventDefault()
+        if (event.altKey && key.startsWith('arrow')) event.preventDefault()
         return
       }
       const is = (k: string, shift = false) => ctrl && !event.altKey && key === k && event.shiftKey === shift
@@ -581,10 +599,8 @@ export function App() {
       else if (is('f', true)) {
         if (!libraryOpen) toggle('library')
         focus(filterRef)
-      } else if (ctrl && event.altKey && !event.shiftKey && event.code === 'KeyM' && !typing(event.target)) {
-        // AltGr is Ctrl+Alt too, so not where something is being typed.
-        void startComment()
-      } else if (is('g')) {
+      } else if (comment) void startComment()
+      else if (is('g')) {
         setTab('source')
         focus(goToRef)
       } else if (is('h', true)) setHashOpen((open) => !open)
@@ -608,7 +624,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [busy, chooseLibrary, drawer, go, libraryOpen, startComment, toggle])
+  }, [busy, chooseLibrary, drawer, go, large, libraryOpen, startComment, toggle])
 
   const libraryMin = pixels(15, textScale)
   const sideMin = pixels(17.5, textScale)
@@ -637,10 +653,7 @@ export function App() {
   const recordOutline =
     building || session === null
       ? null
-      : (address: string) => {
-          setLarge(false)
-          showAddress(address)
-        }
+      : showAddress
   const commentsPanel = (only: boolean) => (
     <CommentsPanel
       key={status?.session}
@@ -651,10 +664,7 @@ export function App() {
       authorLocked={about.locked.some((l) => l === 'comments' || l === 'comments.author')}
       loose={!libraries.some((l) => l.id === shown?.library)}
       onStart={() => void startComment()}
-      onGo={(address) => {
-        setLarge(false)
-        showAddress(address)
-      }}
+      onGo={showAddress}
       onSetting={saveSetting}
       excerpts={about.settings.comments.storeExcerpts}
     />

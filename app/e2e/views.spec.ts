@@ -40,6 +40,11 @@ test('a view is offered, used for the folder, and remembered', async ({ app, pag
   await page.reload()
   await app.open('Example', 'vulnerability-detail-report', 'valid.json')
   await expect(page.getByRole('button', { name: /^Records/ })).toBeVisible()
+  // The button closes its menu as well.
+  await page.getByRole('button', { name: 'View options' }).click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.getByRole('button', { name: 'View options' }).click()
+  await expect(page.getByRole('menu')).toHaveCount(0)
   await page.getByRole('button', { name: 'View options' }).click()
   await app.checkAccessible()
   await page.getByRole('menuitem', { name: 'Stop using for this folder' }).click()

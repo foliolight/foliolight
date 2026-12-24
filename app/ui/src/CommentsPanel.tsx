@@ -249,7 +249,7 @@ export function CommentsPanel(props: {
   const { state, spot, only = false } = props
   const { session, answer, draft, refused } = state
   const moving = only ? null : state.moving
-  const [status, setStatus] = useState<CommentStatus | 'all'>('all')
+  const { filter: status, setFilter: setStatus } = state
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState<ReviewComment | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
@@ -290,7 +290,7 @@ export function CommentsPanel(props: {
     state.reload()
   }
   const closed = answer.problem ?? refused
-  const all = group(answer.comments, spot, status)
+  const all = group(answer.comments, spot, only ? 'all' : status)
   const found = only ? { here: all.here, file: [], lost: [] } : all
   const list = (title: string, comments: ReviewComment[]) =>
     comments.length > 0 && (
@@ -353,7 +353,13 @@ export function CommentsPanel(props: {
           author={props.author}
           authorLocked={props.authorLocked}
           onSetting={props.onSetting}
-          onSaved={() => setSaid('The comment was saved.')}
+          onSaved={() =>
+            setSaid(
+              only && draft.id === null && draft.spot?.address !== spot?.address
+                ? `The comment was saved. It is about ${draft.spot?.title ?? 'the whole document'}, so it is not listed here.`
+                : 'The comment was saved.',
+            )
+          }
         />
       ) : (
         <div className="actions">
@@ -447,7 +453,7 @@ export function CommentsPanel(props: {
       <p className="quiet">
         {`Comments are kept in the folder ${answer.folder ?? 'of this file'}, in ${answer.file}. Anyone who can read the folder can read them.`}
       </p>
-      <p className="sr-only" role="status">
+      <p className={only ? 'quiet' : 'sr-only'} role="status">
         {said}
       </p>
       {exporting && (

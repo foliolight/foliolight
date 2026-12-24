@@ -1130,6 +1130,8 @@ dd {
 .record-part > .details {
   min-height: 0;
   padding: var(--space-3) var(--space-5);
+  /* Labels that are only heard scroll along, and do not stretch the window. */
+  position: relative;
 }
 
 .record-comments {
