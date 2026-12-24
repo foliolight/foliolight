@@ -1209,6 +1209,32 @@ kbd {
   font-size: var(--font-size-sm);
 }
 
+/* A Markdown file beside the documents. */
+.written {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4);
+}
+
+.written > .markdown {
+  max-width: 72ch;
+  margin-bottom: var(--space-4);
+}
+
+.written .md-heading {
+  font-size: var(--font-size-md);
+  margin-top: var(--space-4);
+}
+
+.written h2.md-heading {
+  font-size: var(--font-size-lg);
+}
+
+.written .markdown > :first-child {
+  margin-top: 0;
+}
+
 @media (forced-colors: active) {
   .tree-row[aria-selected='true'],
   .line.marked {
@@ -2233,6 +2259,8 @@ button.bar-fill {
 }
 .md-table th,
 .md-table td {
+  /* Short words stay whole; the table scrolls if one word is very long. */
+  overflow-wrap: break-word;
   border: 1px solid var(--border-default);
   padding: var(--space-1) var(--space-2);
   text-align: left;

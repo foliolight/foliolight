@@ -37,6 +37,7 @@ const isFolder = (entry: Entry) => ['system', 'folder', 'archive'].includes(entr
 
 const PICTURE = /\.(png|jpe?g|gif|webp|svg|bmp)$/i
 export const isPicture = (name: string) => PICTURE.test(name)
+export const isMarkdown = (name: string) => /\.(md|markdown)$/i.test(name)
 /** A file Foliolight reads as a document. */
 export const isDocument = (name: string) => /\.((json|xml|ya?ml|[ct]sv)(\.gz)?|sarif|xls[xm])$/i.test(name)
 

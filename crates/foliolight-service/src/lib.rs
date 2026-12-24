@@ -42,6 +42,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 use session::{Session, at, node, node_with_hint};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::Read as _;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -51,6 +52,8 @@ const MAX_PAGE: usize = 1000;
 const PAGE_TIME: Duration = Duration::from_secs(2);
 const LINE_WIDTH: usize = 2000;
 const MAX_HITS: usize = 1000;
+/// Most of a Markdown file that is drawn.
+const MARKDOWN: usize = 512 * 1024;
 
 struct State {
     settings: Loaded,
@@ -230,6 +233,7 @@ impl Service {
                 }
             }
             "image" => self.image(&read(args)?),
+            "markdown" => self.markdown(&read(args)?),
             "link" => self.link(args),
             "lookup" => {
                 let session = self.session(&args)?;
@@ -569,6 +573,37 @@ impl Service {
             return Err(Failure::new("attachment-too-large"));
         }
         images::show(&std::fs::read(path)?, None)
+    }
+
+    /// The text of a Markdown file, for the window to draw. A long one is cut.
+    fn markdown(&self, args: &InLibrary) -> Answer<Value> {
+        let name = args.path.to_ascii_lowercase();
+        if ![".md", ".markdown"].iter().any(|end| name.ends_with(end)) {
+            return Err(Failure::new("not-markdown"));
+        }
+        let location = self.place(&args.library)?.locate(&args.path)?;
+        let mut bytes = if location.inside.is_some() {
+            let most = u64::from(self.state().settings.config.limits.max_attachment_mb);
+            let limits = foliolight_core::Limits {
+                max_file_bytes: most * 1024 * 1024,
+                ..foliolight_core::Limits::default()
+            };
+            location.unpacked(&limits)?.unwrap_or_default()
+        } else {
+            let path = location.file;
+            if !std::fs::metadata(&path)?.is_file() {
+                return Err(Failure::new("not-a-file"));
+            }
+            let mut start = Vec::new();
+            let file = std::fs::File::open(path)?;
+            file.take(MARKDOWN as u64 + 1).read_to_end(&mut start)?;
+            start
+        };
+        let shortened = bytes.len() > MARKDOWN;
+        bytes.truncate(MARKDOWN);
+        let text = String::from_utf8_lossy(&bytes);
+        let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+        Ok(json!({"text": text, "shortened": shortened}))
     }
 
     /// Say what a link in a document is. Nothing is touched unless the link

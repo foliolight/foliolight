@@ -4,19 +4,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { asProblem, call, type Problem } from './api'
 import { ArrowSquareOutIcon } from './icons'
-import { isPicture } from './LibraryPanel'
+import { isMarkdown, isPicture } from './LibraryPanel'
+import { Markdown } from './Markdown'
 import { Dialog, FailurePanel, Notice } from './parts'
 import type { Picture, Place } from './types'
 import { fileSize } from './words'
 
-/** A file that Foliolight does not read: a picture, or a way to open it. */
+/** A file beside the documents: a picture, a text in Markdown, or a way to open it. */
 export function Attachment({ place }: { place: Place }) {
   const { library, path } = place
   const name = path.split('/').at(-1) ?? path
   const showable = isPicture(name)
+  const written = isMarkdown(name)
   // Another application cannot reach into an archive.
   const [packed, setPacked] = useState<boolean | null>(null)
   const [picture, setPicture] = useState<Picture | null>(null)
+  const [text, setText] = useState<{ text: string; shortened: boolean } | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [ask, setAsk] = useState<{ ask: string; extension: string; path: string } | null>(null)
   const [opened, setOpened] = useState(false)
@@ -50,6 +53,17 @@ export function Attachment({ place }: { place: Place }) {
       stop = true
     }
   }, [library, path, showable])
+
+  useEffect(() => {
+    if (!written) return
+    let stop = false
+    call<{ text: string; shortened: boolean }>('markdown', { library, path })
+      .then((found) => !stop && setText(found))
+      .catch((error) => !stop && setProblem(asProblem(error)))
+    return () => {
+      stop = true
+    }
+  }, [library, path, written])
 
   const open = async (confirmed: boolean) => {
     setAsk(null)
@@ -87,7 +101,7 @@ export function Attachment({ place }: { place: Place }) {
         {problem && (
           <FailurePanel title="Cannot show this file" code={problem.code} detail={problem.detail} />
         )}
-        {!showable && (
+        {!showable && !written && (
           <Notice tone="info" title="Foliolight does not show this kind of file" actions={button}>
             {packed ? (
               <p>It is inside an archive. Extract the archive first, then open the file from the folder.</p>
@@ -100,6 +114,15 @@ export function Attachment({ place }: { place: Place }) {
           {opened ? 'Opened in another application.' : ''}
         </p>
       </div>
+      {text && (
+        // The region scrolls, so it must be reachable with the keyboard.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <section className="written" aria-label={`Text of ${name}`} tabIndex={0}>
+          {text.shortened && <p className="quiet">The file is long, so only its start is shown.</p>}
+          <Markdown headings text={text.text} />
+          {button}
+        </section>
+      )}
       {picture && (
         <figure className="picture">
           <img src={`data:${picture.type};base64,${picture.data}`} alt={name} />

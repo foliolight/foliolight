@@ -75,6 +75,7 @@ v Cobalt Example Systems
 - Version ordering marked "estimated" when the strategy fell back (see [library-convention](library-convention.md#5-version-and-current-file-rules)).
 - Context menu (also Shift+F10): Open, Pin as the current version, Show in File Explorer, Copy path, Set what this folder holds, Choose view for this folder.
 - A `.zip` file opens like a folder. See [archives](library-convention.md#4a-archives).
+- A supporting file opens beside the library: a picture is shown, a Markdown file is drawn as headings, lists and tables (no HTML, no pictures, no live links; the first 512 KB), and anything else is offered to another application.
 - When the files in a folder are ordered by the date inside each file and that disagrees with the dates on disk, the folder shows a small note explaining which order is used.
 - Status markers (`*`, `!`, `@`, `~`) always come with text, so meaning never depends on a symbol or color alone.
 

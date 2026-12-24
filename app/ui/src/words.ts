@@ -131,6 +131,10 @@ const FAILURES: Record<string, [string, string]> = {
     'Opening this kind of file is turned off in the settings.',
     'You can change this under Settings, Files.',
   ],
+  'not-markdown': [
+    'This is not a Markdown file.',
+    'Open it in its own application instead.',
+  ],
   'not-an-image': [
     'This is not a picture that Foliolight can show.',
     'Open it in its own application instead.',

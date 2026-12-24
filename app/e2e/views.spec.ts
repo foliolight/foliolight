@@ -198,3 +198,37 @@ for (const name of [
     }
   })
 }
+
+test('a Markdown file beside the documents is drawn as text, never as markup', async ({ app, page }) => {
+  const folder = packages(app, 'vulnerability-detail-report')
+  writeFileSync(
+    join(folder, 'Example/vulnerability-detail-report/notes.md'),
+    [
+      '# Notes on this report',
+      '',
+      'Read **before** the review. <img src=x onerror="alert(1)">',
+      '',
+      '## Open points',
+      '',
+      '- [The plan](https://example.org/plan)',
+      '- ![diagram](https://example.org/picture.png)',
+      '',
+      '| Item | Owner |',
+      '| --- | --- |',
+      '| Scan | A very long name that has to wrap inside the pane without pushing anything sideways at all |',
+    ].join('\n'),
+  )
+  await app.start({}, folder)
+  await app.row('Example').click()
+  await app.row(/^vulnerability-detail-report/).click()
+  await app.row(/notes\.md/).click()
+  const text = page.getByRole('region', { name: 'Text of notes.md' })
+  await expect(text.getByRole('heading', { level: 2, name: 'Notes on this report' })).toBeVisible()
+  await expect(text.getByRole('heading', { level: 3, name: 'Open points' })).toBeVisible()
+  await expect(text).toContainText('<img src=x onerror="alert(1)">')
+  await expect(text).toContainText('[Picture: diagram]')
+  await expect(text.locator('img, a')).toHaveCount(0)
+  await expect(text.getByRole('button', { name: 'Copy link' })).toBeVisible()
+  await app.checkAccessible()
+  if (process.env.LOOK) await page.screenshot({ path: 'test-results/look/markdown.png' })
+})

@@ -40,7 +40,7 @@ function inline(text: string): ReactNode[] {
   return out
 }
 
-const HEADING = /^#{1,6}\s+(.*)$/
+const HEADING = /^(#{1,6})\s+(.*)$/
 const ITEM = /^(\s*)([-*+]|\d{1,4}[.)])\s+(.*)$/
 const ROW = /^\s*\|.*\|\s*$/
 const RULE = /^[\s|:-]+$/
@@ -51,7 +51,7 @@ function cells(row: string): string[] {
 
 type Block =
   | { kind: 'paragraph' | 'code'; lines: string[] }
-  | { kind: 'heading'; text: string }
+  | { kind: 'heading'; level: number; text: string }
   | { kind: 'list'; ordered: boolean; items: { depth: number; text: string }[] }
   | { kind: 'table'; rows: string[] }
 
@@ -74,7 +74,8 @@ function blocks(text: string): Block[] {
     const item = ITEM.exec(line)
     if (!line.trim()) open = null
     else if (heading) {
-      out.push({ kind: 'heading', text: heading[1] ?? '' })
+      const [, marks = '', words = ''] = heading
+      out.push({ kind: 'heading', level: marks.length, text: words })
       open = null
     } else if (item) {
       const [, space = '', mark = '', words = ''] = item
@@ -106,12 +107,14 @@ function blocks(text: string): Block[] {
 
 /* The blocks of one text never move, so their positions are stable keys. */
 /* eslint-disable react/no-array-index-key */
-function draw(block: Block, key: number): ReactNode {
+function draw(block: Block, key: number, headings: boolean): ReactNode {
   if (block.kind === 'heading') {
+    // Below the name of the file, which is the first heading of the page.
+    const Heading = headings ? (`h${Math.min(6, block.level + 1)}` as 'h2') : 'p'
     return (
-      <p key={key} className="md-heading">
+      <Heading key={key} className="md-heading">
         {inline(block.text)}
-      </p>
+      </Heading>
     )
   }
   if (block.kind === 'code') {
@@ -155,6 +158,7 @@ function draw(block: Block, key: number): ReactNode {
   return <p key={key}>{inline(block.lines.join('\n'))}</p>
 }
 
-export function Markdown({ text }: { text: string }) {
-  return <div className="markdown">{blocks(text).map(draw)}</div>
+/** `headings` draws them as headings, for a text that is a page of its own. */
+export function Markdown({ text, headings = false }: { text: string; headings?: boolean }) {
+  return <div className="markdown">{blocks(text).map((block, i) => draw(block, i, headings))}</div>
 }
