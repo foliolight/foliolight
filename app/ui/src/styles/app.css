@@ -273,6 +273,18 @@ input[type='checkbox'] {
   position: relative;
 }
 
+.pane.library {
+  overflow: hidden auto;
+}
+
+.pane.library > * {
+  flex-shrink: 0;
+}
+
+.pane.library > .tree {
+  flex-shrink: 1;
+}
+
 .pane.library:not(.drawer) {
   border-inline-end: 1px solid var(--border-subtle);
 }
@@ -395,7 +407,8 @@ input[type='checkbox'] {
 
 .tree {
   flex: 1;
-  min-height: 0;
+  /* About five files stay in view. A short window then scrolls the panel. */
+  min-height: calc(10rem * var(--text-scale));
   overflow: hidden auto;
 }
 
