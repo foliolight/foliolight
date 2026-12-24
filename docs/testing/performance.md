@@ -45,6 +45,18 @@ Memory of a new process that shows one file. The web view of the window is not i
 
 Machine: Apple M4 Pro, 14 cores, 48 GB RAM, macOS 27.3, 2026-12-23. Not measured on Windows.
 
+## Version 1: the program
+
+Measured on the same Mac, which is not what Foliolight is for. The web view there is WebKit, not WebView2.
+
+| Measure | Budget | Result |
+| --- | --- | --- |
+| Release zip | Under 15 MB | 11.4 MB |
+| Memory of all processes at the start screen, no library | Under 200 MB | About 197 MB (102 MB Foliolight, 95 MB WebKit; shared memory is counted more than once) |
+| Cold start to a usable window | 1.5 s | Not measured |
+| First results for 1,000 files on a network share | 1 s | Not measured |
+| Scrolling a table of 10,000 rows | 60 frames a second | Not measured |
+
 ## Phase 0: large files, core only
 
 Generated files of 200 MB, read from local SSD shortly after being written, so the operating system file cache was warm. These times cover the core, not the user interface.
