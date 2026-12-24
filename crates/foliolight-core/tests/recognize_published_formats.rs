@@ -276,30 +276,27 @@ fn a_late_deciding_field_is_found() {
 
 #[derive(serde::Deserialize)]
 struct Sample {
-    path: std::path::PathBuf,
+    /// From the folder of the list.
+    file: std::path::PathBuf,
     /// The expected format, or none when it must not be recognized.
     format: Option<String>,
-    /// JSON Pointers and the number of records expected at each.
-    #[serde(default)]
-    counts: std::collections::BTreeMap<String, usize>,
-    /// Records under the first pointer that lack this field.
-    #[serde(default)]
-    lacking: Option<(String, String, usize)>,
 }
 
 /// Runs only where FOLIOLIGHT_LOCAL_SAMPLES names a JSON list of samples that
 /// stay on that machine. Failures print the position in the list, not names.
+/// The same list is read by `foliolight-cli`, which also checks record counts.
 #[test]
 fn local_samples_are_recognized() {
-    let Some(list) = std::env::var_os("FOLIOLIGHT_LOCAL_SAMPLES") else {
+    let Some(list) = std::env::var_os("FOLIOLIGHT_LOCAL_SAMPLES").map(std::path::PathBuf::from)
+    else {
         eprintln!("skipped: FOLIOLIGHT_LOCAL_SAMPLES is not set");
         return;
     };
-    let samples: Vec<Sample> = serde_json::from_slice(&std::fs::read(list).unwrap()).unwrap();
+    let samples: Vec<Sample> = serde_json::from_slice(&std::fs::read(&list).unwrap()).unwrap();
     assert!(!samples.is_empty());
     let known = known();
     for (i, sample) in samples.iter().enumerate() {
-        let document = open(&sample.path);
+        let document = open(&list.parent().unwrap().join(&sample.file));
         let findings = known.examine(&document, &Budget::default()).unwrap();
         assert_eq!(findings.issues.len(), 0, "sample {i} has differences");
         let expected = match &sample.format {
@@ -309,20 +306,6 @@ fn local_samples_are_recognized() {
             None => Recognition::NotRecognized,
         };
         assert!(findings.recognition == expected, "sample {i}");
-        let value = document
-            .tree(document.root().unwrap().at)
-            .unwrap()
-            .unwrap()
-            .to_json();
-        for (pointer, count) in &sample.counts {
-            let records = value.pointer(pointer).and_then(Value::as_array).unwrap();
-            assert_eq!(records.len(), *count, "sample {i} count");
-        }
-        if let Some((pointer, field, count)) = &sample.lacking {
-            let records = value.pointer(pointer).and_then(Value::as_array).unwrap();
-            let lacking = records.iter().filter(|r| r.get(field).is_none()).count();
-            assert_eq!(lacking, *count, "sample {i} lacking");
-        }
     }
 }
 
