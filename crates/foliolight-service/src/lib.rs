@@ -22,6 +22,7 @@ mod others;
 mod pack_calls;
 pub mod packs;
 mod review;
+mod seeking;
 mod session;
 pub mod shelf;
 mod tables;
@@ -262,7 +263,7 @@ impl Service {
             "packs" | "packLook" | "packInstall" | "packRemove" | "packFolderAdd"
             | "packFolderRemove" => self.pack_call(command, args),
             "views" | "bindView" | "view" | "rows" | "values" | "chart" | "dashboard"
-            | "record" | "section" | "structure" => self.view_call(command, args),
+            | "record" | "section" | "structure" | "shownAt" => self.view_call(command, args),
             "reviewPending" | "reviewStart" | "reviewStatus" | "reviewCancel" | "reviewDecide"
             | "reviewConfirm" | "reviewSkip" => self.review_call(command, args),
             "compare" | "compareRecord" => self.compare_call(command, args),

@@ -137,12 +137,24 @@ export function Values({ field }: { field: Filled }) {
   return <Any value={values.length === 1 && only !== undefined ? only : values} shape={field} />
 }
 
-export function FieldList({ fields }: { fields: Filled[] }) {
+/** Marks what a search found, and brings it into sight. */
+export interface Mark {
+  /** The field, or null for all of them. */
+  field: number | null
+  reveal: (element: HTMLElement | null) => void
+}
+
+/** What makes an element the one that was found. */
+export function marked(mark: Mark | null | undefined | false) {
+  return mark ? { ref: mark.reveal, 'data-found': true } : {}
+}
+
+export function FieldList({ fields, mark }: { fields: Filled[]; mark?: Mark | null }) {
   return (
-    <dl className="field-list">
+    <dl className="field-list" {...marked(mark?.field === null && mark)}>
       {fields.map((field, i) => (
         // eslint-disable-next-line react/no-array-index-key
-        <div key={`${field.label}-${i}`}>
+        <div key={`${field.label}-${i}`} {...marked(mark?.field === i && mark)}>
           <dt>{field.label}</dt>
           <dd>
             <Values field={field} />

@@ -17,6 +17,7 @@ import { FailurePanel, IconButton, Notice } from './parts'
 import { SourceView } from './SourceView'
 import type { Hit, Node, Place, Settings, Status, Step } from './types'
 import { useAnswer } from './useAnswer'
+import type { Seek } from './useSeek'
 import type { Opened } from './useSession'
 import type { ViewAnswer, ViewsAnswer } from './view-types'
 import { FitNotice, StructureCheck, Suggestion, ViewSelect } from './ViewChoice'
@@ -56,6 +57,10 @@ function Progress(props: { status: Status; onCancel: () => void }) {
   )
 }
 
+/** The link or button that led to the outline is gone, and the keyboard needs a place. */
+const focusOutline = () =>
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('.outline [role=tree]')?.focus())
+
 export function Viewer(props: {
   place: Place
   libraryName: string | null
@@ -69,7 +74,7 @@ export function Viewer(props: {
   goToRef: RefObject<HTMLInputElement | null>
   sourceLine: { line: number; ask: number } | null
   onSourceLine: (line: number) => void
-  side: { open: boolean; toggle: () => void }
+  side: { fits: boolean; open: boolean; toggle: () => void }
   onSelect: (address: string, node: Node | null) => void
   comments: ReviewComment[]
   onReopen: (download: boolean) => void
@@ -158,20 +163,30 @@ export function Viewer(props: {
   const { onSourceLine } = props
   // Only the last result asked for is shown, however late the others arrive.
   const lastHit = useRef(0)
+  const [seek, setSeek] = useState<Seek | null>(null)
+  // A result is for the view it was asked in, and for as long as that shows.
+  const seekIn = tab === 'document' && !props.building ? (active?.about.id ?? null) : null
+  useEffect(
+    () => () => {
+      if (seekIn) setSeek(null)
+    },
+    [seekIn, session],
+  )
   const showHit = useCallback(
-    async (hit: Hit) => {
+    async (hit: Hit, text: string) => {
       lastHit.current += 1
       const mine = lastHit.current
       if (tab === 'source') {
         onSourceLine(hit.line)
         return
       }
-      if (tab === 'document') setTab('outline')
+      // The outline keeps the place too, for whoever goes there next.
+      if (tab === 'document') setSeek({ hit, text, ask: mine, in: `${session} ${seekIn}` })
       const { offset, line } = hit
       const way = await call<Step[]>('locate', { session, offset, line }).catch(() => null)
       if (mine === lastHit.current) setTarget(way)
     },
-    [onSourceLine, session, setTab, tab],
+    [onSourceLine, seekIn, session, tab],
   )
 
   const { outlinePlace } = props
@@ -185,7 +200,7 @@ export function Viewer(props: {
         setTarget(way)
         // The link that led here is gone, and the keyboard needs a place.
         if (outlinePlace.focus) {
-          requestAnimationFrame(() => document.querySelector<HTMLElement>('.outline [role=tree]')?.focus())
+          focusOutline()
         }
       })
       .catch(() => undefined)
@@ -329,7 +344,7 @@ export function Viewer(props: {
             session={status.session}
             disabled={false}
             inputRef={props.findRef}
-            onHit={(hit) => void showHit(hit)}
+            onHit={(hit, text) => void showHit(hit, text)}
           />
         </div>
       )}
@@ -580,6 +595,12 @@ export function Viewer(props: {
               left={left?.view === active.about.id ? left : null}
               onLeft={onLeft}
               onRestore={props.onRestore}
+              seek={seek?.in === `${status.session} ${active.about.id}` ? seek : null}
+              onShowOutline={() => {
+                setTab('outline')
+                focusOutline()
+              }}
+              detailsFit={props.side.fits}
             />
             </div>
           )}

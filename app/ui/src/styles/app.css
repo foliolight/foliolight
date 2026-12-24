@@ -1333,6 +1333,26 @@ kbd {
   overflow-y: auto;
 }
 
+.seek-notice:empty {
+  display: none;
+}
+
+.seek-notice {
+  flex: none;
+  padding: var(--space-2) var(--space-4) 0;
+}
+
+[data-found] {
+  scroll-margin-block: var(--space-6);
+}
+
+[data-found]:not(tr) {
+  background: var(--accent-selection-bg);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 var(--space-1) var(--accent-selection-bg), inset 3px 0 var(--accent-border);
+  padding-inline-start: var(--space-2);
+}
+
 .summary {
   display: grid;
   flex: none;
@@ -1691,6 +1711,11 @@ kbd {
   padding: 0;
   position: sticky;
   z-index: 1;
+}
+
+/* A match in a column name of the file marks the headings. */
+.data-table thead[data-found] th {
+  background: var(--accent-selection-bg);
 }
 
 .data-table thead button {
@@ -2195,6 +2220,11 @@ button.bar-fill {
   .data-table tbody tr[aria-current] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+
+  [data-found]:not(tr) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 }
 

@@ -200,6 +200,28 @@ impl Path {
         &self.steps
     }
 
+    /// Whether this path could select something on the way that these names
+    /// lead, going by the steps that each go down one level. The names are
+    /// those below the document: in XML the first is the main element.
+    pub fn may_lead_along<'n>(
+        &self,
+        mut names: impl Iterator<Item = Option<&'n str>>,
+        elements: bool,
+    ) -> bool {
+        for step in &self.steps {
+            let fits = match step.name {
+                Name::Exact(_) => names.next().is_some_and(|n| step.matches_name(n, elements)),
+                Name::Any => names.next().is_some(),
+                // How far these go is not known from the names.
+                _ => break,
+            };
+            if !fits {
+                return false;
+            }
+        }
+        true
+    }
+
     /// Nodes this path selects, starting from `from`.
     pub fn select<'t>(&self, from: &'t Tree) -> Vec<&'t Tree> {
         select(from, &self.steps)
@@ -390,6 +412,24 @@ mod tests {
         let tree = from_xml(text, 0, 1, &Limits::default()).unwrap();
         assert_eq!(texts(&tree, "d"), ["One two\n\n- a\n- b"]);
         assert_eq!(tree.scalar().unwrap(), "One two\n\n- a\n- b\nx\ny");
+    }
+
+    #[test]
+    fn a_path_is_ruled_out_by_its_first_names() {
+        let leads = |path: &str, names: &[Option<&str>], elements| {
+            let path = Path::parse(path).unwrap();
+            path.may_lead_along(names.iter().copied(), elements)
+        };
+        let way = [Some("a"), Some("b"), None, Some("c")];
+        for path in ["/", "/a", "/a/b/*/c", "/*/b", "/a/**/x", "/a/b[0]"] {
+            assert!(leads(path, &way, false), "{path}");
+        }
+        for path in ["/b", "/a/c", "/a/c/*", "/a/b/*/x", "/*/x"] {
+            assert!(!leads(path, &way, false), "{path}");
+        }
+        // The place is above what the path selects.
+        assert!(!leads("/a/b", &[Some("a")], false));
+        assert!(leads("/r/i", &[Some("n:r"), Some("n:i")], true));
     }
 
     #[test]

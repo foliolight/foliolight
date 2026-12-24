@@ -65,6 +65,18 @@ fn again(folder: &tempfile::TempDir) -> Service {
     Service::new(Arc::new(Fixed(folder.path().join("library"))), folders)
 }
 
+/// The same with a view of the person's own.
+fn start_with(file: &str, content: &[u8], view: &str) -> App {
+    let app = start(&[(file, content)]);
+    let own = app.folder.path().join("data/views");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("a.view.yaml"), view).unwrap();
+    App {
+        service: again(&app.folder),
+        ..app
+    }
+}
+
 impl App {
     fn open(&self, path: &str) -> Value {
         let args = json!({"library": self.library, "path": path});
@@ -727,4 +739,302 @@ fn a_chart_with_many_values_keeps_the_most_common() {
         (&json!("not-stated"), &json!(1))
     );
     assert_eq!(found["left"], json!({"groups": 12, "rows": 12}));
+}
+
+/// Where a view shows the only match for a text.
+fn shown_at(app: &App, session: &Value, view: &str, text: &str) -> Vec<Value> {
+    let found = app.ask("search", json!({"session": session, "query": text}));
+    let hits = found["hits"].as_array().unwrap();
+    assert_eq!(hits.len(), 1, "{text}: {found}");
+    let answer = app.ask(
+        "shownAt",
+        json!({
+            "session": session,
+            "view": view,
+            "offset": hits[0]["offset"],
+            "line": hits[0]["line"],
+            "text": text,
+        }),
+    );
+    answer["places"].as_array().unwrap().clone()
+}
+
+#[test]
+fn a_place_in_the_file_is_found_in_the_view_in_every_format() {
+    let view = "\
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata: { id: mine/places, name: Places, version: 1.0.0 }
+datasets:
+  - id: things
+    source: SOURCE
+    key: name
+    fields:
+      name: { path: name }
+pages:
+  - id: first
+    label: First
+    sections:
+      - id: about
+        label: About
+        layout: fields
+        source: ABOUT
+        fields: [ { path: owner }, { path: phone } ]
+  - id: second
+    label: Second
+    sections:
+      - id: table
+        layout: table
+        dataset: things
+        columns: [ { field: name } ]
+        detail: { fields: [ { path: name }, { path: note } ] }
+";
+    let row = |row: u32, column: bool, field: Value, shown: bool| {
+        json!({"kind": "row", "page": "second", "section": "table",
+               "row": row, "column": column, "field": field, "shown": shown})
+    };
+    for (file, content, source, about) in [
+        (
+            "a.json",
+            r#"{"about": {"owner": "Ada", "phone": "555-0100", "fax": "555-0199"}, "things": [
+              {"name": "alpha", "note": "plain", "extra": "unseen"},
+              {"name": "beta", "note": "striped", "extra": "secret"}]}"#,
+            "/things/*",
+            "/about",
+        ),
+        (
+            "a.yaml",
+            "about:\n  owner: Ada\n  phone: 555-0100\n  fax: 555-0199\nthings:\n- name: alpha\n  note: plain\n  extra: unseen\n- name: beta\n  note: striped\n  extra: secret\n",
+            "/things/*",
+            "/about",
+        ),
+        (
+            "a.xml",
+            "<r><about><owner>Ada</owner><phone>555-0100</phone><fax>555-0199</fax></about>\
+             <thing><name>alpha</name><note>plain</note><extra>unseen</extra></thing>\
+             <thing><name>beta</name><note>striped</note><extra>secret</extra></thing></r>",
+            "/r/thing",
+            "/r/about",
+        ),
+        (
+            "a.csv",
+            "name,note,extra\nalpha,plain,unseen\nbeta,striped,secret\n",
+            "/rows/*",
+            "/nothing",
+        ),
+    ] {
+        let mine = view.replace("SOURCE", source).replace("ABOUT", about);
+        let app = start_with(file, content.as_bytes(), &mine);
+        let session = app.open(file);
+        app.ask("views", json!({"session": session}));
+        let places = |text: &str| shown_at(&app, &session, "mine/places", text);
+        assert_eq!(places("beta"), [row(1, true, json!(0), true)], "{file}");
+        assert_eq!(places("striped"), [row(1, false, json!(1), true)], "{file}");
+        assert_eq!(
+            places("secret"),
+            [row(1, false, Value::Null, false)],
+            "{file}"
+        );
+        if file == "a.csv" {
+            continue;
+        }
+        let item = |field: Value, shown: bool| {
+            json!({"kind": "item", "page": "first", "section": "about",
+                   "item": 0, "field": field, "shown": shown})
+        };
+        assert_eq!(places("555-0100"), [item(json!(1), true)], "{file}");
+        assert_eq!(places("555-0199"), [item(Value::Null, false)], "{file}");
+    }
+}
+
+/// What a view says about each match for a text, in order of the file.
+fn places_of(file: &str, content: &str, body: &str, text: &str) -> Vec<Vec<Value>> {
+    let view = format!(
+        "apiVersion: foliolight/view-schema/v1\nkind: ViewSchema\n\
+         metadata: {{ id: mine/v, name: V, version: 1.0.0 }}\n{body}"
+    );
+    let app = start_with(file, content.as_bytes(), &view);
+    let session = app.open(file);
+    app.ask("views", json!({"session": session}));
+    let found = app.ask("search", json!({"session": session, "query": text}));
+    let hits = found["hits"].as_array().unwrap();
+    assert!(!hits.is_empty(), "{file} {text}: nothing found");
+    hits.iter()
+        .map(|hit| {
+            let args = json!({"session": session, "view": "mine/v", "text": text,
+                              "offset": hit["offset"], "line": hit["line"]});
+            app.ask("shownAt", args)["places"]
+                .as_array()
+                .unwrap()
+                .clone()
+        })
+        .collect()
+}
+
+/// Whether each match is drawn, by the first part of the view that holds it.
+fn drawn(file: &str, content: &str, body: &str, text: &str) -> Vec<bool> {
+    let each = places_of(file, content, body, text).into_iter();
+    each.map(|places| places.first().is_some_and(|p| p["shown"] == true))
+        .collect()
+}
+
+/// A table of the records at `source`, with these columns, and `detail`.
+fn table_of(source: &str, columns: &[&str], detail: &str) -> String {
+    let fields: String = columns
+        .iter()
+        .enumerate()
+        .map(|(i, path)| format!("      f{i}: {{ path: '{path}' }}\n"))
+        .collect();
+    let shown: Vec<_> = (0..columns.len())
+        .map(|i| format!("{{ field: f{i} }}"))
+        .collect();
+    format!(
+        "datasets:\n  - id: d\n    source: '{source}'\n    key: f0\n    fields:\n{fields}\
+         sections:\n  - id: t\n    layout: table\n    dataset: d\n    columns: [ {} ]\n{detail}",
+        shown.join(", ")
+    )
+}
+
+#[test]
+fn only_what_a_cell_draws_counts_as_shown() {
+    let xml = |inner: &str| format!("<r><thing>{inner}</thing></r>");
+    let cell = |content: &str, path: &str, text: &str| {
+        drawn("a.xml", content, &table_of("/r/thing", &[path], ""), text)
+    };
+    // An element with no text is an empty cell, whatever its tag says.
+    assert_eq!(
+        cell(&xml("<badge code=\"gold\"/>"), "badge", "gold"),
+        [false]
+    );
+    let property = xml("<property name=\"pname\">pval</property>");
+    assert_eq!(cell(&property, "property", "pname"), [false]);
+    assert_eq!(cell(&property, "property", "pval"), [true]);
+    // Attributes and notes are not the text.
+    let phone = xml("<phone tag=\"zed\">zed-0100</phone>");
+    assert_eq!(cell(&phone, "phone", "zed"), [false, true]);
+    let nested = xml("<item><child hidden=\"bar\">hello</child></item>");
+    assert_eq!(cell(&nested, "item", "bar"), [false]);
+    assert_eq!(cell(&nested, "item", "hello"), [true]);
+    let note = xml("<note><!-- aside -->hello &amp; world</note>");
+    assert_eq!(cell(&note, "note", "aside"), [false]);
+    assert_eq!(cell(&note, "note", "world"), [true]);
+    // A value that happens to be the name of a shown attribute.
+    let named = "<r><thing id=\"alpha\" secret=\"id\"/></r>";
+    assert_eq!(cell(named, "@id", "alpha"), [true]);
+    assert_eq!(cell(named, "@id", "id"), [false, false]);
+    // A cell lists the simple values of an object, and not those deeper down.
+    let deep = r#"[{"meta": {"own": "near", "deep": {"secret": "far"}}}]"#;
+    let meta = table_of("/*", &["meta"], "");
+    assert_eq!(drawn("a.json", deep, &meta, "near"), [true]);
+    assert_eq!(drawn("a.json", deep, &meta, "own"), [true]);
+    assert_eq!(drawn("a.json", deep, &meta, "far"), [false]);
+    // Every item of a list is in its cell.
+    let tags: Vec<_> = (0..250).map(|i| format!("\"tag-{i:03}\"")).collect();
+    let tags = format!("[{{\"tags\": [{}]}}]", tags.join(","));
+    let column = table_of("/*", &["tags"], "");
+    assert_eq!(drawn("a.json", &tags, &column, "tag-220"), [true]);
+    // The column of the very name, not one that differs in case.
+    let cased = table_of("/rows/*", &["name"], "");
+    let csv = "Name,name\nalpha,beta\n";
+    assert_eq!(drawn("a.csv", csv, &cased, "alpha"), [false]);
+    assert_eq!(drawn("a.csv", csv, &cased, "beta"), [true]);
+}
+
+#[test]
+fn names_and_notes_are_not_values() {
+    let detail = "    detail: { fields: [ { path: name }, { path: note, label: Remarks } ] }\n";
+    let view = table_of("/things/*", &["name"], detail);
+    let json = r#"{"things": [{"name": "alpha", "note": "plain"}]}"#;
+    assert_eq!(drawn("a.json", json, &view, "note"), [false]);
+    assert_eq!(drawn("a.json", json, &view, "plain"), [true]);
+    let yaml = "things:\n  - name: alpha\n    # aside\n    note: plain # later\n";
+    assert_eq!(drawn("a.yaml", yaml, &view, "aside"), [false]);
+    assert_eq!(drawn("a.yaml", yaml, &view, "later"), [false]);
+    assert_eq!(drawn("a.yaml", yaml, &view, "plain"), [true]);
+}
+
+#[test]
+fn a_table_file_has_headings_and_rows() {
+    let view = table_of("/rows/*", &["name"], "");
+    let csv = "Report\n\nname,note,extra\nalpha,plain,x\n";
+    assert!(places_of("a.csv", csv, &view, "Report")[0].is_empty());
+    assert_eq!(
+        places_of("a.csv", csv, &view, "name")[0][0]["kind"],
+        "heading"
+    );
+    assert_eq!(places_of("a.csv", csv, &view, "alpha")[0][0]["kind"], "row");
+    // A list of every cell finds the one that has the text.
+    let list = "sections:\n  - { id: l, layout: list, source: '/rows/*/*' }\n";
+    let places = places_of("a.csv", "a,b\nfirst,second\n", list, "second");
+    assert_eq!(
+        (&places[0][0]["item"], &places[0][0]["shown"]),
+        (&json!(1), &json!(true))
+    );
+}
+
+#[test]
+fn a_match_is_found_as_the_window_counts_things() {
+    // The inner of two records inside one another.
+    let cards = "sections:\n  - { id: c, layout: cards, source: '/all/**/sub/*', \
+                 fields: [ { path: id }, { path: title } ] }\n";
+    let nested = r#"{"all": {"sub": [{"id": "1", "title": "Outer",
+        "sub": [{"id": "2", "title": "Inner"}]}]}}"#;
+    let places = places_of("a.json", nested, cards, "Inner");
+    assert_eq!(
+        (&places[0][0]["item"], &places[0][0]["shown"]),
+        (&json!(1), &json!(true))
+    );
+    // Empty values are not drawn, so they are neither counted nor marked.
+    let list = "sections:\n  - { id: l, layout: list, source: '/items/*' }\n";
+    let items = r#"{"items": [null, "null and void"]}"#;
+    let places = places_of("a.json", items, list, "null");
+    assert!(places[0].is_empty(), "{places:?}");
+    assert_eq!(places[1][0]["item"], 0);
+    // Only the first title is drawn.
+    let titled = "display: { title: '/titles/*' }\nsections:\n  \
+                  - { id: l, layout: list, source: '/items/*' }\n";
+    let two = r#"{"titles": ["First", "Second"], "items": ["x"]}"#;
+    assert_eq!(drawn("a.json", two, titled, "First"), [true]);
+    assert_eq!(drawn("a.json", two, titled, "Second"), [false]);
+    // A section made from the whole file says nothing about other parts.
+    let whole = "sections:\n  - { id: top, layout: fields, source: '/', \
+                 fields: [ { path: owner } ] }\n  - { id: l, layout: list, source: '/items/*' }\n";
+    let places = places_of("a.json", r#"{"owner": "Ada", "items": ["x"]}"#, whole, "x");
+    assert_eq!(places[0].len(), 1, "{places:?}");
+    assert_eq!(places[0][0]["section"], "l");
+    // Text is matched as the search matches it.
+    let cased = table_of("/*", &["shown"], "");
+    assert_eq!(
+        drawn("a.json", r#"[{"shown": "ſum"}]"#, &cased, "sum"),
+        [true]
+    );
+}
+
+#[test]
+fn a_row_says_where_it_is_among_those_asked_for() {
+    let view = "\
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata: { id: mine/n, name: N, version: 1.0.0 }
+datasets:
+  - { id: d, source: '/*', key: n, fields: { n: { path: n } } }
+sections:
+  - { id: t, layout: table, dataset: d, columns: [ { field: n } ] }
+";
+    let app = start_with("a.json", br#"[{"n": "c"}, {"n": "a"}, {"n": "b"}]"#, view);
+    let session = app.open("a.json");
+    app.ask("views", json!({"session": session}));
+    let at = |row: u32, more: Value| {
+        let mut args = json!({"session": session, "view": "mine/n", "dataset": "d",
+                              "fields": ["n"], "row": row, "count": 1});
+        args.as_object_mut()
+            .unwrap()
+            .extend(more.as_object().unwrap().clone());
+        app.ask("rows", args)["at"].clone()
+    };
+    assert_eq!(at(0, json!({})), 0);
+    assert_eq!(at(0, json!({"sort": ["n", false]})), 2);
+    let only = json!([{"field": "n", "equals": "a"}]);
+    assert_eq!(at(0, json!({"filters": only})), Value::Null);
+    assert_eq!(at(1, json!({"filters": only})), 0);
 }

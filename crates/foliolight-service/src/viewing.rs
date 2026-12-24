@@ -38,7 +38,7 @@ const MAX_BARS: usize = 20;
 /// Months or quarters side by side before a longer period is used.
 const MAX_PERIODS: usize = 24;
 /// Values shown for one label, and items in one list or set of cards.
-const MAX_VALUES: usize = 200;
+pub const MAX_VALUES: usize = 200;
 /// Embedded files read out of one record.
 const MAX_PICTURES: usize = 10;
 
@@ -96,6 +96,9 @@ pub struct RowsAsked {
     from: usize,
     #[serde(default)]
     count: usize,
+    /// A record whose position among these rows is wanted.
+    #[serde(default)]
+    row: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -181,7 +184,7 @@ fn describe_view(installed: &Installed) -> Value {
     })
 }
 
-fn plain(tree: &Tree) -> Value {
+pub fn plain(tree: &Tree) -> Value {
     // <property name="a">b</property> says what JSON writes as two keys.
     if tree.kind == Kind::Element
         && let [name, text] = tree.children.as_slice()
@@ -214,7 +217,7 @@ fn values(path: &FPath, record: &Tree) -> Vec<Value> {
     each.take(MAX_VALUES).collect()
 }
 
-fn is_empty(value: &Value) -> bool {
+pub fn is_empty(value: &Value) -> bool {
     match value {
         Value::Null => true,
         Value::String(text) => text.trim().is_empty(),
@@ -494,6 +497,7 @@ impl Service {
             "dashboard" => self.dashboard(&session, &read(args)?),
             "record" => self.record(&session, &read(args)?),
             "section" => self.section(&session, &read(args)?),
+            "shownAt" => self.shown_at(&session, args),
             "structure" => self.structure(&session, &read(args)?),
             _ => Err(Failure::with("unknown-command", command)),
         }
@@ -663,6 +667,8 @@ impl Service {
         Ok(json!({
             "total": rows.len(),
             "all": table.len(),
+            // Null when the filters or the search leave the record out.
+            "at": asked.row.and_then(|row| rows.iter().position(|r| *r == row)),
             "rows": page.collect::<Answer<Vec<_>>>()?,
         }))
     }

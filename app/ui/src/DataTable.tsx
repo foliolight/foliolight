@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { asProblem, type Problem } from './api'
 import { ColumnChart } from './Dashboard'
 import type { Exported } from './ExportDialog'
-import { CellValue } from './FieldValues'
+import { CellValue, marked } from './FieldValues'
 import { CaretDownIcon, CaretUpIcon, ChartBarIcon, DownloadSimpleIcon, FunnelIcon, XIcon } from './icons'
 import { FailurePanel, IconButton } from './parts'
 import { ask, useAnswer } from './useAnswer'
@@ -27,22 +27,55 @@ export interface TableAsk {
   sort: [string, boolean] | null
   /** The column shown as a chart above the table. */
   chart: string | null
-  /** How many rows to show, for one question. */
-  more?: { key: string; wanted: number }
+  /** Which rows to show, for one question. */
+  more?: { key: string; from: number; wanted: number }
 }
 
 export function freshAsk(section: Section, given: Filter[] | null = null): TableAsk {
   return { given, picked: {}, search: '', sort: section.sort ?? null, chart: null }
 }
 
+/** What a table asks for, apart from which of the rows. */
+function tableQuestion(session: number, view: string, section: Section, dataset: string, asked: TableAsk) {
+  const columns = Array.isArray(section.columns) ? section.columns : []
+  const group = section.groupBy ?? null
+  const filters = [
+    ...(asked.given ?? (section.filter ? [section.filter] : [])),
+    ...Object.values(asked.picked),
+  ]
+  const fields = [...columns.map((c) => c.field), ...(group ? [group] : [])]
+  return { session, view, dataset, filters, search: asked.search, sort: asked.sort, group, fields }
+}
+
+/** The same table at the rows that hold a record. Null when the table leaves it out. */
+export async function tableAt(
+  session: number,
+  view: string,
+  section: Section,
+  dataset: string,
+  asked: TableAsk,
+  row: number,
+  stopped: () => boolean,
+): Promise<TableAsk | null> {
+  const question = tableQuestion(session, view, section, dataset, asked)
+  const { at } = await ask<Rows>('rows', { ...question, row, count: 0 }, undefined, stopped)
+  if (typeof at !== 'number') return null
+  const key = JSON.stringify(question)
+  const now = asked.more?.key === key ? asked.more : { from: 0, wanted: PAGE }
+  if (at >= now.from && at < now.from + now.wanted) return asked
+  return { ...asked, more: { key, from: Math.floor(at / PAGE) * PAGE, wanted: PAGE } }
+}
+
 interface Loaded {
   question: string
+  /** The place of the first row that was read. */
+  from: number
   total: number
   all: number
   rows: Row[]
 }
 
-function useRows(command: object, wanted: number) {
+function useRows(command: object, first: number, wanted: number) {
   const question = JSON.stringify(command)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [read, setRead] = useState<number | null>(null)
@@ -52,13 +85,14 @@ function useRows(command: object, wanted: number) {
     let stop = false
     const load = async () => {
       setProblem(null)
-      let have = now.current?.question === question ? now.current : null
-      while (!have || have.rows.length < Math.min(wanted, have.total)) {
-        const from: number = have?.rows.length ?? 0
-        const args = { ...(JSON.parse(question) as object), from, count: Math.min(CHUNK, wanted - from) }
+      let have = now.current?.question === question && now.current.from === first ? now.current : null
+      while (!have || have.rows.length < Math.min(wanted, have.total - first)) {
+        const got: number = have?.rows.length ?? 0
+        const count = Math.min(CHUNK, wanted - got)
+        const args = { ...(JSON.parse(question) as object), from: first + got, count }
         const page: Rows = await ask<Rows>('rows', args, (n) => !stop && setRead(n), () => stop)
         if (stop) return
-        have = { question, total: page.total, all: page.all, rows: [...(have?.rows ?? []), ...page.rows] }
+        have = { question, from: first, total: page.total, all: page.all, rows: [...(have?.rows ?? []), ...page.rows] }
         if (page.rows.length === 0) break
       }
       now.current = have
@@ -69,8 +103,8 @@ function useRows(command: object, wanted: number) {
     return () => {
       stop = true
     }
-  }, [question, wanted])
-  return { loaded, read, problem, old: loaded?.question !== question }
+  }, [first, question, wanted])
+  return { loaded, read, problem, old: loaded?.question !== question || loaded.from !== first }
 }
 
 /** One filter: the values a field has, with how many records have each. */
@@ -160,6 +194,8 @@ export function DataTable(props: {
   onSelect: (row: number) => void
   /** Someone came back to this file, so the keyboard goes to the row they left. */
   returned: boolean
+  /** The row a search found, or null for the headings. */
+  found?: { row: number | null; reveal: (element: HTMLElement | null) => void } | null
 }) {
   const { session, view, section, terms, asked, onAsk } = props
   const columns = Array.isArray(section.columns) ? section.columns : []
@@ -168,17 +204,13 @@ export function DataTable(props: {
   const chartId = useId()
   const [text, setText] = useState(asked.search)
   const group = section.groupBy ?? null
-  const filters = [
-    ...(asked.given ?? (section.filter ? [section.filter] : [])),
-    ...Object.values(asked.picked),
-  ]
-  const fields = [...columns.map((c) => c.field), ...(group ? [group] : [])]
   const { search, sort } = asked
-  const question = { session, view, dataset, filters, search, sort, group, fields }
+  const question = tableQuestion(session, view, section, dataset, asked)
+  const { filters } = question
   const key = JSON.stringify(question)
-  const wanted = asked.more?.key === key ? asked.more.wanted : PAGE
-  const show = (count: number) => onAsk({ ...asked, more: { key, wanted: count } })
-  const { loaded, read, problem, old } = useRows(question, wanted)
+  const { from, wanted } = asked.more?.key === key ? asked.more : { from: 0, wanted: PAGE }
+  const show = (first: number, count: number) => onAsk({ ...asked, more: { key, from: first, wanted: count } })
+  const { loaded, read, problem, old } = useRows(question, from, wanted)
   const groups = useAnswer<{ groups: Group[] }>(
     'values',
     group && !search ? { session, view, dataset, field: group, filters } : null,
@@ -236,6 +268,7 @@ export function DataTable(props: {
     })),
   ]
   const total = loaded?.total ?? 0
+  const first = loaded?.from ?? 0
   const shown = loaded?.rows.length ?? 0
   const narrowed = !!loaded && total < loaded.all
   const { onExport } = props
@@ -369,18 +402,21 @@ export function DataTable(props: {
       )}
       {(chips.length > 0 || (asked.given !== null && !!section.filter)) && (
         <div className="chips">
-          <ul>
-            {chips.map((chip) => (
-              <li key={chip.text} className="chip">
-                <span>{chip.text}</span>
-                <IconButton small label={`Remove filter ${chip.text}`} onClick={chip.remove}>
-                  <XIcon aria-hidden />
-                </IconButton>
-              </li>
-            ))}
-          </ul>
+          {chips.length > 0 && (
+            <ul>
+              {chips.map((chip) => (
+                <li key={chip.text} className="chip">
+                  <span>{chip.text}</span>
+                  <IconButton small label={`Remove filter ${chip.text}`} onClick={chip.remove}>
+                    <XIcon aria-hidden />
+                  </IconButton>
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* With nothing listed, the button brings the table's own filter back. */}
           <button type="button" className="button small" onClick={reset}>
-            {section.filter ? 'Clear filters' : 'Show all records'}
+            {chips.length === 0 ? 'Restore the table filter' : section.filter ? 'Clear filters' : 'Show all records'}
           </button>
         </div>
       )}
@@ -399,13 +435,23 @@ export function DataTable(props: {
           </p>
         </div>
       )}
+      {loaded && first > 0 && (
+        <div className="table-foot">
+          <button type="button" className="button small" onClick={() => show(Math.max(0, first - PAGE), shown + PAGE)}>
+            Show earlier
+          </button>
+          <button type="button" className="button small" onClick={() => show(0, PAGE)}>
+            Go to the first
+          </button>
+        </div>
+      )}
       {loaded && total > 0 && (
         <div className="table-scroll" aria-busy={old}>
           {/* The arrow keys move between the buttons inside. */}
           {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
           <table onKeyDown={move}>
             <caption className="sr-only">{section.label || terms.dataset.label}</caption>
-            <thead>
+            <thead {...marked(props.found?.row === null && { field: null, reveal: props.found.reveal })}>
               <tr>
                 {columns.map((column) => (
                   <Heading
@@ -459,6 +505,7 @@ export function DataTable(props: {
                   // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
                   <tr
                     key={row.row}
+                    ref={!old && props.found?.row === row.row ? props.found.reveal : undefined}
                     aria-current={props.selected === row.row ? 'true' : undefined}
                     onClick={() => props.onSelect(row.row)}
                   >
@@ -486,14 +533,18 @@ export function DataTable(props: {
           </table>
         </div>
       )}
-      {loaded && shown < total && (
+      {loaded && shown > 0 && shown < total && (
         <div className="table-foot">
-          <span>{`Showing 1 to ${shown.toLocaleString()} of ${total.toLocaleString()}`}</span>
-          <button type="button" className="button small" onClick={() => show(shown + PAGE)}>
-            Load more
-          </button>
+          <span>
+            {`Showing ${(first + 1).toLocaleString()} to ${(first + shown).toLocaleString()} of ${total.toLocaleString()}`}
+          </span>
+          {first + shown < total && (
+            <button type="button" className="button small" onClick={() => show(first, shown + PAGE)}>
+              Load more
+            </button>
+          )}
           {total < SHOW_ALL && (
-            <button type="button" className="button small" onClick={() => show(total)}>
+            <button type="button" className="button small" onClick={() => show(0, total)}>
               Show all {total.toLocaleString()}
             </button>
           )}

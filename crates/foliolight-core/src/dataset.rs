@@ -675,6 +675,11 @@ impl Table {
         self.places[row]
     }
 
+    /// The last record whose place fits. A record inside another comes after it.
+    pub fn row_at(&self, fits: impl Fn(&Place) -> bool) -> Option<usize> {
+        self.places.iter().rposition(fits)
+    }
+
     fn column(&self, field: &str) -> Result<&Column, QueryError> {
         let at = self.names.iter().position(|n| n == field);
         at.map(|i| &self.columns[i])

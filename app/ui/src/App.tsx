@@ -127,7 +127,7 @@ function OpenDocument(props: {
   textScale: number
   tab: Tab
   setTab: (tab: Tab) => void
-  side: { open: boolean; toggle: () => void }
+  side: { fits: boolean; open: boolean; toggle: () => void }
   hashOpen: boolean
   setHashOpen: (open: boolean) => void
   findRef: React.RefObject<HTMLInputElement | null>
@@ -487,8 +487,9 @@ export function App() {
     (to: Chosen | null) => {
       setChosen(to)
       if (!to) return
-      // Someone who reads comments goes on doing so.
-      if (!sideOpen) setSideTab('details')
+      // Someone who reads comments goes on doing so, unless a match is in a
+      // field of the record.
+      if (!sideOpen || to.field != null) setSideTab('details')
       if (sideFits) setPanels((p) => ({ ...p, side: true }))
       else setDrawer('side')
     },
@@ -785,7 +786,7 @@ export function App() {
                 textScale={textScale}
                 tab={tab}
                 setTab={setTab}
-                side={{ open: sideOpen, toggle: () => toggle('side') }}
+                side={{ fits: sideFits, open: sideOpen, toggle: () => toggle('side') }}
                 hashOpen={hashOpen}
                 setHashOpen={setHashOpen}
                 findRef={findRef}

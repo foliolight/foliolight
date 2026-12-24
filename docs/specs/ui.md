@@ -122,6 +122,12 @@ Control implementations
 - A table has a search box, a **Filters** button that opens one list of values per filter, a count, and **Export...**. Column headings sort: first to last, last to first, then as in the file. A table can group its rows under headings with a count.
 - Selecting a row shows the whole record in the Details panel, with **Show in outline** and **Show in source**. The arrow keys move from row to row.
 - Long tables are read 100 rows at a time, with **Load more**. **Show all** is offered below 5,000 rows. While records are being read, the table says how many it has read.
+- **Find in this file** searches the file, and each match is shown in the tab that is open. In Document, the view turns to the page, section, row or value that holds the match, marks it and brings it into sight. The keyboard stays in the search box.
+  - A row further down a long table is shown with its own 100 rows, and **Show earlier**, **Go to the first** and **Load more** lead to the others.
+  - A match that is only in the details of a record opens them in the Details panel. Where that panel would cover the view, **Show details** is offered instead.
+  - A record that the filters or the search of its table leave out is not shown at once. A notice says so, with **Show this record**, which lifts them, and **Show in outline**.
+  - A match in a part of the file the view leaves out is named as such, with **Show in outline**. The row or section it belongs to is marked, if there is one.
+  - When several places show the match, the open page comes first, and then the order of the pages. Charts and counts are not places.
 - A value that a view marks as an identifier or a file link can be followed. An embedded picture is shown within limits, and other embedded files are named with their type and size.
 
 ### Dashboard page (schema-driven)

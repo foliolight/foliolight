@@ -12,7 +12,7 @@ export function FindBar(props: {
   session: number
   disabled: boolean
   inputRef: Ref<HTMLInputElement>
-  onHit: (hit: Hit) => void
+  onHit: (hit: Hit, text: string) => void
 }) {
   const { session, onHit } = props
   const [query, setQuery] = useState('')
@@ -27,18 +27,18 @@ export function FindBar(props: {
     return () => void call('stopSearch', { session }).catch(() => undefined)
   }, [session])
 
-  const visit = (hits: Hit[], index: number) => {
+  const visit = (hits: Hit[], index: number, text: string) => {
     const next = (index + hits.length) % hits.length
     const hit = hits[next]
     setAt(next)
-    if (hit) onHit(hit)
+    if (hit) onHit(hit, text)
   }
 
   const run = async (backwards: boolean) => {
     const wanted = query.trim()
     if (!wanted) return
     if (found?.query === wanted) {
-      if (found.hits.length > 0) visit(found.hits, at + (backwards ? -1 : 1))
+      if (found.hits.length > 0) visit(found.hits, at + (backwards ? -1 : 1), wanted)
       return
     }
     latest.current += 1
@@ -49,7 +49,7 @@ export function FindBar(props: {
       const answer = await call<{ hits: Hit[]; more: boolean }>('search', { session, query: wanted })
       if (mine !== latest.current) return
       setFound({ query: wanted, ...answer })
-      if (answer.hits.length > 0) visit(answer.hits, 0)
+      if (answer.hits.length > 0) visit(answer.hits, 0, wanted)
     } catch (error) {
       if (mine === latest.current && asProblem(error).code !== 'cancelled') setFailed(true)
     }

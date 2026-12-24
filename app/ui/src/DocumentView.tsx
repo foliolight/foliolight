@@ -1,22 +1,25 @@
 // SPDX-FileCopyrightText: The Foliolight Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dashboard } from './Dashboard'
 import { DataTable, freshAsk, type TableAsk } from './DataTable'
 import { ExportDialog, type Exported } from './ExportDialog'
-import { FieldList, Values } from './FieldValues'
-import { FailurePanel } from './parts'
+import { FieldList, Values, marked, type Mark } from './FieldValues'
+import { FailurePanel, Notice } from './parts'
 import type { Settings } from './types'
 import { useAnswer } from './useAnswer'
+import { type Found, type Seek, useSeek } from './useSeek'
 import { Terms, plainText } from './values'
-import type { Filled, Filter, Json, Page, RecordAnswer, Section, ViewAnswer } from './view-types'
+import type { Filled, Filter, Json, Page, Place, RecordAnswer, Section, ViewAnswer } from './view-types'
 
 /** A record chosen in a table, for the panel beside it. */
 export interface Chosen {
   view: string
   section: string
   row: number
+  /** Which of its details a search found. */
+  field?: number | null
 }
 
 /** The page of a view, and what its tables were asked for. */
@@ -31,7 +34,46 @@ function flat(sections: Section[]): Section[] {
   return sections.flatMap((s) => [s, ...flat(s.sections)])
 }
 
-function Content({ session, view, section }: { session: number; view: string; section: Section }) {
+/** Each result is brought into sight once: what is drawn again later stays where it is. */
+const revealed = new WeakSet<Found>()
+
+/** Bring something into sight, also from inside a closed part. */
+function bringIntoSight(element: HTMLElement) {
+  for (let at = element.closest('details'); at; at = at.parentElement?.closest('details') ?? null) at.open = true
+  // To the middle of its own table, and the rest no further than needed: in a
+  // small window the search box would go out of sight.
+  const table = element.closest('.table-scroll')
+  if (table) {
+    const [inner, outer] = [element.getBoundingClientRect(), table.getBoundingClientRect()]
+    table.scrollTop += inner.top - outer.top - (outer.height - inner.height) / 2
+  }
+  element.scrollIntoView({ block: element.offsetHeight > window.innerHeight / 2 ? 'start' : 'nearest' })
+  showNotice(element.closest('.document'))
+}
+
+/** What is said about a match matters more than where it is. */
+const showNotice = (area: Element | null | undefined) =>
+  area?.querySelector('.seek-notice .notice')?.scrollIntoView({ block: 'nearest' })
+
+/** Said when the match is not simply on screen now. */
+const NOTICES: Record<Exclude<Found['outcome'], 'shown'>, [string, string]> = {
+  hidden: [
+    'The match is in a record this table leaves out',
+    'The filters or the search of the table do not include it.',
+  ],
+  absent: ['This view does not show this match', 'It is in a part of the file that the view leaves out.'],
+  failed: ['Could not find this match in the view', 'Outline shows everything in the file.'],
+}
+
+function Content(props: {
+  session: number
+  view: string
+  section: Section
+  /** What a search found here. */
+  found: (Mark & { item: number }) | null
+}) {
+  const { session, view, section, found } = props
+  const mark = (i: number) => (found?.item === i ? found : null)
   const answer = useAnswer<{ items: { line: number; fields?: Filled[]; value?: Json }[]; more: boolean }>(
     'section',
     { session, view, section: section.id },
@@ -46,7 +88,7 @@ function Content({ session, view, section }: { session: number; view: string; se
     <Values field={{ label: '', format: section.format ?? 'text', labels: [], badges: [], values: [item] }} />
   )
   let body
-  if (section.layout === 'fields') body = items.map((item) => <FieldList key={item.line} fields={item.fields ?? []} />)
+  if (section.layout === 'fields') body = items.map((item, i) => <FieldList key={item.line} fields={item.fields ?? []} mark={mark(i)} />)
   else if (section.layout === 'cards') {
     body = (
       <ul className="record-cards">
@@ -54,7 +96,7 @@ function Content({ session, view, section }: { session: number; view: string; se
           // The order never changes, so the position is a stable key.
           // eslint-disable-next-line react/no-array-index-key
           <li key={i} className="card">
-            <FieldList fields={item.fields ?? []} />
+            <FieldList fields={item.fields ?? []} mark={mark(i)} />
           </li>
         ))}
       </ul>
@@ -64,14 +106,18 @@ function Content({ session, view, section }: { session: number; view: string; se
       <ul className="value-list">
         {items.map((item, i) => (
           // eslint-disable-next-line react/no-array-index-key
-          <li key={i}>{value(item.value ?? null)}</li>
+          <li key={i} {...marked(mark(i))}>
+            {value(item.value ?? null)}
+          </li>
         ))}
       </ul>
     )
   } else {
     body = items.map((item, i) => (
       // eslint-disable-next-line react/no-array-index-key
-      <div key={i}>{value(item.value ?? null)}</div>
+      <div key={i} {...marked(mark(i))}>
+        {value(item.value ?? null)}
+      </div>
     ))
   }
   return (
@@ -94,7 +140,13 @@ export function DocumentView(props: {
   /** How it was left, when someone comes back to it. */
   left?: DocumentPlace | null
   onLeft?: (left: Partial<DocumentPlace>) => void
+  /** Mark a record without opening its details. */
   onRestore?: (chosen: Chosen) => void
+  /** A search result to show. */
+  seek?: Seek | null
+  onShowOutline?: () => void
+  /** The details of a record show beside the view, and not over it. */
+  detailsFit?: boolean
 }) {
   const { session, view, left = null, onLeft, onRestore } = props
   const id = view.about.id
@@ -113,6 +165,61 @@ export function DocumentView(props: {
   const tabs = useRef<HTMLDivElement>(null)
   const page = pages.find((p) => p.id === at) ?? pages[0]
   const all = useMemo(() => pages.flatMap((p) => flat(p.sections)), [pages])
+
+  const go = (place: Place, asked: TableAsk | null) => {
+    if (place.page) setAt(place.page)
+    const { section, row } = place
+    if (!section || row === undefined || !asked) return
+    setAsks((a) => {
+      const before = a[section]
+      // The same table goes on, unless its search box has to empty.
+      const again = (before?.asked.search ?? '') !== asked.search
+      return { ...a, [section]: { asked, opened: (before?.opened ?? 0) + (again ? 1 : 0) } }
+    })
+    const record = { view: id, section, row, field: place.field ?? null }
+    if (place.shown && !place.column && props.detailsFit) props.onChoose(record)
+    else onRestore?.(record)
+  }
+  const seeking = useSeek(props.seek ?? null, {
+    session,
+    view,
+    sections: all,
+    page: page?.id,
+    asked: (section) => asks[section.id]?.asked ?? freshAsk(section),
+    go,
+  })
+  const { found, clear } = seeking
+  const place = found && found.outcome !== 'hidden' ? found.place : null
+  const reveal = useCallback(
+    (element: HTMLElement | null) => {
+      if (!element || !found || revealed.has(found)) return
+      revealed.add(found)
+      bringIntoSight(element)
+      if (found.focus) element.querySelector<HTMLElement>('.row-button')?.focus({ preventScroll: true })
+    },
+    [found],
+  )
+  useEffect(() => {
+    if (found) showNotice(area.current)
+  }, [found])
+  // A field stays marked in the details only while it is the match.
+  const { chosen } = props
+  useEffect(() => {
+    if (chosen?.field == null) return
+    const at = found?.outcome === 'shown' && found.place?.kind === 'row' ? found.place : null
+    if (at?.section !== chosen.section || at.row !== chosen.row || at.field !== chosen.field) {
+      onRestore?.({ ...chosen, field: null })
+    }
+  }, [chosen, found, onRestore])
+  // The button goes away with the notice, so the keyboard returns to the search.
+  const dismiss = () => {
+    clear()
+    document.querySelector<HTMLInputElement>('.find input')?.focus()
+  }
+  const mark = (kind: Place['kind'], section?: string) =>
+    place?.kind === kind && place.section === section ? { field: place.field ?? null, reveal } : null
+  const inDetails = found?.outcome === 'shown' && place?.kind === 'row' && !place.column
+
   const terms = useMemo(() => new Map(view.datasets.map((d) => [d.id, new Terms(d, all)])), [all, view.datasets])
 
   // Ctrl+Shift+E exports the table or chart that has the focus.
@@ -133,6 +240,7 @@ export function DocumentView(props: {
   const onExport = props.exports.enabled ? setExported : undefined
 
   const goTo = (to: Page) => {
+    clear()
     setAt(to.id)
     tabs.current?.querySelector<HTMLElement>(`[data-page="${CSS.escape(to.id)}"]`)?.focus()
   }
@@ -186,7 +294,6 @@ export function DocumentView(props: {
       )
     } else if (section.layout === 'table' && own) {
       const ask = asks[section.id]
-      const { chosen } = props
       body = (
         <DataTable
           key={ask?.opened ?? 0}
@@ -205,10 +312,18 @@ export function DocumentView(props: {
           selected={chosen?.view === id && chosen.section === section.id ? chosen.row : null}
           onSelect={(row) => props.onChoose({ view: id, section: section.id, row })}
           returned={returned}
+          found={
+            place?.section === section.id && (place.kind === 'row' || place.kind === 'heading')
+              ? { row: place.row ?? null, reveal }
+              : null
+          }
         />
       )
     } else if (section.layout !== 'group') {
-      body = <Content session={session} view={id} section={section} />
+      const own = mark('item', section.id)
+      body = (
+        <Content session={session} view={id} section={section} found={own && { ...own, item: place?.item ?? 0 }} />
+      )
     }
     const inside = section.sections.map((s) => draw(s, false, depth + 1))
     return section.collapsed ? (
@@ -229,8 +344,71 @@ export function DocumentView(props: {
   }
 
   const title = view.title === null ? null : plainText(view.title)
+  const where =
+    place &&
+    (place.kind === 'title'
+      ? 'the title'
+      : place.kind === 'summary'
+        ? 'the summary'
+        : all.find((s) => s.id === place.section)?.label || page?.label || view.about.name)
+  const [heading, words] = found && found.outcome !== 'shown' ? NOTICES[found.outcome] : ['', '']
+  // In a narrow window a notice says where the match is, so the status does not.
+  const unopened = inDetails && !props.detailsFit
   return (
     <div className="document" ref={area}>
+      <p className="sr-only" role="status">
+        {found?.outcome === 'shown' &&
+          !unopened &&
+          `Match shown in ${where}${inDetails ? ', in the details of a record' : ''}`}
+      </p>
+      <div className="seek-notice" aria-live="polite">
+        {heading && (
+          <Notice
+            tone="info"
+            title={heading}
+            onDismiss={dismiss}
+            actions={
+              <>
+                {found?.outcome === 'hidden' && (
+                  <button type="button" className="button" onClick={() => void seeking.showRecord()}>
+                    Show this record
+                  </button>
+                )}
+                {props.onShowOutline && (
+                  <button type="button" className="button" onClick={props.onShowOutline}>
+                    Show in outline
+                  </button>
+                )}
+              </>
+            }
+          >
+            <p>{found?.outcome === 'absent' && place ? 'It belongs to what is marked below, but the view leaves it out.' : words}</p>
+          </Notice>
+        )}
+        {inDetails && place?.section && place.row !== undefined && !props.detailsFit && (
+          <Notice
+            tone="info"
+            title="The match is in the details of the marked record"
+            onDismiss={dismiss}
+            actions={
+              <button
+                type="button"
+                className="button"
+                onClick={() =>
+                  props.onChoose({
+                    view: id,
+                    section: place.section ?? '',
+                    row: place.row ?? 0,
+                    field: place.field ?? null,
+                  })
+                }
+              >
+                Show details
+              </button>
+            }
+          />
+        )}
+      </div>
       {exported && (
         <ExportDialog
           session={session}
@@ -242,8 +420,12 @@ export function DocumentView(props: {
       )}
       {(title || view.layout.summary.length > 0) && (
         <div className="summary">
-          {title && <p className="document-title">{title}</p>}
-          <FieldList fields={view.layout.summary} />
+          {title && (
+            <p className="document-title" {...marked(mark('title'))}>
+              {title}
+            </p>
+          )}
+          <FieldList fields={view.layout.summary} mark={mark('summary')} />
         </div>
       )}
       {pages.length > 1 && (
@@ -258,7 +440,10 @@ export function DocumentView(props: {
               aria-selected={p === page}
               aria-controls="page"
               tabIndex={p === page ? 0 : -1}
-              onClick={() => setAt(p.id)}
+              onClick={() => {
+                clear()
+                setAt(p.id)
+              }}
               onKeyDown={(event) => {
                 const to = {
                   ArrowRight: (i + 1) % pages.length,
@@ -297,6 +482,8 @@ function recordTitle(record: RecordAnswer): string {
   return typeof record.title === 'string' ? record.title : `Record ${(record.row + 1).toLocaleString()}`
 }
 
+const showField = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest' })
+
 /** One record in full, beside the table. */
 export function RecordPanel(props: {
   session: number
@@ -308,7 +495,8 @@ export function RecordPanel(props: {
   onPlace: (place: { address: string; title: string } | null) => void
 }) {
   const { session, chosen, onShowSource, onShowOutline, onPlace } = props
-  const answer = useAnswer<RecordAnswer>('record', { session, ...chosen })
+  const { view, section, row, field = null } = chosen
+  const answer = useAnswer<RecordAnswer>('record', { session, view, section, row })
   const record = answer.value
   const current = answer.old ? null : record
   useEffect(() => {
@@ -337,7 +525,7 @@ export function RecordPanel(props: {
           </button>
         )}
       </div>
-      <FieldList fields={record.fields} />
+      <FieldList fields={record.fields} mark={field === null || answer.old ? null : { field, reveal: showField }} />
     </div>
   )
 }

@@ -1357,6 +1357,24 @@ fn read_line<R: BufRead>(reader: &mut R, kept: &mut Vec<u8>, room: usize) -> std
     }
 }
 
+/// Looks for a searched text in other text, ignoring case as the search of
+/// the file does.
+pub struct Needle(regex::Regex);
+
+impl Needle {
+    pub fn new(query: &str) -> Result<Self, ReadError> {
+        let pattern = regex::RegexBuilder::new(&regex::escape(query))
+            .case_insensitive(true)
+            .build();
+        let invalid = || std::io::Error::from(std::io::ErrorKind::InvalidInput);
+        pattern.map(Self).map_err(|_| read_error(&invalid()))
+    }
+
+    pub fn is_in(&self, text: &str) -> bool {
+        self.0.is_match(text)
+    }
+}
+
 fn search<R: Read>(
     reader: &mut R,
     pattern: &str,

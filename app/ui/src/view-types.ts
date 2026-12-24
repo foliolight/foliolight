@@ -173,7 +173,24 @@ export interface Row {
 export interface Rows {
   total: number
   all: number
+  /** Where the record that was asked about is among these. Null when it is left out. */
+  at?: number | null
   rows: Row[]
+}
+
+/** A part of a view that holds a place in the file. */
+export interface Place {
+  kind: 'title' | 'summary' | 'item' | 'heading' | 'row'
+  page?: string
+  section?: string
+  item?: number
+  row?: number
+  /** Whether a column shows it. */
+  column?: boolean
+  /** Which field shows it: of the details, for a record. */
+  field?: number | null
+  /** False when the part holds the place but leaves it out. */
+  shown: boolean
 }
 
 export interface WidgetAnswer {
