@@ -1,0 +1,64 @@
+catalog:
+  uuid: 734f5594-9ded-493e-8f48-0a6e1376e308
+  metadata:
+    title: Cobalt Example Systems Example Control Catalog
+    version: "1.0"
+    oscal-version: 1.1.2
+    props:
+      - name: example-system-tier
+        ns: https://example.net/ns/oscal-ext
+        value: moderate
+    roles:
+      - id: system-owner
+        title: System Owner
+      - id: security-lead
+        title: Information System Security Lead
+    parties:
+      - uuid: 0fc5150d-e2a1-42e1-af3c-e6fb7de6065c
+        type: organization
+        name: Cobalt Example Systems
+        email-addresses:
+          - avery.example-chen@example.net
+        telephone-numbers:
+          - type: office
+            number: 202-555-0100
+        links:
+          - href: https://example.net
+            rel: homepage
+    responsible-parties:
+      - role-id: system-owner
+        party-uuids:
+          - 0fc5150d-e2a1-42e1-af3c-e6fb7de6065c
+    last-modified: 2026-01-15T08:00:00Z
+    published: 2026-01-15T08:00:00Z
+  groups:
+    - id: ac
+      title: Access Control
+      controls:
+        - id: ac-1
+          title: Access Control Policy and Procedures
+          parts:
+            - id: ac-1_smt
+              name: statement
+              prose: Written access control policies are reviewed every 365 days by the security team.
+        - id: ac-2
+          title: Account Management
+          parts:
+            - id: ac-2_smt
+              name: statement
+              prose: Accounts are provisioned through centralized identity workflows with quarterly access reviews.
+        - id: ac-3
+          title: Access Enforcement
+          parts:
+            - id: ac-3_smt
+              name: statement
+              prose: Role-based authorization policies enforce least privilege across every service endpoint.
+    - id: ra
+      title: Risk Assessment
+      controls:
+        - id: ra-5
+          title: Vulnerability Monitoring and Scanning
+          parts:
+            - id: ra-5_smt
+              name: statement
+              prose: Container images and hosts are scanned continuously for known vulnerabilities.

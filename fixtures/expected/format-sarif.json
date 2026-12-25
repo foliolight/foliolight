@@ -1,0 +1,58 @@
+{
+  "source": "formats/sarif/valid.sarif",
+  "results": {
+    "total": 48,
+    "fields": {
+      "level": {
+        "present": 42,
+        "missing": 6,
+        "byValue": {
+          "error": 11,
+          "note": 14,
+          "warning": 17
+        }
+      },
+      "rule": {
+        "present": 48,
+        "missing": 0,
+        "byValue": {
+          "EX1001": 16,
+          "EX1002": 10,
+          "EX1003": 8,
+          "EX2001": 7,
+          "EX2002": 7
+        }
+      },
+      "baseline": {
+        "present": 48,
+        "missing": 0,
+        "byValue": {
+          "new": 12,
+          "unchanged": 24,
+          "updated": 12
+        }
+      },
+      "file": {
+        "present": 48,
+        "missing": 0,
+        "byValue": {
+          "src/api-gateway/main.example": 5,
+          "src/auth-broker/main.example": 4,
+          "src/batch-worker/main.example": 5,
+          "src/config-service/main.example": 2,
+          "src/data-ingest/main.example": 10,
+          "src/edge-proxy/main.example": 5,
+          "src/log-collector/main.example": 4,
+          "src/metrics-store/main.example": 4,
+          "src/policy-engine/main.example": 5,
+          "src/report-builder/main.example": 4
+        }
+      }
+    }
+  },
+  "tiles": {
+    "Results": 48,
+    "Errors": 11,
+    "Suppressed": 5
+  }
+}

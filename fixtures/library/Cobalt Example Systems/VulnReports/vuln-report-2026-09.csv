@@ -1,0 +1,1001 @@
+Finding ID,Disposition,Internet Reachable,Likely Exploitable,Impact Rating,Overdue,Detection Source,Detected Date,Due Date,Component,Description,Supplementary Risk Information
+COB-2026-09-00001,open,,,,,Dynamic Application Scanner,2026-08-10,2026-08-25,config-service,Synthetic dynamic application scanner finding affecting config-service build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00002,fixed,No,No,0,No,Bug Bounty,2026-09-06,,report-builder,Synthetic bug bounty finding affecting report-builder build 2.,
+COB-2026-09-00003,fixed,No,No,2,No,Host Vulnerability Scanner,2026-07-19,,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 3.,
+COB-2026-09-00004,false positive,No,Yes,3,No,Dependency Audit,2026-08-06,,metrics-store,Synthetic dependency audit finding affecting metrics-store build 4.,
+COB-2026-09-00005,fixed,No,No,4,No,Penetration Test,2026-09-05,2026-10-05,config-service,Synthetic penetration test finding affecting config-service build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00006,open,No,No,4,No,Host Vulnerability Scanner,2026-08-11,2026-08-26,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 6.,
+COB-2026-09-00007,open,No,No,4,Yes,Bug Bounty,2026-08-24,2026-09-08,metrics-store,Synthetic bug bounty finding affecting metrics-store build 7.,
+COB-2026-09-00008,fixed,Yes,No,4,No,Dependency Audit,2026-08-29,,api-gateway,Synthetic dependency audit finding affecting api-gateway build 8.,
+COB-2026-09-00009,false positive,No,No,4,No,Bug Bounty,2026-09-01,2026-11-30,batch-worker,Synthetic bug bounty finding affecting batch-worker build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00010,open,No,No,2,No,Bug Bounty,2026-08-19,2026-09-18,log-collector,Synthetic bug bounty finding affecting log-collector build 10.,
+COB-2026-09-00011,false positive,Yes,No,0,No,Dependency Audit,2026-09-07,,log-collector,Synthetic dependency audit finding affecting log-collector build 11.,
+COB-2026-09-00012,accepted,No,Yes,4,No,Bug Bounty,2026-09-09,2026-12-08,data-ingest,Synthetic bug bounty finding affecting data-ingest build 12.,
+COB-2026-09-00013,accepted,Yes,No,2,No,Penetration Test,2026-07-27,2026-08-11,policy-engine,Synthetic penetration test finding affecting policy-engine build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00014,accepted,Yes,No,0,No,Container Image Scanner,2026-09-25,2026-12-24,api-gateway,Synthetic container image scanner finding affecting api-gateway build 14.,
+COB-2026-09-00015,fixed,Yes,No,3,No,Container Image Scanner,2026-08-04,,config-service,Synthetic container image scanner finding affecting config-service build 15.,
+COB-2026-09-00016,open,Yes,No,3,No,Dynamic Application Scanner,2026-08-21,2026-11-19,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 16.,
+COB-2026-09-00017,open,No,No,0,No,Bug Bounty,2026-09-27,2026-12-26,report-builder,Synthetic bug bounty finding affecting report-builder build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00018,open,No,No,3,No,Dynamic Application Scanner,2026-08-07,2026-11-05,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 18.,
+COB-2026-09-00019,fixed,No,No,3,No,Container Image Scanner,2026-09-30,,config-service,Synthetic container image scanner finding affecting config-service build 19.,
+COB-2026-09-00020,fixed,Yes,Yes,2,,Bug Bounty,2026-08-17,,metrics-store,Synthetic bug bounty finding affecting metrics-store build 20.,
+COB-2026-09-00021,open,Yes,Yes,2,Yes,Penetration Test,2026-09-25,2026-10-10,report-builder,Synthetic penetration test finding affecting report-builder build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00022,fixed,Yes,Yes,0,No,Host Vulnerability Scanner,2026-09-15,,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 22.,
+COB-2026-09-00023,fixed,No,No,0,No,Penetration Test,2026-08-28,,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 23.,
+COB-2026-09-00024,open,Yes,No,,No,Bug Bounty,2026-09-12,2026-10-12,api-gateway,Synthetic bug bounty finding affecting api-gateway build 24.,
+COB-2026-09-00025,false positive,Yes,No,0,No,Host Vulnerability Scanner,2026-07-08,2026-10-06,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00026,false positive,No,No,1,No,Bug Bounty,2026-08-25,,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 26.,
+COB-2026-09-00027,fixed,Yes,No,4,No,Dependency Audit,2026-07-10,,data-ingest,Synthetic dependency audit finding affecting data-ingest build 27.,
+COB-2026-09-00028,accepted,Yes,Yes,5,No,Host Vulnerability Scanner,2026-09-28,2026-11-27,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 28.,
+COB-2026-09-00029,fixed,No,No,4,No,Dependency Audit,2026-09-15,2026-11-14,api-gateway,Synthetic dependency audit finding affecting api-gateway build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00030,false positive,,No,0,No,Dynamic Application Scanner,2026-08-03,,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 30.,
+COB-2026-09-00031,open,No,No,2,No,Bug Bounty,2026-07-27,2026-08-11,batch-worker,Synthetic bug bounty finding affecting batch-worker build 31.,
+COB-2026-09-00032,fixed,No,,4,No,Dynamic Application Scanner,2026-07-11,,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 32.,
+COB-2026-09-00033,open,No,No,2,No,Container Image Scanner,2026-07-26,2026-08-10,batch-worker,Synthetic container image scanner finding affecting batch-worker build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00034,fixed,No,Yes,5,No,Bug Bounty,2026-07-16,,metrics-store,Synthetic bug bounty finding affecting metrics-store build 34.,
+COB-2026-09-00035,open,Yes,Yes,3,No,Container Image Scanner,2026-09-23,2026-12-22,api-gateway,Synthetic container image scanner finding affecting api-gateway build 35.,
+COB-2026-09-00036,fixed,No,No,3,No,Container Image Scanner,2026-07-10,,metrics-store,Synthetic container image scanner finding affecting metrics-store build 36.,
+COB-2026-09-00037,fixed,Yes,Yes,2,No,Penetration Test,2026-08-15,2026-09-14,metrics-store,Synthetic penetration test finding affecting metrics-store build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00038,accepted,No,No,2,No,Bug Bounty,2026-08-14,2026-09-13,metrics-store,Synthetic bug bounty finding affecting metrics-store build 38.,
+COB-2026-09-00039,open,Yes,No,0,,Container Image Scanner,2026-07-31,2026-08-30,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 39.,
+COB-2026-09-00040,fixed,Yes,Yes,0,No,Penetration Test,2026-09-10,,data-ingest,Synthetic penetration test finding affecting data-ingest build 40.,
+COB-2026-09-00041,false positive,No,No,2,No,Dynamic Application Scanner,2026-09-01,2026-09-16,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00042,accepted,No,No,2,No,Host Vulnerability Scanner,2026-08-02,2026-09-01,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 2.,
+COB-2026-09-00043,fixed,Yes,Yes,3,No,Penetration Test,2026-09-17,,data-ingest,Synthetic penetration test finding affecting data-ingest build 3.,
+COB-2026-09-00044,fixed,No,No,5,No,Container Image Scanner,2026-07-29,,data-ingest,Synthetic container image scanner finding affecting data-ingest build 4.,
+COB-2026-09-00045,accepted,No,No,2,No,Penetration Test,2026-09-06,2026-11-05,report-builder,Synthetic penetration test finding affecting report-builder build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00046,false positive,Yes,No,3,No,Host Vulnerability Scanner,2026-09-28,,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 6.,
+COB-2026-09-00047,false positive,No,No,,No,Dependency Audit,2026-08-03,,config-service,Synthetic dependency audit finding affecting config-service build 7.,
+COB-2026-09-00048,false positive,No,No,4,No,Bug Bounty,2026-09-11,,log-collector,Synthetic bug bounty finding affecting log-collector build 8.,
+COB-2026-09-00049,accepted,Yes,No,2,No,Container Image Scanner,2026-09-17,2026-10-17,config-service,Synthetic container image scanner finding affecting config-service build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00050,open,No,No,5,No,Host Vulnerability Scanner,2026-07-29,2026-10-27,config-service,Synthetic host vulnerability scanner finding affecting config-service build 10.,
+COB-2026-09-00051,false positive,No,No,4,No,Bug Bounty,2026-09-19,,policy-engine,Synthetic bug bounty finding affecting policy-engine build 11.,
+COB-2026-09-00052,fixed,No,No,2,No,Host Vulnerability Scanner,2026-07-07,,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 12.,
+COB-2026-09-00053,open,No,No,0,Yes,Penetration Test,2026-09-07,2026-11-06,log-collector,Synthetic penetration test finding affecting log-collector build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00054,false positive,No,Yes,3,No,Dependency Audit,2026-07-30,,metrics-store,Synthetic dependency audit finding affecting metrics-store build 14.,
+COB-2026-09-00055,false positive,Yes,Yes,1,No,Bug Bounty,2026-07-12,,batch-worker,Synthetic bug bounty finding affecting batch-worker build 15.,
+COB-2026-09-00056,open,No,No,4,No,Penetration Test,2026-08-28,2026-11-26,report-builder,Synthetic penetration test finding affecting report-builder build 16.,
+COB-2026-09-00057,open,Yes,No,2,No,Penetration Test,2026-07-04,2026-09-02,auth-broker,Synthetic penetration test finding affecting auth-broker build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00058,false positive,Yes,No,0,,Penetration Test,2026-07-27,,config-service,Synthetic penetration test finding affecting config-service build 18.,
+COB-2026-09-00059,fixed,,Yes,5,No,Bug Bounty,2026-09-01,,api-gateway,Synthetic bug bounty finding affecting api-gateway build 19.,
+COB-2026-09-00060,accepted,No,No,0,No,Bug Bounty,2026-09-07,2026-11-06,metrics-store,Synthetic bug bounty finding affecting metrics-store build 20.,
+COB-2026-09-00061,fixed,No,Yes,5,No,Dynamic Application Scanner,2026-07-18,2026-08-17,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00062,fixed,No,Yes,0,No,Container Image Scanner,2026-07-24,,data-ingest,Synthetic container image scanner finding affecting data-ingest build 22.,
+COB-2026-09-00063,accepted,No,,5,No,Container Image Scanner,2026-08-23,2026-09-22,batch-worker,Synthetic container image scanner finding affecting batch-worker build 23.,
+COB-2026-09-00064,accepted,No,No,5,No,Dynamic Application Scanner,2026-07-20,2026-08-04,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 24.,
+COB-2026-09-00065,open,Yes,Yes,4,Yes,Bug Bounty,2026-09-03,2026-12-02,log-collector,Synthetic bug bounty finding affecting log-collector build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00066,fixed,No,Yes,2,No,Container Image Scanner,2026-09-05,,policy-engine,Synthetic container image scanner finding affecting policy-engine build 26.,
+COB-2026-09-00067,open,No,No,2,No,Bug Bounty,2026-09-16,2026-10-16,log-collector,Synthetic bug bounty finding affecting log-collector build 27.,
+COB-2026-09-00068,open,No,Yes,5,No,Dependency Audit,2026-08-17,2026-11-15,data-ingest,Synthetic dependency audit finding affecting data-ingest build 28.,
+COB-2026-09-00069,false positive,Yes,Yes,5,No,Dynamic Application Scanner,2026-07-30,2026-08-29,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00070,fixed,No,Yes,,No,Dependency Audit,2026-09-17,,data-ingest,Synthetic dependency audit finding affecting data-ingest build 30.,
+COB-2026-09-00071,open,Yes,No,1,No,Dependency Audit,2026-09-12,2026-10-12,auth-broker,Synthetic dependency audit finding affecting auth-broker build 31.,
+COB-2026-09-00072,open,Yes,Yes,1,Yes,Penetration Test,2026-08-09,2026-09-08,auth-broker,Synthetic penetration test finding affecting auth-broker build 32.,
+COB-2026-09-00073,open,Yes,Yes,1,No,Host Vulnerability Scanner,2026-09-07,2026-09-22,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00074,fixed,Yes,No,1,No,Dependency Audit,2026-08-08,,data-ingest,Synthetic dependency audit finding affecting data-ingest build 34.,
+COB-2026-09-00075,fixed,Yes,No,1,No,Dependency Audit,2026-09-20,,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 35.,
+COB-2026-09-00076,false positive,No,No,3,No,Bug Bounty,2026-09-15,,batch-worker,Synthetic bug bounty finding affecting batch-worker build 36.,
+COB-2026-09-00077,fixed,Yes,No,3,,Container Image Scanner,2026-07-21,2026-08-05,data-ingest,Synthetic container image scanner finding affecting data-ingest build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00078,false positive,No,No,2,No,Host Vulnerability Scanner,2026-08-01,,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 38.,
+COB-2026-09-00079,fixed,Yes,Yes,3,No,Penetration Test,2026-08-10,,api-gateway,Synthetic penetration test finding affecting api-gateway build 39.,
+COB-2026-09-00080,open,No,Yes,5,No,Dynamic Application Scanner,2026-07-24,2026-08-08,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 40.,
+COB-2026-09-00081,open,No,No,0,Yes,Bug Bounty,2026-07-04,2026-07-19,policy-engine,Synthetic bug bounty finding affecting policy-engine build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00082,fixed,Yes,Yes,3,No,Dependency Audit,2026-08-05,,report-builder,Synthetic dependency audit finding affecting report-builder build 2.,
+COB-2026-09-00083,fixed,No,No,1,No,Dynamic Application Scanner,2026-07-25,,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 3.,
+COB-2026-09-00084,accepted,No,No,3,No,Bug Bounty,2026-07-10,2026-08-09,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 4.,
+COB-2026-09-00085,open,No,No,3,Yes,Container Image Scanner,2026-08-29,2026-09-28,log-collector,Synthetic container image scanner finding affecting log-collector build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00086,false positive,Yes,No,2,No,Penetration Test,2026-09-24,,metrics-store,Synthetic penetration test finding affecting metrics-store build 6.,
+COB-2026-09-00087,open,No,No,4,No,Penetration Test,2026-09-28,2026-10-13,batch-worker,Synthetic penetration test finding affecting batch-worker build 7.,
+COB-2026-09-00088,open,,No,2,No,Bug Bounty,2026-09-14,2026-09-29,config-service,Synthetic bug bounty finding affecting config-service build 8.,
+COB-2026-09-00089,false positive,No,No,1,No,Host Vulnerability Scanner,2026-08-15,2026-09-14,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00090,open,No,No,3,No,Bug Bounty,2026-09-01,2026-09-16,config-service,Synthetic bug bounty finding affecting config-service build 10.,
+COB-2026-09-00091,fixed,No,No,4,No,Host Vulnerability Scanner,2026-09-10,,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 11.,
+COB-2026-09-00092,open,Yes,No,1,No,Penetration Test,2026-09-07,2026-11-06,metrics-store,Synthetic penetration test finding affecting metrics-store build 12.,
+COB-2026-09-00093,accepted,No,No,,No,Bug Bounty,2026-07-27,2026-08-11,log-collector,Synthetic bug bounty finding affecting log-collector build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00094,fixed,Yes,,5,No,Bug Bounty,2026-09-15,,metrics-store,Synthetic bug bounty finding affecting metrics-store build 14.,
+COB-2026-09-00095,open,No,No,2,No,Bug Bounty,2026-08-06,2026-11-04,metrics-store,Synthetic bug bounty finding affecting metrics-store build 15.,
+COB-2026-09-00096,accepted,No,Yes,4,,Dependency Audit,2026-07-14,2026-10-12,config-service,Synthetic dependency audit finding affecting config-service build 16.,
+COB-2026-09-00097,fixed,No,No,4,No,Container Image Scanner,2026-07-11,2026-07-26,config-service,Synthetic container image scanner finding affecting config-service build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00098,accepted,Yes,No,0,No,Host Vulnerability Scanner,2026-09-08,2026-09-23,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 18.,
+COB-2026-09-00099,open,Yes,No,1,Yes,Dynamic Application Scanner,2026-07-20,2026-08-19,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 19.,
+COB-2026-09-00100,open,Yes,No,3,No,Host Vulnerability Scanner,2026-09-14,2026-10-14,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 20.,
+COB-2026-09-00101,open,Yes,No,3,No,Bug Bounty,2026-07-29,2026-08-13,api-gateway,Synthetic bug bounty finding affecting api-gateway build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00102,accepted,Yes,No,2,No,Penetration Test,2026-09-17,2026-10-02,batch-worker,Synthetic penetration test finding affecting batch-worker build 22.,
+COB-2026-09-00103,false positive,No,No,0,No,Dependency Audit,2026-09-05,,batch-worker,Synthetic dependency audit finding affecting batch-worker build 23.,
+COB-2026-09-00104,open,No,No,5,No,Dependency Audit,2026-08-23,2026-11-21,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 24.,
+COB-2026-09-00105,accepted,No,No,1,No,Host Vulnerability Scanner,2026-08-02,2026-09-01,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00106,accepted,Yes,Yes,5,No,Container Image Scanner,2026-09-09,2026-11-08,log-collector,Synthetic container image scanner finding affecting log-collector build 26.,
+COB-2026-09-00107,open,No,No,2,Yes,Host Vulnerability Scanner,2026-08-01,2026-08-16,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 27.,
+COB-2026-09-00108,accepted,No,No,2,No,Penetration Test,2026-09-19,2026-12-18,batch-worker,Synthetic penetration test finding affecting batch-worker build 28.,
+COB-2026-09-00109,open,Yes,No,1,No,Dynamic Application Scanner,2026-09-15,2026-10-15,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00110,open,No,No,1,No,Host Vulnerability Scanner,2026-07-28,2026-08-27,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 30.,
+COB-2026-09-00111,open,No,No,0,Yes,Dependency Audit,2026-07-26,2026-09-24,log-collector,Synthetic dependency audit finding affecting log-collector build 31.,
+COB-2026-09-00112,accepted,No,No,5,No,Dynamic Application Scanner,2026-08-25,2026-11-23,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 32.,
+COB-2026-09-00113,open,Yes,No,1,No,Bug Bounty,2026-09-27,2026-12-26,api-gateway,Synthetic bug bounty finding affecting api-gateway build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00114,fixed,Yes,Yes,5,No,Dynamic Application Scanner,2026-07-21,,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 34.,
+COB-2026-09-00115,accepted,No,Yes,5,,Host Vulnerability Scanner,2026-07-16,2026-10-14,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 35.,
+COB-2026-09-00116,open,Yes,Yes,,No,Dynamic Application Scanner,2026-08-01,2026-08-31,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 36.,
+COB-2026-09-00117,accepted,,No,1,No,Host Vulnerability Scanner,2026-08-06,2026-11-04,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00118,fixed,No,No,0,No,Host Vulnerability Scanner,2026-09-22,,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 38.,
+COB-2026-09-00119,open,No,Yes,3,No,Host Vulnerability Scanner,2026-07-05,2026-10-03,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 39.,
+COB-2026-09-00120,accepted,Yes,No,1,No,Penetration Test,2026-09-03,2026-11-02,metrics-store,Synthetic penetration test finding affecting metrics-store build 40.,
+COB-2026-09-00121,open,No,Yes,3,No,Penetration Test,2026-07-30,2026-08-14,batch-worker,Synthetic penetration test finding affecting batch-worker build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00122,open,No,Yes,3,No,Penetration Test,2026-07-19,2026-09-17,policy-engine,Synthetic penetration test finding affecting policy-engine build 2.,
+COB-2026-09-00123,fixed,Yes,No,4,No,Bug Bounty,2026-08-04,,auth-broker,Synthetic bug bounty finding affecting auth-broker build 3.,
+COB-2026-09-00124,false positive,Yes,Yes,5,No,Container Image Scanner,2026-09-27,,config-service,Synthetic container image scanner finding affecting config-service build 4.,
+COB-2026-09-00125,false positive,No,,3,No,Dependency Audit,2026-09-30,2026-11-29,data-ingest,Synthetic dependency audit finding affecting data-ingest build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00126,accepted,No,No,5,No,Dependency Audit,2026-08-23,2026-10-22,report-builder,Synthetic dependency audit finding affecting report-builder build 6.,
+COB-2026-09-00127,open,No,Yes,5,No,Container Image Scanner,2026-09-18,2026-12-17,log-collector,Synthetic container image scanner finding affecting log-collector build 7.,
+COB-2026-09-00128,accepted,Yes,No,3,No,Dependency Audit,2026-08-16,2026-10-15,batch-worker,Synthetic dependency audit finding affecting batch-worker build 8.,
+COB-2026-09-00129,fixed,Yes,No,3,No,Container Image Scanner,2026-07-26,2026-10-24,metrics-store,Synthetic container image scanner finding affecting metrics-store build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00130,accepted,No,No,3,No,Penetration Test,2026-08-25,2026-09-09,data-ingest,Synthetic penetration test finding affecting data-ingest build 10.,
+COB-2026-09-00131,open,Yes,No,4,Yes,Container Image Scanner,2026-07-11,2026-10-09,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 11.,
+COB-2026-09-00132,false positive,No,No,2,No,Host Vulnerability Scanner,2026-07-17,,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 12.,
+COB-2026-09-00133,open,No,No,1,No,Dynamic Application Scanner,2026-09-07,2026-11-06,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00134,false positive,No,No,3,,Penetration Test,2026-08-02,,batch-worker,Synthetic penetration test finding affecting batch-worker build 14.,
+COB-2026-09-00135,accepted,No,No,2,No,Bug Bounty,2026-07-26,2026-09-24,log-collector,Synthetic bug bounty finding affecting log-collector build 15.,
+COB-2026-09-00136,fixed,No,No,0,No,Penetration Test,2026-08-26,,batch-worker,Synthetic penetration test finding affecting batch-worker build 16.,
+COB-2026-09-00137,accepted,No,No,3,No,Dependency Audit,2026-07-10,2026-07-25,log-collector,Synthetic dependency audit finding affecting log-collector build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00138,accepted,No,No,3,No,Container Image Scanner,2026-08-05,2026-09-04,metrics-store,Synthetic container image scanner finding affecting metrics-store build 18.,
+COB-2026-09-00139,accepted,Yes,No,,No,Host Vulnerability Scanner,2026-09-19,2026-10-19,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 19.,
+COB-2026-09-00140,false positive,Yes,Yes,3,No,Penetration Test,2026-07-12,,log-collector,Synthetic penetration test finding affecting log-collector build 20.,
+COB-2026-09-00141,open,No,Yes,1,No,Host Vulnerability Scanner,2026-07-28,2026-08-27,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00142,accepted,Yes,Yes,1,No,Dynamic Application Scanner,2026-07-10,2026-09-08,config-service,Synthetic dynamic application scanner finding affecting config-service build 22.,
+COB-2026-09-00143,open,Yes,No,3,Yes,Penetration Test,2026-08-23,2026-09-07,policy-engine,Synthetic penetration test finding affecting policy-engine build 23.,
+COB-2026-09-00144,open,Yes,Yes,5,No,Penetration Test,2026-09-27,2026-10-12,auth-broker,Synthetic penetration test finding affecting auth-broker build 24.,
+COB-2026-09-00145,open,No,Yes,0,Yes,Bug Bounty,2026-08-18,2026-10-17,config-service,Synthetic bug bounty finding affecting config-service build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00146,fixed,,Yes,5,No,Penetration Test,2026-07-04,,auth-broker,Synthetic penetration test finding affecting auth-broker build 26.,
+COB-2026-09-00147,accepted,No,No,1,No,Host Vulnerability Scanner,2026-08-23,2026-11-21,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 27.,
+COB-2026-09-00148,open,Yes,No,1,No,Penetration Test,2026-07-16,2026-08-15,metrics-store,Synthetic penetration test finding affecting metrics-store build 28.,
+COB-2026-09-00149,fixed,No,No,0,No,Bug Bounty,2026-07-21,2026-08-05,auth-broker,Synthetic bug bounty finding affecting auth-broker build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00150,fixed,Yes,No,3,No,Dependency Audit,2026-08-07,,log-collector,Synthetic dependency audit finding affecting log-collector build 30.,
+COB-2026-09-00151,open,No,No,4,No,Container Image Scanner,2026-09-18,2026-12-17,config-service,Synthetic container image scanner finding affecting config-service build 31.,
+COB-2026-09-00152,accepted,Yes,Yes,0,No,Host Vulnerability Scanner,2026-07-24,2026-08-08,config-service,Synthetic host vulnerability scanner finding affecting config-service build 32.,
+COB-2026-09-00153,accepted,Yes,Yes,0,,Penetration Test,2026-07-08,2026-10-06,report-builder,Synthetic penetration test finding affecting report-builder build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00154,accepted,No,No,1,No,Dependency Audit,2026-07-19,2026-08-18,log-collector,Synthetic dependency audit finding affecting log-collector build 34.,
+COB-2026-09-00155,fixed,Yes,Yes,0,No,Penetration Test,2026-09-18,,batch-worker,Synthetic penetration test finding affecting batch-worker build 35.,
+COB-2026-09-00156,fixed,Yes,,5,No,Host Vulnerability Scanner,2026-08-16,,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 36.,
+COB-2026-09-00157,false positive,No,No,4,No,Dynamic Application Scanner,2026-09-13,2026-10-13,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00158,open,No,Yes,0,Yes,Dependency Audit,2026-07-11,2026-08-10,auth-broker,Synthetic dependency audit finding affecting auth-broker build 38.,
+COB-2026-09-00159,accepted,No,No,4,No,Dynamic Application Scanner,2026-09-12,2026-12-11,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 39.,
+COB-2026-09-00160,fixed,No,Yes,5,No,Container Image Scanner,2026-08-29,,auth-broker,Synthetic container image scanner finding affecting auth-broker build 40.,
+COB-2026-09-00161,accepted,No,No,4,No,Bug Bounty,2026-08-18,2026-09-02,policy-engine,Synthetic bug bounty finding affecting policy-engine build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00162,fixed,No,No,,No,Dependency Audit,2026-07-30,,api-gateway,Synthetic dependency audit finding affecting api-gateway build 2.,
+COB-2026-09-00163,accepted,No,No,0,No,Penetration Test,2026-09-06,2026-12-05,data-ingest,Synthetic penetration test finding affecting data-ingest build 3.,
+COB-2026-09-00164,fixed,No,No,5,No,Penetration Test,2026-09-08,,auth-broker,Synthetic penetration test finding affecting auth-broker build 4.,
+COB-2026-09-00165,open,No,No,4,No,Penetration Test,2026-09-01,2026-10-01,data-ingest,Synthetic penetration test finding affecting data-ingest build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00166,open,No,No,5,Yes,Host Vulnerability Scanner,2026-09-19,2026-12-18,batch-worker,Synthetic host vulnerability scanner finding affecting batch-worker build 6.,
+COB-2026-09-00167,false positive,Yes,No,4,No,Penetration Test,2026-07-16,,data-ingest,Synthetic penetration test finding affecting data-ingest build 7.,
+COB-2026-09-00168,open,Yes,No,4,Yes,Penetration Test,2026-07-18,2026-08-02,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 8.,
+COB-2026-09-00169,accepted,Yes,No,3,No,Host Vulnerability Scanner,2026-08-05,2026-10-04,config-service,Synthetic host vulnerability scanner finding affecting config-service build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00170,false positive,Yes,Yes,1,No,Host Vulnerability Scanner,2026-08-05,,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 10.,
+COB-2026-09-00171,open,No,No,5,No,Bug Bounty,2026-08-14,2026-09-13,log-collector,Synthetic bug bounty finding affecting log-collector build 11.,
+COB-2026-09-00172,accepted,Yes,Yes,0,,Dependency Audit,2026-07-03,2026-09-01,auth-broker,Synthetic dependency audit finding affecting auth-broker build 12.,
+COB-2026-09-00173,open,No,No,1,No,Host Vulnerability Scanner,2026-09-07,2026-11-06,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00174,false positive,Yes,No,0,No,Dependency Audit,2026-07-29,,auth-broker,Synthetic dependency audit finding affecting auth-broker build 14.,
+COB-2026-09-00175,open,,Yes,2,No,Host Vulnerability Scanner,2026-08-14,2026-08-29,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 15.,
+COB-2026-09-00176,open,No,No,3,No,Container Image Scanner,2026-07-18,2026-09-16,auth-broker,Synthetic container image scanner finding affecting auth-broker build 16.,
+COB-2026-09-00177,open,Yes,Yes,1,No,Container Image Scanner,2026-08-14,2026-08-29,report-builder,Synthetic container image scanner finding affecting report-builder build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00178,false positive,No,Yes,2,No,Dependency Audit,2026-07-24,,batch-worker,Synthetic dependency audit finding affecting batch-worker build 18.,
+COB-2026-09-00179,open,Yes,No,0,No,Bug Bounty,2026-07-11,2026-08-10,report-builder,Synthetic bug bounty finding affecting report-builder build 19.,
+COB-2026-09-00180,accepted,No,No,4,No,Host Vulnerability Scanner,2026-08-15,2026-09-14,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 20.,
+COB-2026-09-00181,fixed,No,Yes,2,No,Host Vulnerability Scanner,2026-07-07,2026-09-05,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00182,open,Yes,Yes,3,No,Bug Bounty,2026-08-23,2026-10-22,config-service,Synthetic bug bounty finding affecting config-service build 22.,
+COB-2026-09-00183,open,Yes,No,4,No,Bug Bounty,2026-07-25,2026-08-24,report-builder,Synthetic bug bounty finding affecting report-builder build 23.,
+COB-2026-09-00184,accepted,No,No,2,No,Container Image Scanner,2026-08-01,2026-08-31,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 24.,
+COB-2026-09-00185,accepted,No,No,,No,Bug Bounty,2026-07-20,2026-09-18,data-ingest,Synthetic bug bounty finding affecting data-ingest build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00186,accepted,No,No,2,No,Bug Bounty,2026-09-21,2026-10-06,log-collector,Synthetic bug bounty finding affecting log-collector build 26.,
+COB-2026-09-00187,open,No,,4,No,Container Image Scanner,2026-09-11,2026-09-26,auth-broker,Synthetic container image scanner finding affecting auth-broker build 27.,
+COB-2026-09-00188,accepted,No,Yes,3,No,Dynamic Application Scanner,2026-07-24,2026-08-08,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 28.,
+COB-2026-09-00189,fixed,No,No,1,No,Dynamic Application Scanner,2026-08-10,2026-10-09,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00190,open,No,No,5,No,Host Vulnerability Scanner,2026-09-03,2026-10-03,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 30.,
+COB-2026-09-00191,open,Yes,Yes,2,,Dynamic Application Scanner,2026-08-14,2026-10-13,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 31.,
+COB-2026-09-00192,open,No,Yes,3,No,Dependency Audit,2026-09-06,2026-09-21,auth-broker,Synthetic dependency audit finding affecting auth-broker build 32.,
+COB-2026-09-00193,open,Yes,No,0,No,Container Image Scanner,2026-09-22,2026-11-21,data-ingest,Synthetic container image scanner finding affecting data-ingest build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00194,fixed,Yes,No,1,No,Penetration Test,2026-07-19,,data-ingest,Synthetic penetration test finding affecting data-ingest build 34.,
+COB-2026-09-00195,open,No,No,1,No,Host Vulnerability Scanner,2026-09-05,2026-11-04,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 35.,
+COB-2026-09-00196,false positive,No,Yes,5,No,Penetration Test,2026-08-25,,batch-worker,Synthetic penetration test finding affecting batch-worker build 36.,
+COB-2026-09-00197,open,Yes,Yes,3,No,Penetration Test,2026-07-17,2026-08-01,policy-engine,Synthetic penetration test finding affecting policy-engine build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00198,accepted,No,No,2,No,Container Image Scanner,2026-09-05,2026-11-04,batch-worker,Synthetic container image scanner finding affecting batch-worker build 38.,
+COB-2026-09-00199,open,No,Yes,3,No,Dependency Audit,2026-07-26,2026-09-24,report-builder,Synthetic dependency audit finding affecting report-builder build 39.,
+COB-2026-09-00200,fixed,No,No,4,No,Host Vulnerability Scanner,2026-09-08,,batch-worker,Synthetic host vulnerability scanner finding affecting batch-worker build 40.,
+COB-2026-09-00201,fixed,Yes,No,2,No,Dependency Audit,2026-07-14,2026-08-13,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00202,open,No,No,2,No,Host Vulnerability Scanner,2026-09-04,2026-09-19,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 2.,
+COB-2026-09-00203,open,Yes,Yes,2,No,Host Vulnerability Scanner,2026-09-01,2026-10-31,batch-worker,Synthetic host vulnerability scanner finding affecting batch-worker build 3.,
+COB-2026-09-00204,accepted,,No,1,No,Dynamic Application Scanner,2026-08-19,2026-09-03,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 4.,
+COB-2026-09-00205,false positive,No,No,5,No,Host Vulnerability Scanner,2026-07-24,2026-10-22,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00206,false positive,Yes,No,3,No,Bug Bounty,2026-08-16,,api-gateway,Synthetic bug bounty finding affecting api-gateway build 6.,
+COB-2026-09-00207,fixed,No,Yes,1,No,Host Vulnerability Scanner,2026-08-01,,config-service,Synthetic host vulnerability scanner finding affecting config-service build 7.,
+COB-2026-09-00208,fixed,Yes,Yes,,No,Dependency Audit,2026-08-11,,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 8.,
+COB-2026-09-00209,open,No,No,2,No,Penetration Test,2026-07-06,2026-10-04,metrics-store,Synthetic penetration test finding affecting metrics-store build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00210,fixed,No,No,3,,Dependency Audit,2026-07-28,,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 10.,
+COB-2026-09-00211,open,Yes,No,1,Yes,Bug Bounty,2026-09-11,2026-11-10,data-ingest,Synthetic bug bounty finding affecting data-ingest build 11.,
+COB-2026-09-00212,open,Yes,No,1,No,Container Image Scanner,2026-09-30,2026-12-29,metrics-store,Synthetic container image scanner finding affecting metrics-store build 12.,
+COB-2026-09-00213,open,Yes,Yes,0,Yes,Dependency Audit,2026-08-26,2026-11-24,report-builder,Synthetic dependency audit finding affecting report-builder build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00214,open,No,Yes,1,No,Dependency Audit,2026-09-13,2026-09-28,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 14.,
+COB-2026-09-00215,fixed,Yes,No,3,No,Container Image Scanner,2026-09-07,,api-gateway,Synthetic container image scanner finding affecting api-gateway build 15.,
+COB-2026-09-00216,open,No,No,2,No,Host Vulnerability Scanner,2026-08-02,2026-09-01,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 16.,
+COB-2026-09-00217,open,No,No,0,No,Container Image Scanner,2026-08-06,2026-08-21,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00218,fixed,No,,1,No,Container Image Scanner,2026-09-12,,batch-worker,Synthetic container image scanner finding affecting batch-worker build 18.,
+COB-2026-09-00219,open,Yes,Yes,4,No,Dynamic Application Scanner,2026-08-30,2026-10-29,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 19.,
+COB-2026-09-00220,false positive,No,Yes,1,No,Host Vulnerability Scanner,2026-07-31,,config-service,Synthetic host vulnerability scanner finding affecting config-service build 20.,
+COB-2026-09-00221,open,No,Yes,2,No,Container Image Scanner,2026-08-20,2026-10-19,policy-engine,Synthetic container image scanner finding affecting policy-engine build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00222,false positive,No,No,0,No,Host Vulnerability Scanner,2026-09-05,,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 22.,
+COB-2026-09-00223,accepted,No,Yes,2,No,Host Vulnerability Scanner,2026-09-01,2026-10-31,batch-worker,Synthetic host vulnerability scanner finding affecting batch-worker build 23.,
+COB-2026-09-00224,accepted,No,Yes,2,No,Container Image Scanner,2026-07-13,2026-10-11,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 24.,
+COB-2026-09-00225,false positive,No,No,0,No,Dependency Audit,2026-07-22,2026-08-06,log-collector,Synthetic dependency audit finding affecting log-collector build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00226,open,Yes,No,5,Yes,Dynamic Application Scanner,2026-08-29,2026-09-28,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 26.,
+COB-2026-09-00227,open,No,Yes,1,No,Dependency Audit,2026-08-12,2026-08-27,api-gateway,Synthetic dependency audit finding affecting api-gateway build 27.,
+COB-2026-09-00228,open,Yes,No,2,No,Penetration Test,2026-08-18,2026-10-17,api-gateway,Synthetic penetration test finding affecting api-gateway build 28.,
+COB-2026-09-00229,false positive,Yes,No,2,,Container Image Scanner,2026-08-07,2026-11-05,api-gateway,Synthetic container image scanner finding affecting api-gateway build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00230,open,No,No,5,No,Dependency Audit,2026-09-26,2026-11-25,log-collector,Synthetic dependency audit finding affecting log-collector build 30.,
+COB-2026-09-00231,fixed,Yes,Yes,,No,Dynamic Application Scanner,2026-08-11,,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 31.,
+COB-2026-09-00232,accepted,Yes,No,1,No,Host Vulnerability Scanner,2026-07-21,2026-09-19,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 32.,
+COB-2026-09-00233,fixed,,No,1,No,Penetration Test,2026-08-31,2026-09-15,metrics-store,Synthetic penetration test finding affecting metrics-store build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00234,accepted,No,No,3,No,Host Vulnerability Scanner,2026-09-28,2026-11-27,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 34.,
+COB-2026-09-00235,accepted,No,Yes,1,No,Host Vulnerability Scanner,2026-08-18,2026-09-17,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 35.,
+COB-2026-09-00236,open,Yes,No,3,No,Dependency Audit,2026-07-30,2026-09-28,policy-engine,Synthetic dependency audit finding affecting policy-engine build 36.,
+COB-2026-09-00237,open,Yes,No,3,No,Dependency Audit,2026-07-19,2026-08-03,config-service,Synthetic dependency audit finding affecting config-service build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00238,accepted,Yes,No,5,No,Penetration Test,2026-07-25,2026-10-23,batch-worker,Synthetic penetration test finding affecting batch-worker build 38.,
+COB-2026-09-00239,open,Yes,No,5,Yes,Container Image Scanner,2026-09-03,2026-12-02,auth-broker,Synthetic container image scanner finding affecting auth-broker build 39.,
+COB-2026-09-00240,accepted,No,No,2,No,Dependency Audit,2026-07-16,2026-10-14,metrics-store,Synthetic dependency audit finding affecting metrics-store build 40.,
+COB-2026-09-00241,false positive,Yes,No,3,No,Bug Bounty,2026-08-25,2026-11-23,data-ingest,Synthetic bug bounty finding affecting data-ingest build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00242,accepted,No,No,5,No,Dependency Audit,2026-08-15,2026-09-14,data-ingest,Synthetic dependency audit finding affecting data-ingest build 2.,
+COB-2026-09-00243,open,Yes,Yes,3,No,Penetration Test,2026-08-04,2026-10-03,api-gateway,Synthetic penetration test finding affecting api-gateway build 3.,
+COB-2026-09-00244,open,No,Yes,5,No,Dynamic Application Scanner,2026-09-01,2026-10-31,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 4.,
+COB-2026-09-00245,open,No,No,5,No,Bug Bounty,2026-08-02,2026-08-17,auth-broker,Synthetic bug bounty finding affecting auth-broker build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00246,open,Yes,No,1,No,Penetration Test,2026-08-12,2026-11-10,batch-worker,Synthetic penetration test finding affecting batch-worker build 6.,
+COB-2026-09-00247,open,Yes,No,3,No,Host Vulnerability Scanner,2026-09-24,2026-12-23,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 7.,
+COB-2026-09-00248,accepted,Yes,Yes,0,,Dependency Audit,2026-08-21,2026-10-20,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 8.,
+COB-2026-09-00249,open,Yes,,2,No,Dependency Audit,2026-08-22,2026-11-20,policy-engine,Synthetic dependency audit finding affecting policy-engine build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00250,open,No,Yes,5,No,Dynamic Application Scanner,2026-09-15,2026-09-30,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 10.,
+COB-2026-09-00251,false positive,No,No,1,No,Bug Bounty,2026-08-22,,data-ingest,Synthetic bug bounty finding affecting data-ingest build 11.,
+COB-2026-09-00252,fixed,No,Yes,0,No,Bug Bounty,2026-09-07,,config-service,Synthetic bug bounty finding affecting config-service build 12.,
+COB-2026-09-00253,false positive,Yes,No,5,No,Host Vulnerability Scanner,2026-07-04,2026-08-03,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00254,false positive,Yes,Yes,,No,Host Vulnerability Scanner,2026-07-06,,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 14.,
+COB-2026-09-00255,false positive,No,No,2,No,Dependency Audit,2026-07-25,,log-collector,Synthetic dependency audit finding affecting log-collector build 15.,
+COB-2026-09-00256,false positive,No,Yes,5,No,Dependency Audit,2026-08-17,,api-gateway,Synthetic dependency audit finding affecting api-gateway build 16.,
+COB-2026-09-00257,open,Yes,Yes,3,No,Bug Bounty,2026-08-18,2026-09-17,metrics-store,Synthetic bug bounty finding affecting metrics-store build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00258,open,No,No,5,No,Penetration Test,2026-09-07,2026-09-22,report-builder,Synthetic penetration test finding affecting report-builder build 18.,
+COB-2026-09-00259,accepted,Yes,No,2,No,Penetration Test,2026-07-13,2026-07-28,report-builder,Synthetic penetration test finding affecting report-builder build 19.,
+COB-2026-09-00260,open,Yes,No,1,No,Container Image Scanner,2026-09-25,2026-12-24,metrics-store,Synthetic container image scanner finding affecting metrics-store build 20.,
+COB-2026-09-00261,open,Yes,Yes,2,No,Dynamic Application Scanner,2026-08-02,2026-10-31,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00262,open,,No,3,No,Penetration Test,2026-09-22,2026-10-22,batch-worker,Synthetic penetration test finding affecting batch-worker build 22.,
+COB-2026-09-00263,fixed,Yes,Yes,1,No,Host Vulnerability Scanner,2026-08-17,,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 23.,
+COB-2026-09-00264,fixed,No,No,0,No,Dynamic Application Scanner,2026-09-26,,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 24.,
+COB-2026-09-00265,accepted,Yes,No,1,No,Penetration Test,2026-09-13,2026-10-13,config-service,Synthetic penetration test finding affecting config-service build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00266,fixed,No,No,4,No,Dependency Audit,2026-08-09,,report-builder,Synthetic dependency audit finding affecting report-builder build 26.,
+COB-2026-09-00267,false positive,No,No,3,,Container Image Scanner,2026-07-28,,batch-worker,Synthetic container image scanner finding affecting batch-worker build 27.,
+COB-2026-09-00268,accepted,No,Yes,0,No,Container Image Scanner,2026-08-10,2026-10-09,api-gateway,Synthetic container image scanner finding affecting api-gateway build 28.,
+COB-2026-09-00269,accepted,Yes,No,5,No,Bug Bounty,2026-09-29,2026-10-29,metrics-store,Synthetic bug bounty finding affecting metrics-store build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00270,open,No,No,3,No,Penetration Test,2026-09-02,2026-09-17,api-gateway,Synthetic penetration test finding affecting api-gateway build 30.,
+COB-2026-09-00271,open,No,Yes,3,Yes,Container Image Scanner,2026-08-13,2026-11-11,api-gateway,Synthetic container image scanner finding affecting api-gateway build 31.,
+COB-2026-09-00272,false positive,Yes,No,2,No,Dynamic Application Scanner,2026-09-12,,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 32.,
+COB-2026-09-00273,false positive,Yes,No,3,No,Host Vulnerability Scanner,2026-09-18,2026-10-03,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00274,fixed,No,Yes,1,No,Container Image Scanner,2026-08-17,,batch-worker,Synthetic container image scanner finding affecting batch-worker build 34.,
+COB-2026-09-00275,open,No,No,1,No,Host Vulnerability Scanner,2026-08-01,2026-08-31,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 35.,
+COB-2026-09-00276,open,No,No,3,No,Penetration Test,2026-09-06,2026-09-21,policy-engine,Synthetic penetration test finding affecting policy-engine build 36.,
+COB-2026-09-00277,open,Yes,No,,No,Bug Bounty,2026-07-31,2026-09-29,report-builder,Synthetic bug bounty finding affecting report-builder build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00278,fixed,No,No,2,No,Bug Bounty,2026-08-29,,metrics-store,Synthetic bug bounty finding affecting metrics-store build 38.,
+COB-2026-09-00279,accepted,Yes,No,1,No,Dynamic Application Scanner,2026-09-16,2026-12-15,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 39.,
+COB-2026-09-00280,fixed,No,,5,No,Bug Bounty,2026-07-27,,data-ingest,Synthetic bug bounty finding affecting data-ingest build 40.,
+COB-2026-09-00281,accepted,Yes,No,1,No,Dynamic Application Scanner,2026-07-03,2026-08-02,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00282,open,No,No,5,Yes,Host Vulnerability Scanner,2026-09-03,2026-12-02,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 2.,
+COB-2026-09-00283,open,No,No,0,No,Dynamic Application Scanner,2026-07-14,2026-10-12,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 3.,
+COB-2026-09-00284,open,Yes,Yes,0,No,Dependency Audit,2026-07-30,2026-09-28,api-gateway,Synthetic dependency audit finding affecting api-gateway build 4.,
+COB-2026-09-00285,open,No,No,3,No,Bug Bounty,2026-08-06,2026-11-04,api-gateway,Synthetic bug bounty finding affecting api-gateway build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00286,false positive,No,No,3,,Bug Bounty,2026-09-07,,batch-worker,Synthetic bug bounty finding affecting batch-worker build 6.,
+COB-2026-09-00287,open,Yes,No,4,No,Host Vulnerability Scanner,2026-07-19,2026-10-17,batch-worker,Synthetic host vulnerability scanner finding affecting batch-worker build 7.,
+COB-2026-09-00288,open,No,No,2,Yes,Dependency Audit,2026-07-13,2026-10-11,auth-broker,Synthetic dependency audit finding affecting auth-broker build 8.,
+COB-2026-09-00289,accepted,Yes,No,5,No,Host Vulnerability Scanner,2026-07-04,2026-08-03,config-service,Synthetic host vulnerability scanner finding affecting config-service build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00290,accepted,Yes,No,5,No,Container Image Scanner,2026-08-11,2026-10-10,log-collector,Synthetic container image scanner finding affecting log-collector build 10.,
+COB-2026-09-00291,fixed,,No,3,No,Container Image Scanner,2026-08-13,,report-builder,Synthetic container image scanner finding affecting report-builder build 11.,
+COB-2026-09-00292,open,No,No,2,Yes,Container Image Scanner,2026-08-12,2026-11-10,api-gateway,Synthetic container image scanner finding affecting api-gateway build 12.,
+COB-2026-09-00293,false positive,No,No,2,No,Host Vulnerability Scanner,2026-08-19,2026-11-17,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00294,open,No,No,1,No,Dynamic Application Scanner,2026-09-03,2026-11-02,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 14.,
+COB-2026-09-00295,open,No,No,3,No,Penetration Test,2026-09-17,2026-11-16,report-builder,Synthetic penetration test finding affecting report-builder build 15.,
+COB-2026-09-00296,accepted,No,Yes,0,No,Dynamic Application Scanner,2026-09-14,2026-11-13,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 16.,
+COB-2026-09-00297,false positive,No,No,2,No,Container Image Scanner,2026-09-04,2026-09-19,log-collector,Synthetic container image scanner finding affecting log-collector build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00298,fixed,Yes,No,4,No,Dynamic Application Scanner,2026-09-09,,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 18.,
+COB-2026-09-00299,accepted,No,No,1,No,Container Image Scanner,2026-09-12,2026-10-12,config-service,Synthetic container image scanner finding affecting config-service build 19.,
+COB-2026-09-00300,open,No,Yes,,Yes,Dependency Audit,2026-07-04,2026-07-19,auth-broker,Synthetic dependency audit finding affecting auth-broker build 20.,
+COB-2026-09-00301,fixed,No,Yes,4,No,Bug Bounty,2026-08-31,2026-10-30,policy-engine,Synthetic bug bounty finding affecting policy-engine build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00302,false positive,No,No,2,No,Penetration Test,2026-08-23,,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 22.,
+COB-2026-09-00303,false positive,No,Yes,2,No,Container Image Scanner,2026-07-06,,policy-engine,Synthetic container image scanner finding affecting policy-engine build 23.,
+COB-2026-09-00304,accepted,Yes,Yes,1,No,Host Vulnerability Scanner,2026-09-14,2026-09-29,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 24.,
+COB-2026-09-00305,open,Yes,Yes,1,,Bug Bounty,2026-09-16,2026-10-16,batch-worker,Synthetic bug bounty finding affecting batch-worker build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00306,open,No,No,3,No,Host Vulnerability Scanner,2026-09-22,2026-10-22,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 26.,
+COB-2026-09-00307,accepted,Yes,No,2,No,Container Image Scanner,2026-07-14,2026-10-12,api-gateway,Synthetic container image scanner finding affecting api-gateway build 27.,
+COB-2026-09-00308,open,No,Yes,4,Yes,Bug Bounty,2026-09-24,2026-12-23,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 28.,
+COB-2026-09-00309,open,No,No,2,No,Dynamic Application Scanner,2026-09-02,2026-10-02,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00310,open,Yes,No,4,Yes,Bug Bounty,2026-07-23,2026-08-22,report-builder,Synthetic bug bounty finding affecting report-builder build 30.,
+COB-2026-09-00311,open,No,,1,No,Dependency Audit,2026-07-11,2026-08-10,policy-engine,Synthetic dependency audit finding affecting policy-engine build 31.,
+COB-2026-09-00312,open,Yes,No,0,No,Penetration Test,2026-07-15,2026-10-13,report-builder,Synthetic penetration test finding affecting report-builder build 32.,
+COB-2026-09-00313,fixed,No,No,1,No,Dynamic Application Scanner,2026-09-07,2026-09-22,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00314,false positive,Yes,No,2,No,Host Vulnerability Scanner,2026-07-16,,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 34.,
+COB-2026-09-00315,false positive,No,Yes,4,No,Container Image Scanner,2026-08-24,,config-service,Synthetic container image scanner finding affecting config-service build 35.,
+COB-2026-09-00316,accepted,No,No,4,No,Host Vulnerability Scanner,2026-08-04,2026-10-03,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 36.,
+COB-2026-09-00317,fixed,Yes,Yes,3,No,Penetration Test,2026-07-17,2026-09-15,auth-broker,Synthetic penetration test finding affecting auth-broker build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00318,false positive,No,No,4,No,Penetration Test,2026-08-20,,auth-broker,Synthetic penetration test finding affecting auth-broker build 38.,
+COB-2026-09-00319,open,No,Yes,2,No,Host Vulnerability Scanner,2026-07-22,2026-10-20,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 39.,
+COB-2026-09-00320,false positive,,No,0,No,Dependency Audit,2026-07-17,,api-gateway,Synthetic dependency audit finding affecting api-gateway build 40.,
+COB-2026-09-00321,accepted,No,No,5,No,Container Image Scanner,2026-09-04,2026-12-03,data-ingest,Synthetic container image scanner finding affecting data-ingest build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00322,open,No,Yes,3,No,Dynamic Application Scanner,2026-07-14,2026-10-12,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 2.,
+COB-2026-09-00323,false positive,No,No,,No,Bug Bounty,2026-08-19,,report-builder,Synthetic bug bounty finding affecting report-builder build 3.,
+COB-2026-09-00324,accepted,Yes,Yes,4,,Container Image Scanner,2026-09-07,2026-11-06,auth-broker,Synthetic container image scanner finding affecting auth-broker build 4.,
+COB-2026-09-00325,accepted,No,No,3,No,Container Image Scanner,2026-08-23,2026-11-21,data-ingest,Synthetic container image scanner finding affecting data-ingest build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00326,open,No,No,0,No,Dependency Audit,2026-08-01,2026-08-31,metrics-store,Synthetic dependency audit finding affecting metrics-store build 6.,
+COB-2026-09-00327,open,No,No,4,No,Penetration Test,2026-07-20,2026-08-19,log-collector,Synthetic penetration test finding affecting log-collector build 7.,
+COB-2026-09-00328,open,No,Yes,3,Yes,Penetration Test,2026-09-10,2026-11-09,policy-engine,Synthetic penetration test finding affecting policy-engine build 8.,
+COB-2026-09-00329,false positive,Yes,No,2,No,Dependency Audit,2026-07-03,2026-07-18,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00330,accepted,Yes,No,0,No,Host Vulnerability Scanner,2026-09-12,2026-11-11,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 10.,
+COB-2026-09-00331,open,No,No,4,No,Dynamic Application Scanner,2026-09-27,2026-11-26,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 11.,
+COB-2026-09-00332,open,Yes,Yes,2,No,Penetration Test,2026-08-30,2026-10-29,config-service,Synthetic penetration test finding affecting config-service build 12.,
+COB-2026-09-00333,fixed,No,Yes,1,No,Host Vulnerability Scanner,2026-08-14,2026-09-13,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00334,false positive,Yes,No,3,No,Dependency Audit,2026-07-07,,log-collector,Synthetic dependency audit finding affecting log-collector build 14.,
+COB-2026-09-00335,open,No,No,0,No,Dependency Audit,2026-09-25,2026-10-10,batch-worker,Synthetic dependency audit finding affecting batch-worker build 15.,
+COB-2026-09-00336,false positive,No,No,2,No,Penetration Test,2026-08-19,,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 16.,
+COB-2026-09-00337,open,Yes,No,1,No,Dynamic Application Scanner,2026-09-09,2026-12-08,config-service,Synthetic dynamic application scanner finding affecting config-service build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00338,open,No,No,3,Yes,Container Image Scanner,2026-09-06,2026-10-06,log-collector,Synthetic container image scanner finding affecting log-collector build 18.,
+COB-2026-09-00339,false positive,Yes,Yes,0,No,Bug Bounty,2026-08-07,,config-service,Synthetic bug bounty finding affecting config-service build 19.,
+COB-2026-09-00340,open,No,Yes,1,No,Penetration Test,2026-09-29,2026-11-28,auth-broker,Synthetic penetration test finding affecting auth-broker build 20.,
+COB-2026-09-00341,open,Yes,No,1,No,Penetration Test,2026-07-30,2026-08-14,auth-broker,Synthetic penetration test finding affecting auth-broker build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00342,open,No,,4,No,Dependency Audit,2026-07-10,2026-09-08,log-collector,Synthetic dependency audit finding affecting log-collector build 22.,
+COB-2026-09-00343,false positive,Yes,No,3,,Dependency Audit,2026-08-24,,batch-worker,Synthetic dependency audit finding affecting batch-worker build 23.,
+COB-2026-09-00344,false positive,No,No,4,No,Host Vulnerability Scanner,2026-08-28,,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 24.,
+COB-2026-09-00345,accepted,Yes,Yes,1,No,Host Vulnerability Scanner,2026-08-27,2026-09-11,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00346,false positive,Yes,No,,No,Dynamic Application Scanner,2026-08-14,,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 26.,
+COB-2026-09-00347,open,No,Yes,4,No,Dynamic Application Scanner,2026-09-02,2026-10-02,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 27.,
+COB-2026-09-00348,fixed,Yes,No,2,No,Host Vulnerability Scanner,2026-07-26,,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 28.,
+COB-2026-09-00349,open,,Yes,1,No,Host Vulnerability Scanner,2026-09-16,2026-12-15,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00350,open,Yes,Yes,1,No,Container Image Scanner,2026-07-03,2026-07-18,batch-worker,Synthetic container image scanner finding affecting batch-worker build 30.,
+COB-2026-09-00351,open,No,Yes,5,No,Container Image Scanner,2026-08-18,2026-09-02,data-ingest,Synthetic container image scanner finding affecting data-ingest build 31.,
+COB-2026-09-00352,false positive,No,No,0,No,Container Image Scanner,2026-08-20,,batch-worker,Synthetic container image scanner finding affecting batch-worker build 32.,
+COB-2026-09-00353,accepted,No,No,2,No,Container Image Scanner,2026-07-29,2026-08-13,policy-engine,Synthetic container image scanner finding affecting policy-engine build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00354,accepted,Yes,No,3,No,Bug Bounty,2026-08-21,2026-09-20,report-builder,Synthetic bug bounty finding affecting report-builder build 34.,
+COB-2026-09-00355,open,No,No,2,No,Penetration Test,2026-09-22,2026-10-22,api-gateway,Synthetic penetration test finding affecting api-gateway build 35.,
+COB-2026-09-00356,false positive,No,No,4,No,Dependency Audit,2026-09-19,,report-builder,Synthetic dependency audit finding affecting report-builder build 36.,
+COB-2026-09-00357,fixed,No,Yes,2,No,Dependency Audit,2026-08-30,2026-10-29,auth-broker,Synthetic dependency audit finding affecting auth-broker build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00358,fixed,No,No,0,No,Host Vulnerability Scanner,2026-09-23,,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 38.,
+COB-2026-09-00359,fixed,Yes,No,2,No,Penetration Test,2026-07-14,,data-ingest,Synthetic penetration test finding affecting data-ingest build 39.,
+COB-2026-09-00360,open,No,No,1,Yes,Dependency Audit,2026-07-14,2026-09-12,report-builder,Synthetic dependency audit finding affecting report-builder build 40.,
+COB-2026-09-00361,open,Yes,Yes,3,Yes,Bug Bounty,2026-09-15,2026-10-15,policy-engine,Synthetic bug bounty finding affecting policy-engine build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00362,open,No,No,4,,Bug Bounty,2026-07-22,2026-08-21,batch-worker,Synthetic bug bounty finding affecting batch-worker build 2.,
+COB-2026-09-00363,open,No,No,5,Yes,Container Image Scanner,2026-09-12,2026-10-12,metrics-store,Synthetic container image scanner finding affecting metrics-store build 3.,
+COB-2026-09-00364,false positive,Yes,No,5,No,Bug Bounty,2026-07-25,,auth-broker,Synthetic bug bounty finding affecting auth-broker build 4.,
+COB-2026-09-00365,false positive,Yes,No,5,No,Bug Bounty,2026-07-25,2026-08-24,metrics-store,Synthetic bug bounty finding affecting metrics-store build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00366,open,Yes,Yes,5,No,Dependency Audit,2026-09-14,2026-11-13,batch-worker,Synthetic dependency audit finding affecting batch-worker build 6.,
+COB-2026-09-00367,open,Yes,Yes,2,Yes,Host Vulnerability Scanner,2026-08-15,2026-11-13,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 7.,
+COB-2026-09-00368,false positive,Yes,Yes,2,No,Penetration Test,2026-09-01,,data-ingest,Synthetic penetration test finding affecting data-ingest build 8.,
+COB-2026-09-00369,open,No,Yes,,No,Bug Bounty,2026-08-19,2026-11-17,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00370,fixed,No,No,4,No,Dynamic Application Scanner,2026-09-11,,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 10.,
+COB-2026-09-00371,fixed,Yes,Yes,0,No,Penetration Test,2026-07-14,,data-ingest,Synthetic penetration test finding affecting data-ingest build 11.,
+COB-2026-09-00372,open,No,No,0,No,Penetration Test,2026-09-05,2026-10-05,config-service,Synthetic penetration test finding affecting config-service build 12.,
+COB-2026-09-00373,accepted,No,,2,No,Penetration Test,2026-09-11,2026-12-10,policy-engine,Synthetic penetration test finding affecting policy-engine build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00374,open,Yes,No,5,No,Penetration Test,2026-09-14,2026-11-13,metrics-store,Synthetic penetration test finding affecting metrics-store build 14.,
+COB-2026-09-00375,false positive,Yes,Yes,2,No,Dependency Audit,2026-07-22,,log-collector,Synthetic dependency audit finding affecting log-collector build 15.,
+COB-2026-09-00376,accepted,No,No,1,No,Host Vulnerability Scanner,2026-09-11,2026-11-10,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 16.,
+COB-2026-09-00377,open,Yes,No,3,No,Bug Bounty,2026-08-07,2026-09-06,metrics-store,Synthetic bug bounty finding affecting metrics-store build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00378,open,,No,2,No,Penetration Test,2026-07-03,2026-07-18,config-service,Synthetic penetration test finding affecting config-service build 18.,
+COB-2026-09-00379,accepted,No,No,2,No,Container Image Scanner,2026-08-30,2026-11-28,metrics-store,Synthetic container image scanner finding affecting metrics-store build 19.,
+COB-2026-09-00380,open,Yes,No,4,No,Penetration Test,2026-07-15,2026-09-13,policy-engine,Synthetic penetration test finding affecting policy-engine build 20.,
+COB-2026-09-00381,fixed,No,No,0,,Penetration Test,2026-08-05,2026-11-03,batch-worker,Synthetic penetration test finding affecting batch-worker build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00382,accepted,No,Yes,4,No,Host Vulnerability Scanner,2026-08-04,2026-09-03,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 22.,
+COB-2026-09-00383,open,Yes,No,4,No,Dependency Audit,2026-08-11,2026-09-10,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 23.,
+COB-2026-09-00384,fixed,Yes,No,5,No,Container Image Scanner,2026-08-01,,report-builder,Synthetic container image scanner finding affecting report-builder build 24.,
+COB-2026-09-00385,open,Yes,Yes,1,Yes,Host Vulnerability Scanner,2026-08-24,2026-09-08,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00386,open,Yes,No,1,No,Host Vulnerability Scanner,2026-08-15,2026-08-30,config-service,Synthetic host vulnerability scanner finding affecting config-service build 26.,
+COB-2026-09-00387,accepted,Yes,Yes,3,No,Dynamic Application Scanner,2026-08-20,2026-10-19,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 27.,
+COB-2026-09-00388,accepted,Yes,No,3,No,Bug Bounty,2026-09-27,2026-10-12,config-service,Synthetic bug bounty finding affecting config-service build 28.,
+COB-2026-09-00389,accepted,No,Yes,5,No,Penetration Test,2026-08-03,2026-11-01,log-collector,Synthetic penetration test finding affecting log-collector build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00390,open,Yes,No,4,No,Dynamic Application Scanner,2026-08-18,2026-09-17,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 30.,
+COB-2026-09-00391,false positive,No,No,0,No,Dynamic Application Scanner,2026-08-19,,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 31.,
+COB-2026-09-00392,false positive,No,No,,No,Container Image Scanner,2026-08-31,,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 32.,
+COB-2026-09-00393,fixed,No,Yes,1,No,Container Image Scanner,2026-07-19,2026-08-03,policy-engine,Synthetic container image scanner finding affecting policy-engine build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00394,fixed,Yes,Yes,1,No,Penetration Test,2026-08-23,,log-collector,Synthetic penetration test finding affecting log-collector build 34.,
+COB-2026-09-00395,open,Yes,No,5,No,Penetration Test,2026-07-07,2026-09-05,auth-broker,Synthetic penetration test finding affecting auth-broker build 35.,
+COB-2026-09-00396,open,Yes,No,0,No,Container Image Scanner,2026-08-17,2026-09-16,batch-worker,Synthetic container image scanner finding affecting batch-worker build 36.,
+COB-2026-09-00397,open,No,No,5,No,Dependency Audit,2026-08-20,2026-11-18,metrics-store,Synthetic dependency audit finding affecting metrics-store build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00398,fixed,No,No,5,No,Penetration Test,2026-07-17,,config-service,Synthetic penetration test finding affecting config-service build 38.,
+COB-2026-09-00399,accepted,No,No,2,No,Penetration Test,2026-07-03,2026-07-18,log-collector,Synthetic penetration test finding affecting log-collector build 39.,
+COB-2026-09-00400,open,Yes,No,2,,Dynamic Application Scanner,2026-07-20,2026-08-19,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 40.,
+COB-2026-09-00401,accepted,No,No,2,No,Host Vulnerability Scanner,2026-09-28,2026-11-27,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00402,false positive,No,No,4,No,Penetration Test,2026-08-31,,log-collector,Synthetic penetration test finding affecting log-collector build 2.,
+COB-2026-09-00403,false positive,Yes,Yes,0,No,Container Image Scanner,2026-07-11,,policy-engine,Synthetic container image scanner finding affecting policy-engine build 3.,
+COB-2026-09-00404,accepted,No,,3,No,Bug Bounty,2026-08-28,2026-11-26,data-ingest,Synthetic bug bounty finding affecting data-ingest build 4.,
+COB-2026-09-00405,open,No,Yes,4,No,Dependency Audit,2026-08-19,2026-09-03,log-collector,Synthetic dependency audit finding affecting log-collector build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00406,fixed,No,Yes,0,No,Dynamic Application Scanner,2026-09-04,,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 6.,
+COB-2026-09-00407,open,,No,5,No,Penetration Test,2026-09-18,2026-12-17,auth-broker,Synthetic penetration test finding affecting auth-broker build 7.,
+COB-2026-09-00408,accepted,No,No,3,No,Host Vulnerability Scanner,2026-08-09,2026-10-08,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 8.,
+COB-2026-09-00409,fixed,No,No,0,No,Dependency Audit,2026-07-28,2026-09-26,metrics-store,Synthetic dependency audit finding affecting metrics-store build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00410,fixed,No,No,3,No,Host Vulnerability Scanner,2026-08-29,,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 10.,
+COB-2026-09-00411,fixed,Yes,No,5,No,Bug Bounty,2026-08-27,,data-ingest,Synthetic bug bounty finding affecting data-ingest build 11.,
+COB-2026-09-00412,false positive,No,No,0,No,Dynamic Application Scanner,2026-09-20,,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 12.,
+COB-2026-09-00413,open,Yes,Yes,3,No,Bug Bounty,2026-08-14,2026-11-12,log-collector,Synthetic bug bounty finding affecting log-collector build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00414,open,No,No,5,Yes,Penetration Test,2026-07-27,2026-10-25,report-builder,Synthetic penetration test finding affecting report-builder build 14.,
+COB-2026-09-00415,fixed,No,No,,No,Dynamic Application Scanner,2026-08-04,,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 15.,
+COB-2026-09-00416,open,No,Yes,2,No,Dynamic Application Scanner,2026-09-13,2026-11-12,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 16.,
+COB-2026-09-00417,false positive,No,Yes,1,No,Bug Bounty,2026-08-21,2026-11-19,log-collector,Synthetic bug bounty finding affecting log-collector build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00418,accepted,No,Yes,2,No,Bug Bounty,2026-08-04,2026-08-19,data-ingest,Synthetic bug bounty finding affecting data-ingest build 18.,
+COB-2026-09-00419,fixed,Yes,No,1,,Penetration Test,2026-09-21,,batch-worker,Synthetic penetration test finding affecting batch-worker build 19.,
+COB-2026-09-00420,accepted,No,Yes,4,No,Container Image Scanner,2026-08-12,2026-10-11,api-gateway,Synthetic container image scanner finding affecting api-gateway build 20.,
+COB-2026-09-00421,accepted,No,Yes,2,No,Dynamic Application Scanner,2026-08-23,2026-09-07,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00422,open,No,Yes,4,No,Bug Bounty,2026-08-25,2026-09-24,batch-worker,Synthetic bug bounty finding affecting batch-worker build 22.,
+COB-2026-09-00423,false positive,No,No,1,No,Dynamic Application Scanner,2026-07-10,,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 23.,
+COB-2026-09-00424,false positive,Yes,No,4,No,Penetration Test,2026-09-15,,policy-engine,Synthetic penetration test finding affecting policy-engine build 24.,
+COB-2026-09-00425,false positive,Yes,Yes,2,No,Bug Bounty,2026-07-30,2026-10-28,api-gateway,Synthetic bug bounty finding affecting api-gateway build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00426,open,Yes,No,1,No,Penetration Test,2026-09-08,2026-09-23,config-service,Synthetic penetration test finding affecting config-service build 26.,
+COB-2026-09-00427,accepted,Yes,No,1,No,Host Vulnerability Scanner,2026-09-19,2026-12-18,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 27.,
+COB-2026-09-00428,accepted,Yes,Yes,3,No,Dynamic Application Scanner,2026-07-19,2026-08-18,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 28.,
+COB-2026-09-00429,open,No,No,4,No,Dynamic Application Scanner,2026-09-06,2026-10-06,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00430,open,Yes,Yes,2,No,Penetration Test,2026-07-27,2026-08-11,data-ingest,Synthetic penetration test finding affecting data-ingest build 30.,
+COB-2026-09-00431,fixed,Yes,Yes,1,No,Dependency Audit,2026-08-24,,api-gateway,Synthetic dependency audit finding affecting api-gateway build 31.,
+COB-2026-09-00432,fixed,No,No,5,No,Dynamic Application Scanner,2026-07-20,,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 32.,
+COB-2026-09-00433,open,Yes,Yes,4,No,Container Image Scanner,2026-08-06,2026-10-05,data-ingest,Synthetic container image scanner finding affecting data-ingest build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00434,false positive,No,No,2,No,Penetration Test,2026-09-22,,batch-worker,Synthetic penetration test finding affecting batch-worker build 34.,
+COB-2026-09-00435,open,Yes,,4,No,Penetration Test,2026-08-20,2026-10-19,batch-worker,Synthetic penetration test finding affecting batch-worker build 35.,
+COB-2026-09-00436,open,,Yes,2,Yes,Bug Bounty,2026-08-04,2026-08-19,config-service,Synthetic bug bounty finding affecting config-service build 36.,
+COB-2026-09-00437,fixed,Yes,No,5,No,Dependency Audit,2026-07-22,2026-09-20,metrics-store,Synthetic dependency audit finding affecting metrics-store build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00438,fixed,Yes,Yes,,,Dependency Audit,2026-08-15,,data-ingest,Synthetic dependency audit finding affecting data-ingest build 38.,
+COB-2026-09-00439,open,No,No,2,Yes,Dynamic Application Scanner,2026-09-18,2026-12-17,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 39.,
+COB-2026-09-00440,open,Yes,Yes,3,No,Host Vulnerability Scanner,2026-09-09,2026-09-24,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 40.,
+COB-2026-09-00441,accepted,Yes,Yes,0,No,Penetration Test,2026-09-18,2026-12-17,config-service,Synthetic penetration test finding affecting config-service build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00442,accepted,Yes,No,3,No,Dependency Audit,2026-08-02,2026-10-31,metrics-store,Synthetic dependency audit finding affecting metrics-store build 2.,
+COB-2026-09-00443,fixed,No,Yes,2,No,Dependency Audit,2026-08-13,,report-builder,Synthetic dependency audit finding affecting report-builder build 3.,
+COB-2026-09-00444,accepted,No,No,1,No,Container Image Scanner,2026-09-04,2026-12-03,batch-worker,Synthetic container image scanner finding affecting batch-worker build 4.,
+COB-2026-09-00445,fixed,No,No,4,No,Bug Bounty,2026-09-08,2026-09-23,batch-worker,Synthetic bug bounty finding affecting batch-worker build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00446,open,Yes,No,4,No,Dynamic Application Scanner,2026-08-21,2026-09-05,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 6.,
+COB-2026-09-00447,open,No,No,1,No,Dependency Audit,2026-08-12,2026-09-11,api-gateway,Synthetic dependency audit finding affecting api-gateway build 7.,
+COB-2026-09-00448,open,No,No,3,No,Bug Bounty,2026-08-12,2026-08-27,batch-worker,Synthetic bug bounty finding affecting batch-worker build 8.,
+COB-2026-09-00449,open,Yes,Yes,0,No,Bug Bounty,2026-09-04,2026-10-04,log-collector,Synthetic bug bounty finding affecting log-collector build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00450,accepted,Yes,No,1,No,Bug Bounty,2026-08-30,2026-10-29,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 10.,
+COB-2026-09-00451,open,No,No,3,No,Container Image Scanner,2026-09-15,2026-10-15,config-service,Synthetic container image scanner finding affecting config-service build 11.,
+COB-2026-09-00452,fixed,No,Yes,3,No,Penetration Test,2026-09-15,,policy-engine,Synthetic penetration test finding affecting policy-engine build 12.,
+COB-2026-09-00453,accepted,No,No,3,No,Bug Bounty,2026-09-10,2026-11-09,report-builder,Synthetic bug bounty finding affecting report-builder build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00454,fixed,No,No,3,No,Container Image Scanner,2026-08-28,,policy-engine,Synthetic container image scanner finding affecting policy-engine build 14.,
+COB-2026-09-00455,accepted,Yes,No,4,No,Dependency Audit,2026-09-26,2026-11-25,metrics-store,Synthetic dependency audit finding affecting metrics-store build 15.,
+COB-2026-09-00456,accepted,No,Yes,4,No,Host Vulnerability Scanner,2026-08-16,2026-08-31,batch-worker,Synthetic host vulnerability scanner finding affecting batch-worker build 16.,
+COB-2026-09-00457,fixed,Yes,No,5,,Penetration Test,2026-08-10,2026-09-09,config-service,Synthetic penetration test finding affecting config-service build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00458,open,No,Yes,1,No,Container Image Scanner,2026-08-25,2026-10-24,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 18.,
+COB-2026-09-00459,fixed,Yes,No,2,No,Dependency Audit,2026-07-05,,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 19.,
+COB-2026-09-00460,false positive,No,Yes,2,No,Penetration Test,2026-09-27,,config-service,Synthetic penetration test finding affecting config-service build 20.,
+COB-2026-09-00461,fixed,No,Yes,,No,Bug Bounty,2026-09-11,2026-09-26,log-collector,Synthetic bug bounty finding affecting log-collector build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00462,accepted,No,No,2,No,Dependency Audit,2026-07-07,2026-08-06,batch-worker,Synthetic dependency audit finding affecting batch-worker build 22.,
+COB-2026-09-00463,fixed,No,No,4,No,Host Vulnerability Scanner,2026-07-12,,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 23.,
+COB-2026-09-00464,accepted,No,No,0,No,Dynamic Application Scanner,2026-08-27,2026-11-25,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 24.,
+COB-2026-09-00465,open,,No,5,No,Host Vulnerability Scanner,2026-07-12,2026-08-11,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00466,fixed,Yes,,3,No,Host Vulnerability Scanner,2026-08-11,,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 26.,
+COB-2026-09-00467,fixed,No,No,5,No,Container Image Scanner,2026-09-07,,api-gateway,Synthetic container image scanner finding affecting api-gateway build 27.,
+COB-2026-09-00468,open,No,Yes,1,No,Dynamic Application Scanner,2026-07-30,2026-08-14,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 28.,
+COB-2026-09-00469,open,No,No,1,No,Container Image Scanner,2026-08-22,2026-11-20,data-ingest,Synthetic container image scanner finding affecting data-ingest build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00470,fixed,No,No,0,No,Bug Bounty,2026-09-30,,metrics-store,Synthetic bug bounty finding affecting metrics-store build 30.,
+COB-2026-09-00471,accepted,No,No,4,No,Host Vulnerability Scanner,2026-09-14,2026-12-13,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 31.,
+COB-2026-09-00472,accepted,No,Yes,5,No,Penetration Test,2026-09-27,2026-11-26,data-ingest,Synthetic penetration test finding affecting data-ingest build 32.,
+COB-2026-09-00473,accepted,Yes,No,3,No,Dynamic Application Scanner,2026-07-21,2026-08-20,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00474,open,Yes,Yes,5,No,Container Image Scanner,2026-08-18,2026-09-02,config-service,Synthetic container image scanner finding affecting config-service build 34.,
+COB-2026-09-00475,fixed,No,No,2,No,Dynamic Application Scanner,2026-07-17,,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 35.,
+COB-2026-09-00476,open,Yes,No,1,,Dependency Audit,2026-07-03,2026-10-01,auth-broker,Synthetic dependency audit finding affecting auth-broker build 36.,
+COB-2026-09-00477,fixed,No,No,2,No,Container Image Scanner,2026-08-13,2026-08-28,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00478,fixed,No,No,1,No,Dependency Audit,2026-08-16,,data-ingest,Synthetic dependency audit finding affecting data-ingest build 38.,
+COB-2026-09-00479,open,No,Yes,2,No,Dependency Audit,2026-09-17,2026-10-17,data-ingest,Synthetic dependency audit finding affecting data-ingest build 39.,
+COB-2026-09-00480,fixed,No,No,5,No,Dynamic Application Scanner,2026-08-10,,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 40.,
+COB-2026-09-00481,open,Yes,Yes,5,No,Dynamic Application Scanner,2026-07-13,2026-07-28,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00482,open,No,No,5,No,Dependency Audit,2026-08-15,2026-08-30,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 2.,
+COB-2026-09-00483,fixed,Yes,No,4,No,Container Image Scanner,2026-09-06,,data-ingest,Synthetic container image scanner finding affecting data-ingest build 3.,
+COB-2026-09-00484,fixed,No,No,,No,Dependency Audit,2026-08-08,,auth-broker,Synthetic dependency audit finding affecting auth-broker build 4.,
+COB-2026-09-00485,open,Yes,Yes,1,No,Host Vulnerability Scanner,2026-08-14,2026-09-13,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00486,fixed,No,No,0,No,Bug Bounty,2026-07-19,,policy-engine,Synthetic bug bounty finding affecting policy-engine build 6.,
+COB-2026-09-00487,open,Yes,Yes,2,No,Dependency Audit,2026-08-27,2026-11-25,auth-broker,Synthetic dependency audit finding affecting auth-broker build 7.,
+COB-2026-09-00488,open,Yes,No,1,No,Bug Bounty,2026-08-31,2026-11-29,api-gateway,Synthetic bug bounty finding affecting api-gateway build 8.,
+COB-2026-09-00489,accepted,No,No,4,No,Dynamic Application Scanner,2026-09-12,2026-12-11,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00490,open,No,No,0,No,Dependency Audit,2026-08-29,2026-10-28,policy-engine,Synthetic dependency audit finding affecting policy-engine build 10.,
+COB-2026-09-00491,open,No,No,4,Yes,Penetration Test,2026-09-16,2026-10-16,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 11.,
+COB-2026-09-00492,open,No,Yes,0,No,Dependency Audit,2026-07-30,2026-08-14,data-ingest,Synthetic dependency audit finding affecting data-ingest build 12.,
+COB-2026-09-00493,open,Yes,No,3,No,Bug Bounty,2026-08-02,2026-10-31,api-gateway,Synthetic bug bounty finding affecting api-gateway build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00494,accepted,,Yes,5,No,Dynamic Application Scanner,2026-07-07,2026-09-05,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 14.,
+COB-2026-09-00495,open,No,Yes,5,,Penetration Test,2026-09-23,2026-10-23,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 15.,
+COB-2026-09-00496,fixed,Yes,No,4,No,Dynamic Application Scanner,2026-08-30,,config-service,Synthetic dynamic application scanner finding affecting config-service build 16.,
+COB-2026-09-00497,open,No,,1,No,Host Vulnerability Scanner,2026-07-20,2026-09-18,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00498,open,No,No,3,No,Container Image Scanner,2026-07-06,2026-09-04,auth-broker,Synthetic container image scanner finding affecting auth-broker build 18.,
+COB-2026-09-00499,false positive,No,No,0,No,Bug Bounty,2026-07-25,,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 19.,
+COB-2026-09-00500,false positive,No,No,5,No,Dependency Audit,2026-08-17,,api-gateway,Synthetic dependency audit finding affecting api-gateway build 20.,
+COB-2026-09-00501,false positive,Yes,No,2,No,Dependency Audit,2026-08-12,2026-09-11,api-gateway,Synthetic dependency audit finding affecting api-gateway build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00502,accepted,Yes,Yes,4,No,Penetration Test,2026-08-10,2026-08-25,api-gateway,Synthetic penetration test finding affecting api-gateway build 22.,
+COB-2026-09-00503,false positive,No,No,2,No,Dependency Audit,2026-09-19,,policy-engine,Synthetic dependency audit finding affecting policy-engine build 23.,
+COB-2026-09-00504,open,No,Yes,0,No,Dynamic Application Scanner,2026-07-07,2026-09-05,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 24.,
+COB-2026-09-00505,false positive,No,No,2,No,Container Image Scanner,2026-08-09,2026-09-08,metrics-store,Synthetic container image scanner finding affecting metrics-store build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00506,accepted,Yes,No,0,No,Container Image Scanner,2026-07-10,2026-07-25,report-builder,Synthetic container image scanner finding affecting report-builder build 26.,
+COB-2026-09-00507,false positive,Yes,Yes,,No,Dependency Audit,2026-08-09,,data-ingest,Synthetic dependency audit finding affecting data-ingest build 27.,
+COB-2026-09-00508,accepted,No,No,0,No,Dynamic Application Scanner,2026-07-10,2026-09-08,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 28.,
+COB-2026-09-00509,fixed,Yes,Yes,2,No,Dynamic Application Scanner,2026-09-20,2026-10-05,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00510,fixed,Yes,No,2,No,Dependency Audit,2026-07-21,,policy-engine,Synthetic dependency audit finding affecting policy-engine build 30.,
+COB-2026-09-00511,open,No,No,1,No,Dynamic Application Scanner,2026-08-20,2026-11-18,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 31.,
+COB-2026-09-00512,open,No,No,2,No,Bug Bounty,2026-08-02,2026-10-01,data-ingest,Synthetic bug bounty finding affecting data-ingest build 32.,
+COB-2026-09-00513,accepted,No,No,3,No,Host Vulnerability Scanner,2026-08-15,2026-09-14,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00514,open,Yes,No,3,,Container Image Scanner,2026-07-16,2026-07-31,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 34.,
+COB-2026-09-00515,fixed,No,No,0,No,Dynamic Application Scanner,2026-08-08,,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 35.,
+COB-2026-09-00516,open,No,Yes,2,No,Dependency Audit,2026-08-14,2026-11-12,auth-broker,Synthetic dependency audit finding affecting auth-broker build 36.,
+COB-2026-09-00517,open,No,No,3,No,Host Vulnerability Scanner,2026-08-24,2026-10-23,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00518,open,Yes,Yes,1,Yes,Penetration Test,2026-09-20,2026-10-05,data-ingest,Synthetic penetration test finding affecting data-ingest build 38.,
+COB-2026-09-00519,open,No,No,5,No,Bug Bounty,2026-09-06,2026-09-21,log-collector,Synthetic bug bounty finding affecting log-collector build 39.,
+COB-2026-09-00520,fixed,Yes,No,4,No,Container Image Scanner,2026-07-13,,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 40.,
+COB-2026-09-00521,fixed,Yes,No,5,No,Dynamic Application Scanner,2026-09-04,2026-12-03,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00522,fixed,Yes,Yes,5,No,Container Image Scanner,2026-08-24,,auth-broker,Synthetic container image scanner finding affecting auth-broker build 2.,
+COB-2026-09-00523,open,,No,2,No,Container Image Scanner,2026-07-14,2026-10-12,config-service,Synthetic container image scanner finding affecting config-service build 3.,
+COB-2026-09-00524,open,No,No,4,No,Container Image Scanner,2026-07-06,2026-07-21,metrics-store,Synthetic container image scanner finding affecting metrics-store build 4.,
+COB-2026-09-00525,open,No,Yes,4,No,Bug Bounty,2026-08-28,2026-09-27,auth-broker,Synthetic bug bounty finding affecting auth-broker build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00526,open,No,No,1,No,Penetration Test,2026-09-22,2026-11-21,api-gateway,Synthetic penetration test finding affecting api-gateway build 6.,
+COB-2026-09-00527,open,No,No,5,No,Container Image Scanner,2026-09-29,2026-10-29,batch-worker,Synthetic container image scanner finding affecting batch-worker build 7.,
+COB-2026-09-00528,false positive,No,,4,No,Dynamic Application Scanner,2026-08-25,,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 8.,
+COB-2026-09-00529,open,No,No,3,No,Bug Bounty,2026-07-12,2026-10-10,auth-broker,Synthetic bug bounty finding affecting auth-broker build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00530,accepted,No,Yes,,No,Dependency Audit,2026-08-13,2026-09-12,log-collector,Synthetic dependency audit finding affecting log-collector build 10.,
+COB-2026-09-00531,open,No,No,1,No,Dependency Audit,2026-07-05,2026-07-20,policy-engine,Synthetic dependency audit finding affecting policy-engine build 11.,
+COB-2026-09-00532,open,Yes,No,5,No,Container Image Scanner,2026-09-21,2026-12-20,metrics-store,Synthetic container image scanner finding affecting metrics-store build 12.,
+COB-2026-09-00533,false positive,No,No,3,,Dynamic Application Scanner,2026-09-02,2026-10-02,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00534,open,Yes,Yes,5,No,Dependency Audit,2026-07-03,2026-09-01,report-builder,Synthetic dependency audit finding affecting report-builder build 14.,
+COB-2026-09-00535,open,No,No,5,Yes,Dynamic Application Scanner,2026-07-18,2026-09-16,config-service,Synthetic dynamic application scanner finding affecting config-service build 15.,
+COB-2026-09-00536,accepted,Yes,Yes,5,No,Dependency Audit,2026-08-13,2026-08-28,report-builder,Synthetic dependency audit finding affecting report-builder build 16.,
+COB-2026-09-00537,false positive,No,Yes,5,No,Container Image Scanner,2026-09-25,2026-11-24,batch-worker,Synthetic container image scanner finding affecting batch-worker build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00538,open,No,Yes,4,No,Bug Bounty,2026-07-17,2026-08-16,metrics-store,Synthetic bug bounty finding affecting metrics-store build 18.,
+COB-2026-09-00539,fixed,No,Yes,0,No,Host Vulnerability Scanner,2026-07-27,,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 19.,
+COB-2026-09-00540,fixed,Yes,Yes,4,No,Dependency Audit,2026-09-05,,batch-worker,Synthetic dependency audit finding affecting batch-worker build 20.,
+COB-2026-09-00541,open,No,Yes,1,No,Container Image Scanner,2026-08-24,2026-09-08,auth-broker,Synthetic container image scanner finding affecting auth-broker build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00542,fixed,No,No,5,No,Host Vulnerability Scanner,2026-09-03,,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 22.,
+COB-2026-09-00543,fixed,No,No,5,No,Penetration Test,2026-07-12,,api-gateway,Synthetic penetration test finding affecting api-gateway build 23.,
+COB-2026-09-00544,open,No,No,3,No,Dynamic Application Scanner,2026-07-11,2026-07-26,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 24.,
+COB-2026-09-00545,accepted,No,Yes,1,No,Penetration Test,2026-08-18,2026-10-17,metrics-store,Synthetic penetration test finding affecting metrics-store build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00546,accepted,No,No,1,No,Container Image Scanner,2026-08-17,2026-09-16,metrics-store,Synthetic container image scanner finding affecting metrics-store build 26.,
+COB-2026-09-00547,accepted,Yes,Yes,5,No,Host Vulnerability Scanner,2026-08-19,2026-11-17,config-service,Synthetic host vulnerability scanner finding affecting config-service build 27.,
+COB-2026-09-00548,open,No,Yes,3,Yes,Bug Bounty,2026-09-21,2026-11-20,policy-engine,Synthetic bug bounty finding affecting policy-engine build 28.,
+COB-2026-09-00549,open,No,No,3,No,Dependency Audit,2026-09-11,2026-09-26,metrics-store,Synthetic dependency audit finding affecting metrics-store build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00550,open,No,No,5,No,Container Image Scanner,2026-08-02,2026-08-17,batch-worker,Synthetic container image scanner finding affecting batch-worker build 30.,
+COB-2026-09-00551,fixed,Yes,No,0,No,Bug Bounty,2026-09-22,,policy-engine,Synthetic bug bounty finding affecting policy-engine build 31.,
+COB-2026-09-00552,fixed,,No,2,,Dependency Audit,2026-07-26,,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 32.,
+COB-2026-09-00553,accepted,Yes,No,,No,Penetration Test,2026-08-22,2026-09-21,config-service,Synthetic penetration test finding affecting config-service build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00554,accepted,Yes,Yes,0,No,Dynamic Application Scanner,2026-08-30,2026-09-14,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 34.,
+COB-2026-09-00555,open,No,No,5,No,Bug Bounty,2026-08-15,2026-11-13,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 35.,
+COB-2026-09-00556,open,Yes,No,1,No,Dynamic Application Scanner,2026-07-06,2026-10-04,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 36.,
+COB-2026-09-00557,open,Yes,No,2,Yes,Container Image Scanner,2026-08-18,2026-09-02,metrics-store,Synthetic container image scanner finding affecting metrics-store build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00558,open,No,Yes,3,No,Host Vulnerability Scanner,2026-07-11,2026-07-26,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 38.,
+COB-2026-09-00559,false positive,Yes,,4,No,Penetration Test,2026-07-13,,auth-broker,Synthetic penetration test finding affecting auth-broker build 39.,
+COB-2026-09-00560,false positive,Yes,No,5,No,Penetration Test,2026-07-15,,log-collector,Synthetic penetration test finding affecting log-collector build 40.,
+COB-2026-09-00561,open,No,No,1,No,Dynamic Application Scanner,2026-08-24,2026-09-08,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00562,accepted,No,No,1,No,Container Image Scanner,2026-07-19,2026-10-17,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 2.,
+COB-2026-09-00563,open,No,No,4,Yes,Penetration Test,2026-08-08,2026-10-07,config-service,Synthetic penetration test finding affecting config-service build 3.,
+COB-2026-09-00564,open,No,No,1,No,Dynamic Application Scanner,2026-07-10,2026-07-25,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 4.,
+COB-2026-09-00565,open,No,No,0,Yes,Host Vulnerability Scanner,2026-07-04,2026-07-19,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00566,open,No,No,2,No,Bug Bounty,2026-08-21,2026-10-20,data-ingest,Synthetic bug bounty finding affecting data-ingest build 6.,
+COB-2026-09-00567,accepted,No,Yes,0,No,Container Image Scanner,2026-07-15,2026-08-14,api-gateway,Synthetic container image scanner finding affecting api-gateway build 7.,
+COB-2026-09-00568,open,Yes,Yes,2,No,Dynamic Application Scanner,2026-08-10,2026-08-25,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 8.,
+COB-2026-09-00569,open,Yes,Yes,1,Yes,Dynamic Application Scanner,2026-09-15,2026-12-14,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00570,open,No,No,0,No,Dependency Audit,2026-07-03,2026-08-02,log-collector,Synthetic dependency audit finding affecting log-collector build 10.,
+COB-2026-09-00571,fixed,No,No,2,,Host Vulnerability Scanner,2026-07-23,,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 11.,
+COB-2026-09-00572,false positive,Yes,No,4,No,Bug Bounty,2026-08-17,,log-collector,Synthetic bug bounty finding affecting log-collector build 12.,
+COB-2026-09-00573,false positive,No,No,5,No,Dependency Audit,2026-08-13,2026-10-12,metrics-store,Synthetic dependency audit finding affecting metrics-store build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00574,accepted,Yes,No,1,No,Penetration Test,2026-07-31,2026-10-29,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 14.,
+COB-2026-09-00575,fixed,No,No,2,No,Dependency Audit,2026-08-08,,report-builder,Synthetic dependency audit finding affecting report-builder build 15.,
+COB-2026-09-00576,false positive,No,No,,No,Host Vulnerability Scanner,2026-08-08,,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 16.,
+COB-2026-09-00577,open,No,No,2,Yes,Penetration Test,2026-08-29,2026-09-13,policy-engine,Synthetic penetration test finding affecting policy-engine build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00578,open,Yes,No,1,No,Host Vulnerability Scanner,2026-08-13,2026-09-12,config-service,Synthetic host vulnerability scanner finding affecting config-service build 18.,
+COB-2026-09-00579,false positive,No,No,0,No,Bug Bounty,2026-09-03,,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 19.,
+COB-2026-09-00580,open,No,Yes,1,No,Container Image Scanner,2026-08-27,2026-09-11,auth-broker,Synthetic container image scanner finding affecting auth-broker build 20.,
+COB-2026-09-00581,open,,Yes,5,No,Dynamic Application Scanner,2026-08-04,2026-10-03,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00582,accepted,No,No,5,No,Penetration Test,2026-08-15,2026-10-14,metrics-store,Synthetic penetration test finding affecting metrics-store build 22.,
+COB-2026-09-00583,open,No,Yes,2,No,Penetration Test,2026-09-10,2026-11-09,report-builder,Synthetic penetration test finding affecting report-builder build 23.,
+COB-2026-09-00584,open,No,No,2,No,Container Image Scanner,2026-07-05,2026-09-03,api-gateway,Synthetic container image scanner finding affecting api-gateway build 24.,
+COB-2026-09-00585,fixed,Yes,No,5,No,Penetration Test,2026-08-08,2026-11-06,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00586,accepted,No,No,5,No,Dependency Audit,2026-09-24,2026-10-24,batch-worker,Synthetic dependency audit finding affecting batch-worker build 26.,
+COB-2026-09-00587,open,Yes,No,4,No,Container Image Scanner,2026-08-20,2026-09-19,auth-broker,Synthetic container image scanner finding affecting auth-broker build 27.,
+COB-2026-09-00588,accepted,No,Yes,2,No,Bug Bounty,2026-07-20,2026-08-04,report-builder,Synthetic bug bounty finding affecting report-builder build 28.,
+COB-2026-09-00589,fixed,No,Yes,5,No,Penetration Test,2026-07-08,2026-08-07,batch-worker,Synthetic penetration test finding affecting batch-worker build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00590,fixed,Yes,,0,,Container Image Scanner,2026-09-13,,metrics-store,Synthetic container image scanner finding affecting metrics-store build 30.,
+COB-2026-09-00591,accepted,No,No,3,No,Host Vulnerability Scanner,2026-08-27,2026-11-25,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 31.,
+COB-2026-09-00592,open,No,Yes,5,No,Bug Bounty,2026-08-19,2026-09-03,data-ingest,Synthetic bug bounty finding affecting data-ingest build 32.,
+COB-2026-09-00593,open,No,No,5,Yes,Container Image Scanner,2026-09-05,2026-09-20,report-builder,Synthetic container image scanner finding affecting report-builder build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00594,fixed,Yes,No,4,No,Penetration Test,2026-07-31,,data-ingest,Synthetic penetration test finding affecting data-ingest build 34.,
+COB-2026-09-00595,open,No,No,5,No,Host Vulnerability Scanner,2026-09-06,2026-09-21,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 35.,
+COB-2026-09-00596,open,No,No,4,No,Dependency Audit,2026-09-23,2026-10-08,config-service,Synthetic dependency audit finding affecting config-service build 36.,
+COB-2026-09-00597,open,Yes,Yes,3,No,Dependency Audit,2026-07-16,2026-10-14,report-builder,Synthetic dependency audit finding affecting report-builder build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00598,false positive,Yes,Yes,2,No,Bug Bounty,2026-07-29,,policy-engine,Synthetic bug bounty finding affecting policy-engine build 38.,
+COB-2026-09-00599,accepted,Yes,No,,No,Dependency Audit,2026-08-25,2026-10-24,report-builder,Synthetic dependency audit finding affecting report-builder build 39.,
+COB-2026-09-00600,open,No,Yes,4,Yes,Container Image Scanner,2026-09-06,2026-10-06,policy-engine,Synthetic container image scanner finding affecting policy-engine build 40.,
+COB-2026-09-00601,open,Yes,No,2,Yes,Container Image Scanner,2026-08-01,2026-08-16,report-builder,Synthetic container image scanner finding affecting report-builder build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00602,open,No,Yes,1,No,Penetration Test,2026-07-20,2026-08-04,auth-broker,Synthetic penetration test finding affecting auth-broker build 2.,
+COB-2026-09-00603,open,No,No,2,No,Penetration Test,2026-09-24,2026-10-24,metrics-store,Synthetic penetration test finding affecting metrics-store build 3.,
+COB-2026-09-00604,fixed,No,No,4,No,Container Image Scanner,2026-08-22,,data-ingest,Synthetic container image scanner finding affecting data-ingest build 4.,
+COB-2026-09-00605,open,Yes,No,3,No,Penetration Test,2026-09-06,2026-09-21,auth-broker,Synthetic penetration test finding affecting auth-broker build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00606,open,No,No,3,Yes,Container Image Scanner,2026-08-04,2026-09-03,api-gateway,Synthetic container image scanner finding affecting api-gateway build 6.,
+COB-2026-09-00607,fixed,No,No,2,No,Penetration Test,2026-09-23,,batch-worker,Synthetic penetration test finding affecting batch-worker build 7.,
+COB-2026-09-00608,fixed,Yes,Yes,3,No,Bug Bounty,2026-09-09,,log-collector,Synthetic bug bounty finding affecting log-collector build 8.,
+COB-2026-09-00609,open,No,Yes,4,,Penetration Test,2026-08-02,2026-10-31,config-service,Synthetic penetration test finding affecting config-service build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00610,false positive,,No,1,No,Penetration Test,2026-08-12,,data-ingest,Synthetic penetration test finding affecting data-ingest build 10.,
+COB-2026-09-00611,fixed,No,No,1,No,Dependency Audit,2026-09-25,,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 11.,
+COB-2026-09-00612,open,No,Yes,4,Yes,Dynamic Application Scanner,2026-08-11,2026-09-10,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 12.,
+COB-2026-09-00613,accepted,Yes,No,0,No,Dynamic Application Scanner,2026-07-05,2026-07-20,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00614,fixed,Yes,No,4,No,Bug Bounty,2026-08-29,,config-service,Synthetic bug bounty finding affecting config-service build 14.,
+COB-2026-09-00615,open,Yes,No,0,No,Dependency Audit,2026-09-23,2026-10-08,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 15.,
+COB-2026-09-00616,false positive,No,No,1,No,Dynamic Application Scanner,2026-08-25,,config-service,Synthetic dynamic application scanner finding affecting config-service build 16.,
+COB-2026-09-00617,accepted,Yes,No,1,No,Penetration Test,2026-08-11,2026-09-10,config-service,Synthetic penetration test finding affecting config-service build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00618,open,Yes,No,1,No,Penetration Test,2026-07-08,2026-10-06,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 18.,
+COB-2026-09-00619,accepted,Yes,Yes,2,No,Container Image Scanner,2026-08-27,2026-10-26,log-collector,Synthetic container image scanner finding affecting log-collector build 19.,
+COB-2026-09-00620,fixed,No,Yes,2,No,Dependency Audit,2026-07-10,,metrics-store,Synthetic dependency audit finding affecting metrics-store build 20.,
+COB-2026-09-00621,fixed,Yes,,0,No,Dynamic Application Scanner,2026-09-23,2026-10-23,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00622,fixed,Yes,No,,No,Host Vulnerability Scanner,2026-07-26,,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 22.,
+COB-2026-09-00623,open,No,No,5,No,Container Image Scanner,2026-09-01,2026-10-31,metrics-store,Synthetic container image scanner finding affecting metrics-store build 23.,
+COB-2026-09-00624,fixed,No,No,4,No,Dynamic Application Scanner,2026-08-26,,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 24.,
+COB-2026-09-00625,fixed,No,No,5,No,Host Vulnerability Scanner,2026-08-09,2026-08-24,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00626,false positive,No,No,4,No,Bug Bounty,2026-07-14,,config-service,Synthetic bug bounty finding affecting config-service build 26.,
+COB-2026-09-00627,open,No,No,5,Yes,Dependency Audit,2026-07-03,2026-10-01,auth-broker,Synthetic dependency audit finding affecting auth-broker build 27.,
+COB-2026-09-00628,fixed,No,No,2,,Container Image Scanner,2026-09-04,,batch-worker,Synthetic container image scanner finding affecting batch-worker build 28.,
+COB-2026-09-00629,open,No,Yes,3,No,Host Vulnerability Scanner,2026-08-10,2026-09-09,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00630,open,No,No,1,No,Host Vulnerability Scanner,2026-07-30,2026-09-28,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 30.,
+COB-2026-09-00631,open,Yes,Yes,2,No,Dynamic Application Scanner,2026-08-05,2026-10-04,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 31.,
+COB-2026-09-00632,accepted,Yes,Yes,3,No,Host Vulnerability Scanner,2026-09-21,2026-10-21,batch-worker,Synthetic host vulnerability scanner finding affecting batch-worker build 32.,
+COB-2026-09-00633,open,No,Yes,3,No,Dependency Audit,2026-07-31,2026-08-15,log-collector,Synthetic dependency audit finding affecting log-collector build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00634,open,Yes,No,4,No,Dynamic Application Scanner,2026-09-28,2026-11-27,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 34.,
+COB-2026-09-00635,open,No,Yes,0,No,Container Image Scanner,2026-09-17,2026-12-16,batch-worker,Synthetic container image scanner finding affecting batch-worker build 35.,
+COB-2026-09-00636,false positive,No,No,2,No,Dynamic Application Scanner,2026-08-03,,config-service,Synthetic dynamic application scanner finding affecting config-service build 36.,
+COB-2026-09-00637,accepted,Yes,No,1,No,Host Vulnerability Scanner,2026-08-01,2026-08-16,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00638,open,No,No,0,No,Dynamic Application Scanner,2026-09-12,2026-10-12,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 38.,
+COB-2026-09-00639,open,,Yes,2,No,Dynamic Application Scanner,2026-08-24,2026-11-22,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 39.,
+COB-2026-09-00640,false positive,No,Yes,5,No,Penetration Test,2026-07-29,,config-service,Synthetic penetration test finding affecting config-service build 40.,
+COB-2026-09-00641,open,No,No,4,No,Penetration Test,2026-08-21,2026-09-20,api-gateway,Synthetic penetration test finding affecting api-gateway build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00642,accepted,Yes,Yes,5,No,Penetration Test,2026-07-07,2026-08-06,api-gateway,Synthetic penetration test finding affecting api-gateway build 2.,
+COB-2026-09-00643,false positive,Yes,No,2,No,Container Image Scanner,2026-09-10,,api-gateway,Synthetic container image scanner finding affecting api-gateway build 3.,
+COB-2026-09-00644,accepted,No,Yes,5,No,Dynamic Application Scanner,2026-08-04,2026-10-03,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 4.,
+COB-2026-09-00645,open,No,Yes,,No,Dependency Audit,2026-09-04,2026-09-19,log-collector,Synthetic dependency audit finding affecting log-collector build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00646,fixed,No,Yes,0,No,Penetration Test,2026-09-23,,log-collector,Synthetic penetration test finding affecting log-collector build 6.,
+COB-2026-09-00647,false positive,No,Yes,1,,Bug Bounty,2026-08-21,,config-service,Synthetic bug bounty finding affecting config-service build 7.,
+COB-2026-09-00648,open,No,No,1,No,Penetration Test,2026-07-27,2026-09-25,api-gateway,Synthetic penetration test finding affecting api-gateway build 8.,
+COB-2026-09-00649,open,Yes,No,0,No,Dependency Audit,2026-08-23,2026-09-07,report-builder,Synthetic dependency audit finding affecting report-builder build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00650,accepted,No,Yes,1,No,Dynamic Application Scanner,2026-07-14,2026-09-12,config-service,Synthetic dynamic application scanner finding affecting config-service build 10.,
+COB-2026-09-00651,fixed,No,Yes,1,No,Bug Bounty,2026-07-25,,config-service,Synthetic bug bounty finding affecting config-service build 11.,
+COB-2026-09-00652,open,No,,1,No,Host Vulnerability Scanner,2026-09-03,2026-10-03,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 12.,
+COB-2026-09-00653,open,Yes,No,1,No,Host Vulnerability Scanner,2026-07-25,2026-08-09,batch-worker,Synthetic host vulnerability scanner finding affecting batch-worker build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00654,open,Yes,No,4,No,Container Image Scanner,2026-08-16,2026-08-31,log-collector,Synthetic container image scanner finding affecting log-collector build 14.,
+COB-2026-09-00655,open,No,No,5,Yes,Dynamic Application Scanner,2026-09-26,2026-10-11,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 15.,
+COB-2026-09-00656,open,No,No,4,No,Container Image Scanner,2026-07-11,2026-07-26,report-builder,Synthetic container image scanner finding affecting report-builder build 16.,
+COB-2026-09-00657,open,No,No,2,No,Dynamic Application Scanner,2026-08-11,2026-09-10,config-service,Synthetic dynamic application scanner finding affecting config-service build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00658,fixed,No,Yes,1,No,Container Image Scanner,2026-08-02,,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 18.,
+COB-2026-09-00659,open,Yes,No,4,No,Dynamic Application Scanner,2026-07-10,2026-08-09,config-service,Synthetic dynamic application scanner finding affecting config-service build 19.,
+COB-2026-09-00660,false positive,No,No,3,No,Penetration Test,2026-07-16,,auth-broker,Synthetic penetration test finding affecting auth-broker build 20.,
+COB-2026-09-00661,accepted,Yes,No,3,No,Penetration Test,2026-08-09,2026-09-08,log-collector,Synthetic penetration test finding affecting log-collector build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00662,open,No,No,2,No,Dependency Audit,2026-09-28,2026-11-27,metrics-store,Synthetic dependency audit finding affecting metrics-store build 22.,
+COB-2026-09-00663,false positive,Yes,No,3,No,Dynamic Application Scanner,2026-09-07,,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 23.,
+COB-2026-09-00664,open,No,Yes,4,No,Bug Bounty,2026-09-13,2026-12-12,metrics-store,Synthetic bug bounty finding affecting metrics-store build 24.,
+COB-2026-09-00665,fixed,No,Yes,4,No,Dependency Audit,2026-09-30,2026-12-29,log-collector,Synthetic dependency audit finding affecting log-collector build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00666,open,No,No,0,,Bug Bounty,2026-08-05,2026-11-03,policy-engine,Synthetic bug bounty finding affecting policy-engine build 26.,
+COB-2026-09-00667,false positive,No,No,5,No,Penetration Test,2026-07-21,,config-service,Synthetic penetration test finding affecting config-service build 27.,
+COB-2026-09-00668,open,,No,,Yes,Dependency Audit,2026-07-16,2026-07-31,config-service,Synthetic dependency audit finding affecting config-service build 28.,
+COB-2026-09-00669,open,Yes,No,3,No,Penetration Test,2026-07-14,2026-08-13,log-collector,Synthetic penetration test finding affecting log-collector build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00670,open,Yes,No,4,Yes,Bug Bounty,2026-08-21,2026-11-19,policy-engine,Synthetic bug bounty finding affecting policy-engine build 30.,
+COB-2026-09-00671,accepted,Yes,No,5,No,Penetration Test,2026-08-13,2026-09-12,api-gateway,Synthetic penetration test finding affecting api-gateway build 31.,
+COB-2026-09-00672,fixed,Yes,No,3,No,Dependency Audit,2026-09-28,,config-service,Synthetic dependency audit finding affecting config-service build 32.,
+COB-2026-09-00673,false positive,Yes,No,0,No,Dependency Audit,2026-09-28,2026-11-27,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00674,accepted,Yes,No,2,No,Dependency Audit,2026-08-10,2026-11-08,policy-engine,Synthetic dependency audit finding affecting policy-engine build 34.,
+COB-2026-09-00675,fixed,Yes,No,5,No,Dependency Audit,2026-07-20,,auth-broker,Synthetic dependency audit finding affecting auth-broker build 35.,
+COB-2026-09-00676,fixed,Yes,Yes,1,No,Bug Bounty,2026-08-16,,log-collector,Synthetic bug bounty finding affecting log-collector build 36.,
+COB-2026-09-00677,accepted,No,Yes,3,No,Penetration Test,2026-09-22,2026-11-21,data-ingest,Synthetic penetration test finding affecting data-ingest build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00678,fixed,Yes,No,5,No,Bug Bounty,2026-08-02,,batch-worker,Synthetic bug bounty finding affecting batch-worker build 38.,
+COB-2026-09-00679,open,Yes,No,2,No,Dynamic Application Scanner,2026-09-02,2026-10-02,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 39.,
+COB-2026-09-00680,open,No,No,3,Yes,Host Vulnerability Scanner,2026-08-14,2026-08-29,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 40.,
+COB-2026-09-00681,open,No,No,2,No,Bug Bounty,2026-07-20,2026-10-18,data-ingest,Synthetic bug bounty finding affecting data-ingest build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00682,open,No,Yes,0,No,Container Image Scanner,2026-08-10,2026-08-25,api-gateway,Synthetic container image scanner finding affecting api-gateway build 2.,
+COB-2026-09-00683,accepted,Yes,,5,No,Container Image Scanner,2026-08-14,2026-10-13,data-ingest,Synthetic container image scanner finding affecting data-ingest build 3.,
+COB-2026-09-00684,false positive,Yes,Yes,3,No,Dynamic Application Scanner,2026-07-24,,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 4.,
+COB-2026-09-00685,open,No,No,5,,Bug Bounty,2026-08-28,2026-09-27,api-gateway,Synthetic bug bounty finding affecting api-gateway build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00686,open,No,Yes,2,No,Bug Bounty,2026-07-19,2026-08-18,report-builder,Synthetic bug bounty finding affecting report-builder build 6.,
+COB-2026-09-00687,open,No,No,3,Yes,Container Image Scanner,2026-08-13,2026-08-28,config-service,Synthetic container image scanner finding affecting config-service build 7.,
+COB-2026-09-00688,open,No,No,4,No,Penetration Test,2026-08-09,2026-08-24,api-gateway,Synthetic penetration test finding affecting api-gateway build 8.,
+COB-2026-09-00689,accepted,No,Yes,1,No,Host Vulnerability Scanner,2026-07-03,2026-10-01,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00690,false positive,No,No,2,No,Dynamic Application Scanner,2026-08-12,,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 10.,
+COB-2026-09-00691,false positive,No,No,,No,Bug Bounty,2026-08-28,,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 11.,
+COB-2026-09-00692,fixed,No,Yes,3,No,Dynamic Application Scanner,2026-08-09,,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 12.,
+COB-2026-09-00693,open,No,No,4,No,Penetration Test,2026-07-04,2026-10-02,metrics-store,Synthetic penetration test finding affecting metrics-store build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00694,false positive,Yes,Yes,2,No,Host Vulnerability Scanner,2026-07-11,,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 14.,
+COB-2026-09-00695,open,No,No,3,Yes,Dynamic Application Scanner,2026-07-26,2026-09-24,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 15.,
+COB-2026-09-00696,open,No,No,4,No,Bug Bounty,2026-07-26,2026-09-24,data-ingest,Synthetic bug bounty finding affecting data-ingest build 16.,
+COB-2026-09-00697,open,,No,4,No,Bug Bounty,2026-07-09,2026-10-07,config-service,Synthetic bug bounty finding affecting config-service build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00698,open,No,No,2,No,Container Image Scanner,2026-09-03,2026-11-02,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 18.,
+COB-2026-09-00699,open,No,No,2,No,Dynamic Application Scanner,2026-08-11,2026-09-10,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 19.,
+COB-2026-09-00700,open,Yes,Yes,3,No,Penetration Test,2026-09-29,2026-12-28,report-builder,Synthetic penetration test finding affecting report-builder build 20.,
+COB-2026-09-00701,open,Yes,No,0,No,Dynamic Application Scanner,2026-09-15,2026-11-14,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00702,accepted,Yes,No,1,No,Dependency Audit,2026-09-07,2026-12-06,policy-engine,Synthetic dependency audit finding affecting policy-engine build 22.,
+COB-2026-09-00703,accepted,Yes,No,1,No,Dynamic Application Scanner,2026-08-23,2026-11-21,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 23.,
+COB-2026-09-00704,open,No,No,2,,Host Vulnerability Scanner,2026-08-11,2026-11-09,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 24.,
+COB-2026-09-00705,accepted,No,Yes,5,No,Container Image Scanner,2026-08-24,2026-09-23,auth-broker,Synthetic container image scanner finding affecting auth-broker build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00706,fixed,Yes,No,3,No,Bug Bounty,2026-09-10,,config-service,Synthetic bug bounty finding affecting config-service build 26.,
+COB-2026-09-00707,fixed,No,No,0,No,Penetration Test,2026-07-20,,metrics-store,Synthetic penetration test finding affecting metrics-store build 27.,
+COB-2026-09-00708,open,Yes,No,5,No,Container Image Scanner,2026-09-28,2026-10-28,log-collector,Synthetic container image scanner finding affecting log-collector build 28.,
+COB-2026-09-00709,fixed,No,No,4,No,Bug Bounty,2026-08-23,2026-09-07,config-service,Synthetic bug bounty finding affecting config-service build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00710,false positive,Yes,No,5,No,Host Vulnerability Scanner,2026-07-24,,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 30.,
+COB-2026-09-00711,false positive,No,Yes,4,No,Penetration Test,2026-08-31,,metrics-store,Synthetic penetration test finding affecting metrics-store build 31.,
+COB-2026-09-00712,open,Yes,No,4,No,Dynamic Application Scanner,2026-08-07,2026-08-22,config-service,Synthetic dynamic application scanner finding affecting config-service build 32.,
+COB-2026-09-00713,false positive,Yes,No,3,No,Host Vulnerability Scanner,2026-07-03,2026-07-18,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00714,open,Yes,,,Yes,Container Image Scanner,2026-09-01,2026-10-01,log-collector,Synthetic container image scanner finding affecting log-collector build 34.,
+COB-2026-09-00715,fixed,Yes,No,3,No,Container Image Scanner,2026-07-07,,auth-broker,Synthetic container image scanner finding affecting auth-broker build 35.,
+COB-2026-09-00716,fixed,No,Yes,5,No,Dependency Audit,2026-09-20,,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 36.,
+COB-2026-09-00717,open,No,No,4,No,Container Image Scanner,2026-07-04,2026-09-02,api-gateway,Synthetic container image scanner finding affecting api-gateway build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00718,false positive,No,Yes,4,No,Bug Bounty,2026-09-20,,api-gateway,Synthetic bug bounty finding affecting api-gateway build 38.,
+COB-2026-09-00719,open,Yes,Yes,5,No,Dynamic Application Scanner,2026-07-12,2026-10-10,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 39.,
+COB-2026-09-00720,false positive,Yes,Yes,2,No,Container Image Scanner,2026-09-18,,api-gateway,Synthetic container image scanner finding affecting api-gateway build 40.,
+COB-2026-09-00721,accepted,No,No,0,No,Host Vulnerability Scanner,2026-09-19,2026-10-04,config-service,Synthetic host vulnerability scanner finding affecting config-service build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00722,false positive,No,No,3,No,Dependency Audit,2026-09-07,,metrics-store,Synthetic dependency audit finding affecting metrics-store build 2.,
+COB-2026-09-00723,open,No,No,5,,Bug Bounty,2026-09-14,2026-10-14,config-service,Synthetic bug bounty finding affecting config-service build 3.,
+COB-2026-09-00724,fixed,Yes,No,2,No,Container Image Scanner,2026-07-16,,api-gateway,Synthetic container image scanner finding affecting api-gateway build 4.,
+COB-2026-09-00725,open,No,No,0,No,Container Image Scanner,2026-09-02,2026-09-17,api-gateway,Synthetic container image scanner finding affecting api-gateway build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00726,open,,Yes,5,No,Bug Bounty,2026-09-13,2026-11-12,report-builder,Synthetic bug bounty finding affecting report-builder build 6.,
+COB-2026-09-00727,fixed,Yes,No,5,No,Bug Bounty,2026-09-04,,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 7.,
+COB-2026-09-00728,accepted,No,No,4,No,Dynamic Application Scanner,2026-08-22,2026-10-21,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 8.,
+COB-2026-09-00729,false positive,No,No,3,No,Bug Bounty,2026-08-19,2026-09-18,data-ingest,Synthetic bug bounty finding affecting data-ingest build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00730,open,No,No,3,No,Penetration Test,2026-07-26,2026-08-25,data-ingest,Synthetic penetration test finding affecting data-ingest build 10.,
+COB-2026-09-00731,fixed,No,No,2,No,Dependency Audit,2026-09-17,,auth-broker,Synthetic dependency audit finding affecting auth-broker build 11.,
+COB-2026-09-00732,open,No,Yes,0,No,Dependency Audit,2026-07-04,2026-09-02,auth-broker,Synthetic dependency audit finding affecting auth-broker build 12.,
+COB-2026-09-00733,open,No,Yes,0,No,Penetration Test,2026-09-15,2026-09-30,metrics-store,Synthetic penetration test finding affecting metrics-store build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00734,fixed,No,Yes,1,No,Penetration Test,2026-09-22,,batch-worker,Synthetic penetration test finding affecting batch-worker build 14.,
+COB-2026-09-00735,open,Yes,No,1,Yes,Bug Bounty,2026-08-13,2026-08-28,report-builder,Synthetic bug bounty finding affecting report-builder build 15.,
+COB-2026-09-00736,open,No,Yes,2,Yes,Dynamic Application Scanner,2026-07-26,2026-10-24,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 16.,
+COB-2026-09-00737,open,Yes,Yes,,No,Host Vulnerability Scanner,2026-09-30,2026-11-29,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00738,accepted,No,Yes,0,No,Dynamic Application Scanner,2026-08-24,2026-11-22,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 18.,
+COB-2026-09-00739,fixed,No,No,5,No,Bug Bounty,2026-08-12,,auth-broker,Synthetic bug bounty finding affecting auth-broker build 19.,
+COB-2026-09-00740,fixed,No,No,5,No,Penetration Test,2026-08-11,,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 20.,
+COB-2026-09-00741,open,No,No,2,No,Dependency Audit,2026-09-27,2026-12-26,data-ingest,Synthetic dependency audit finding affecting data-ingest build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00742,accepted,No,No,4,,Bug Bounty,2026-09-15,2026-10-15,data-ingest,Synthetic bug bounty finding affecting data-ingest build 22.,
+COB-2026-09-00743,open,No,No,4,Yes,Dependency Audit,2026-08-26,2026-09-10,auth-broker,Synthetic dependency audit finding affecting auth-broker build 23.,
+COB-2026-09-00744,open,No,No,1,No,Penetration Test,2026-08-21,2026-11-19,policy-engine,Synthetic penetration test finding affecting policy-engine build 24.,
+COB-2026-09-00745,false positive,No,,4,No,Container Image Scanner,2026-08-26,2026-10-25,data-ingest,Synthetic container image scanner finding affecting data-ingest build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00746,fixed,No,No,3,No,Dependency Audit,2026-07-06,,log-collector,Synthetic dependency audit finding affecting log-collector build 26.,
+COB-2026-09-00747,false positive,Yes,No,2,No,Penetration Test,2026-09-30,,metrics-store,Synthetic penetration test finding affecting metrics-store build 27.,
+COB-2026-09-00748,open,No,No,0,No,Bug Bounty,2026-07-18,2026-08-02,auth-broker,Synthetic bug bounty finding affecting auth-broker build 28.,
+COB-2026-09-00749,false positive,Yes,No,3,No,Penetration Test,2026-08-07,2026-09-06,config-service,Synthetic penetration test finding affecting config-service build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00750,fixed,No,No,1,No,Container Image Scanner,2026-08-29,,api-gateway,Synthetic container image scanner finding affecting api-gateway build 30.,
+COB-2026-09-00751,fixed,Yes,No,2,No,Container Image Scanner,2026-09-27,,config-service,Synthetic container image scanner finding affecting config-service build 31.,
+COB-2026-09-00752,false positive,Yes,Yes,3,No,Host Vulnerability Scanner,2026-08-04,,config-service,Synthetic host vulnerability scanner finding affecting config-service build 32.,
+COB-2026-09-00753,accepted,Yes,No,4,No,Host Vulnerability Scanner,2026-08-23,2026-10-22,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00754,open,Yes,No,3,No,Dependency Audit,2026-08-11,2026-09-10,policy-engine,Synthetic dependency audit finding affecting policy-engine build 34.,
+COB-2026-09-00755,false positive,,No,0,No,Bug Bounty,2026-08-12,,auth-broker,Synthetic bug bounty finding affecting auth-broker build 35.,
+COB-2026-09-00756,fixed,Yes,No,1,No,Host Vulnerability Scanner,2026-07-22,,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 36.,
+COB-2026-09-00757,fixed,No,No,3,No,Container Image Scanner,2026-07-22,2026-10-20,log-collector,Synthetic container image scanner finding affecting log-collector build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00758,fixed,No,No,1,No,Bug Bounty,2026-09-28,,data-ingest,Synthetic bug bounty finding affecting data-ingest build 38.,
+COB-2026-09-00759,fixed,No,No,4,No,Dependency Audit,2026-09-05,,report-builder,Synthetic dependency audit finding affecting report-builder build 39.,
+COB-2026-09-00760,open,No,No,,No,Bug Bounty,2026-08-21,2026-10-20,auth-broker,Synthetic bug bounty finding affecting auth-broker build 40.,
+COB-2026-09-00761,open,No,No,5,,Dynamic Application Scanner,2026-09-05,2026-11-04,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00762,fixed,Yes,No,1,No,Host Vulnerability Scanner,2026-09-18,,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 2.,
+COB-2026-09-00763,false positive,Yes,Yes,5,No,Dependency Audit,2026-07-13,,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 3.,
+COB-2026-09-00764,open,No,No,4,No,Bug Bounty,2026-07-11,2026-07-26,batch-worker,Synthetic bug bounty finding affecting batch-worker build 4.,
+COB-2026-09-00765,fixed,No,No,3,No,Dynamic Application Scanner,2026-07-31,2026-08-15,config-service,Synthetic dynamic application scanner finding affecting config-service build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00766,fixed,Yes,Yes,3,No,Dynamic Application Scanner,2026-09-30,,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 6.,
+COB-2026-09-00767,open,No,No,4,Yes,Container Image Scanner,2026-08-19,2026-09-18,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 7.,
+COB-2026-09-00768,fixed,No,No,0,No,Host Vulnerability Scanner,2026-08-17,,config-service,Synthetic host vulnerability scanner finding affecting config-service build 8.,
+COB-2026-09-00769,fixed,No,No,4,No,Container Image Scanner,2026-09-12,2026-09-27,config-service,Synthetic container image scanner finding affecting config-service build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00770,open,No,No,1,No,Host Vulnerability Scanner,2026-09-09,2026-11-08,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 10.,
+COB-2026-09-00771,accepted,No,No,4,No,Container Image Scanner,2026-08-04,2026-08-19,data-ingest,Synthetic container image scanner finding affecting data-ingest build 11.,
+COB-2026-09-00772,false positive,No,No,5,No,Dynamic Application Scanner,2026-07-14,,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 12.,
+COB-2026-09-00773,accepted,No,No,4,No,Host Vulnerability Scanner,2026-08-03,2026-11-01,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00774,accepted,Yes,Yes,2,No,Dependency Audit,2026-08-29,2026-09-13,data-ingest,Synthetic dependency audit finding affecting data-ingest build 14.,
+COB-2026-09-00775,open,No,No,4,No,Dependency Audit,2026-08-08,2026-11-06,api-gateway,Synthetic dependency audit finding affecting api-gateway build 15.,
+COB-2026-09-00776,open,No,,2,No,Penetration Test,2026-07-18,2026-09-16,batch-worker,Synthetic penetration test finding affecting batch-worker build 16.,
+COB-2026-09-00777,accepted,Yes,Yes,3,No,Host Vulnerability Scanner,2026-08-18,2026-11-16,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00778,fixed,No,No,2,No,Dependency Audit,2026-08-17,,report-builder,Synthetic dependency audit finding affecting report-builder build 18.,
+COB-2026-09-00779,accepted,No,Yes,3,No,Host Vulnerability Scanner,2026-08-01,2026-08-16,config-service,Synthetic host vulnerability scanner finding affecting config-service build 19.,
+COB-2026-09-00780,open,Yes,No,1,,Host Vulnerability Scanner,2026-07-29,2026-09-27,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 20.,
+COB-2026-09-00781,open,No,Yes,3,No,Penetration Test,2026-08-25,2026-09-24,policy-engine,Synthetic penetration test finding affecting policy-engine build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00782,false positive,No,Yes,0,No,Bug Bounty,2026-09-20,,api-gateway,Synthetic bug bounty finding affecting api-gateway build 22.,
+COB-2026-09-00783,accepted,Yes,No,,No,Dependency Audit,2026-08-12,2026-08-27,data-ingest,Synthetic dependency audit finding affecting data-ingest build 23.,
+COB-2026-09-00784,open,,No,5,No,Host Vulnerability Scanner,2026-09-06,2026-10-06,batch-worker,Synthetic host vulnerability scanner finding affecting batch-worker build 24.,
+COB-2026-09-00785,open,No,No,2,Yes,Dynamic Application Scanner,2026-07-13,2026-09-11,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00786,open,Yes,No,1,No,Dynamic Application Scanner,2026-07-14,2026-10-12,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 26.,
+COB-2026-09-00787,open,No,No,0,No,Container Image Scanner,2026-08-28,2026-10-27,log-collector,Synthetic container image scanner finding affecting log-collector build 27.,
+COB-2026-09-00788,false positive,No,No,5,No,Host Vulnerability Scanner,2026-07-13,,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 28.,
+COB-2026-09-00789,fixed,Yes,No,2,No,Container Image Scanner,2026-08-01,2026-08-31,data-ingest,Synthetic container image scanner finding affecting data-ingest build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00790,accepted,No,No,5,No,Dynamic Application Scanner,2026-08-27,2026-09-11,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 30.,
+COB-2026-09-00791,fixed,Yes,Yes,4,No,Bug Bounty,2026-07-12,,api-gateway,Synthetic bug bounty finding affecting api-gateway build 31.,
+COB-2026-09-00792,false positive,No,Yes,5,No,Bug Bounty,2026-09-29,,config-service,Synthetic bug bounty finding affecting config-service build 32.,
+COB-2026-09-00793,accepted,Yes,No,0,No,Dependency Audit,2026-07-27,2026-09-25,data-ingest,Synthetic dependency audit finding affecting data-ingest build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00794,false positive,Yes,No,1,No,Dynamic Application Scanner,2026-09-18,,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 34.,
+COB-2026-09-00795,open,Yes,No,2,No,Dependency Audit,2026-08-03,2026-10-02,log-collector,Synthetic dependency audit finding affecting log-collector build 35.,
+COB-2026-09-00796,open,Yes,No,4,No,Container Image Scanner,2026-07-26,2026-08-25,policy-engine,Synthetic container image scanner finding affecting policy-engine build 36.,
+COB-2026-09-00797,fixed,Yes,Yes,5,No,Dependency Audit,2026-09-14,2026-10-14,config-service,Synthetic dependency audit finding affecting config-service build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00798,accepted,No,Yes,3,No,Penetration Test,2026-09-15,2026-12-14,data-ingest,Synthetic penetration test finding affecting data-ingest build 38.,
+COB-2026-09-00799,open,No,No,1,,Bug Bounty,2026-07-31,2026-09-29,log-collector,Synthetic bug bounty finding affecting log-collector build 39.,
+COB-2026-09-00800,accepted,Yes,Yes,1,No,Container Image Scanner,2026-08-12,2026-09-11,report-builder,Synthetic container image scanner finding affecting report-builder build 40.,
+COB-2026-09-00801,fixed,Yes,No,2,No,Host Vulnerability Scanner,2026-09-08,2026-12-07,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00802,accepted,Yes,Yes,0,No,Dynamic Application Scanner,2026-07-05,2026-07-20,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 2.,
+COB-2026-09-00803,open,No,No,2,Yes,Host Vulnerability Scanner,2026-08-10,2026-10-09,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 3.,
+COB-2026-09-00804,fixed,No,No,4,No,Container Image Scanner,2026-07-16,,report-builder,Synthetic container image scanner finding affecting report-builder build 4.,
+COB-2026-09-00805,fixed,No,Yes,0,No,Bug Bounty,2026-07-24,2026-10-22,report-builder,Synthetic bug bounty finding affecting report-builder build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00806,false positive,No,No,,No,Bug Bounty,2026-09-15,,auth-broker,Synthetic bug bounty finding affecting auth-broker build 6.,
+COB-2026-09-00807,accepted,No,,0,No,Container Image Scanner,2026-08-01,2026-08-31,report-builder,Synthetic container image scanner finding affecting report-builder build 7.,
+COB-2026-09-00808,open,No,No,2,No,Container Image Scanner,2026-08-22,2026-09-21,policy-engine,Synthetic container image scanner finding affecting policy-engine build 8.,
+COB-2026-09-00809,open,No,Yes,0,No,Dependency Audit,2026-09-27,2026-10-12,metrics-store,Synthetic dependency audit finding affecting metrics-store build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00810,open,Yes,No,3,No,Container Image Scanner,2026-07-06,2026-07-21,batch-worker,Synthetic container image scanner finding affecting batch-worker build 10.,
+COB-2026-09-00811,accepted,No,No,5,No,Container Image Scanner,2026-09-19,2026-12-18,metrics-store,Synthetic container image scanner finding affecting metrics-store build 11.,
+COB-2026-09-00812,false positive,No,Yes,5,No,Host Vulnerability Scanner,2026-07-29,,config-service,Synthetic host vulnerability scanner finding affecting config-service build 12.,
+COB-2026-09-00813,open,,No,5,Yes,Host Vulnerability Scanner,2026-08-24,2026-11-22,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00814,open,No,Yes,1,No,Dynamic Application Scanner,2026-07-08,2026-08-07,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 14.,
+COB-2026-09-00815,open,No,No,4,No,Dynamic Application Scanner,2026-09-02,2026-10-02,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 15.,
+COB-2026-09-00816,open,No,Yes,5,Yes,Penetration Test,2026-09-14,2026-12-13,metrics-store,Synthetic penetration test finding affecting metrics-store build 16.,
+COB-2026-09-00817,accepted,No,Yes,4,No,Bug Bounty,2026-08-19,2026-09-18,policy-engine,Synthetic bug bounty finding affecting policy-engine build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00818,open,Yes,No,2,,Dependency Audit,2026-07-09,2026-07-24,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 18.,
+COB-2026-09-00819,open,Yes,No,5,No,Bug Bounty,2026-09-14,2026-11-13,config-service,Synthetic bug bounty finding affecting config-service build 19.,
+COB-2026-09-00820,fixed,No,Yes,4,No,Dependency Audit,2026-07-25,,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 20.,
+COB-2026-09-00821,open,No,No,4,No,Dynamic Application Scanner,2026-07-12,2026-09-10,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00822,open,No,No,4,No,Host Vulnerability Scanner,2026-07-28,2026-10-26,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 22.,
+COB-2026-09-00823,false positive,No,No,3,No,Bug Bounty,2026-07-27,,policy-engine,Synthetic bug bounty finding affecting policy-engine build 23.,
+COB-2026-09-00824,open,No,No,4,Yes,Dynamic Application Scanner,2026-08-01,2026-08-16,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 24.,
+COB-2026-09-00825,fixed,Yes,Yes,5,No,Bug Bounty,2026-08-16,2026-08-31,api-gateway,Synthetic bug bounty finding affecting api-gateway build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00826,open,No,No,5,No,Dynamic Application Scanner,2026-09-15,2026-10-15,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 26.,
+COB-2026-09-00827,fixed,No,No,5,No,Dynamic Application Scanner,2026-09-04,,config-service,Synthetic dynamic application scanner finding affecting config-service build 27.,
+COB-2026-09-00828,false positive,No,No,4,No,Bug Bounty,2026-08-15,,report-builder,Synthetic bug bounty finding affecting report-builder build 28.,
+COB-2026-09-00829,false positive,Yes,No,,No,Host Vulnerability Scanner,2026-09-29,2026-10-29,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00830,accepted,Yes,No,3,No,Host Vulnerability Scanner,2026-08-06,2026-11-04,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 30.,
+COB-2026-09-00831,open,No,No,0,No,Dependency Audit,2026-09-18,2026-12-17,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 31.,
+COB-2026-09-00832,false positive,No,No,3,No,Host Vulnerability Scanner,2026-07-28,,config-service,Synthetic host vulnerability scanner finding affecting config-service build 32.,
+COB-2026-09-00833,false positive,No,No,5,No,Dependency Audit,2026-07-21,2026-08-20,data-ingest,Synthetic dependency audit finding affecting data-ingest build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00834,open,No,No,4,No,Host Vulnerability Scanner,2026-07-06,2026-10-04,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 34.,
+COB-2026-09-00835,fixed,No,Yes,5,No,Container Image Scanner,2026-08-12,,api-gateway,Synthetic container image scanner finding affecting api-gateway build 35.,
+COB-2026-09-00836,open,Yes,No,0,No,Bug Bounty,2026-09-13,2026-12-12,auth-broker,Synthetic bug bounty finding affecting auth-broker build 36.,
+COB-2026-09-00837,open,No,Yes,2,,Dependency Audit,2026-08-21,2026-09-05,policy-engine,Synthetic dependency audit finding affecting policy-engine build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00838,open,Yes,,4,Yes,Penetration Test,2026-09-18,2026-11-17,batch-worker,Synthetic penetration test finding affecting batch-worker build 38.,
+COB-2026-09-00839,accepted,No,No,5,No,Container Image Scanner,2026-07-05,2026-09-03,auth-broker,Synthetic container image scanner finding affecting auth-broker build 39.,
+COB-2026-09-00840,open,No,No,0,No,Dependency Audit,2026-07-16,2026-07-31,report-builder,Synthetic dependency audit finding affecting report-builder build 40.,
+COB-2026-09-00841,false positive,Yes,No,0,No,Host Vulnerability Scanner,2026-08-14,2026-11-12,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00842,fixed,,Yes,0,No,Penetration Test,2026-08-02,,log-collector,Synthetic penetration test finding affecting log-collector build 2.,
+COB-2026-09-00843,fixed,Yes,Yes,1,No,Dynamic Application Scanner,2026-09-02,,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 3.,
+COB-2026-09-00844,fixed,No,No,3,No,Container Image Scanner,2026-09-03,,auth-broker,Synthetic container image scanner finding affecting auth-broker build 4.,
+COB-2026-09-00845,open,No,Yes,4,No,Dynamic Application Scanner,2026-07-31,2026-10-29,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00846,fixed,No,No,3,No,Penetration Test,2026-08-15,,data-ingest,Synthetic penetration test finding affecting data-ingest build 6.,
+COB-2026-09-00847,accepted,Yes,No,2,No,Host Vulnerability Scanner,2026-09-07,2026-11-06,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 7.,
+COB-2026-09-00848,false positive,No,Yes,4,No,Dynamic Application Scanner,2026-07-25,,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 8.,
+COB-2026-09-00849,false positive,No,Yes,1,No,Dependency Audit,2026-08-16,2026-09-15,metrics-store,Synthetic dependency audit finding affecting metrics-store build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00850,accepted,Yes,No,5,No,Penetration Test,2026-09-15,2026-11-14,config-service,Synthetic penetration test finding affecting config-service build 10.,
+COB-2026-09-00851,fixed,No,No,2,No,Host Vulnerability Scanner,2026-09-19,,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 11.,
+COB-2026-09-00852,false positive,No,Yes,,No,Container Image Scanner,2026-08-26,,log-collector,Synthetic container image scanner finding affecting log-collector build 12.,
+COB-2026-09-00853,false positive,No,Yes,3,No,Host Vulnerability Scanner,2026-07-11,2026-09-09,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00854,open,Yes,No,4,No,Penetration Test,2026-09-15,2026-10-15,policy-engine,Synthetic penetration test finding affecting policy-engine build 14.,
+COB-2026-09-00855,open,Yes,No,0,Yes,Penetration Test,2026-09-14,2026-12-13,log-collector,Synthetic penetration test finding affecting log-collector build 15.,
+COB-2026-09-00856,open,Yes,No,1,,Container Image Scanner,2026-08-16,2026-10-15,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 16.,
+COB-2026-09-00857,open,No,No,0,No,Bug Bounty,2026-09-17,2026-12-16,config-service,Synthetic bug bounty finding affecting config-service build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00858,false positive,Yes,Yes,4,No,Dependency Audit,2026-08-18,,policy-engine,Synthetic dependency audit finding affecting policy-engine build 18.,
+COB-2026-09-00859,open,No,Yes,1,No,Dependency Audit,2026-09-26,2026-10-26,policy-engine,Synthetic dependency audit finding affecting policy-engine build 19.,
+COB-2026-09-00860,accepted,Yes,No,5,No,Container Image Scanner,2026-09-28,2026-11-27,report-builder,Synthetic container image scanner finding affecting report-builder build 20.,
+COB-2026-09-00861,open,No,No,5,Yes,Container Image Scanner,2026-08-21,2026-09-20,metrics-store,Synthetic container image scanner finding affecting metrics-store build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00862,false positive,Yes,No,2,No,Penetration Test,2026-09-22,,report-builder,Synthetic penetration test finding affecting report-builder build 22.,
+COB-2026-09-00863,false positive,Yes,No,3,No,Dependency Audit,2026-08-21,,batch-worker,Synthetic dependency audit finding affecting batch-worker build 23.,
+COB-2026-09-00864,false positive,No,No,1,No,Dynamic Application Scanner,2026-09-07,,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 24.,
+COB-2026-09-00865,false positive,Yes,No,1,No,Container Image Scanner,2026-09-08,2026-11-07,report-builder,Synthetic container image scanner finding affecting report-builder build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00866,accepted,No,Yes,0,No,Penetration Test,2026-09-22,2026-10-22,config-service,Synthetic penetration test finding affecting config-service build 26.,
+COB-2026-09-00867,open,No,No,2,Yes,Dependency Audit,2026-09-24,2026-10-24,policy-engine,Synthetic dependency audit finding affecting policy-engine build 27.,
+COB-2026-09-00868,false positive,No,No,5,No,Dependency Audit,2026-09-20,,policy-engine,Synthetic dependency audit finding affecting policy-engine build 28.,
+COB-2026-09-00869,open,No,,0,No,Penetration Test,2026-08-06,2026-08-21,metrics-store,Synthetic penetration test finding affecting metrics-store build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00870,open,Yes,No,3,No,Dependency Audit,2026-09-05,2026-09-20,metrics-store,Synthetic dependency audit finding affecting metrics-store build 30.,
+COB-2026-09-00871,open,,Yes,2,No,Bug Bounty,2026-08-06,2026-11-04,metrics-store,Synthetic bug bounty finding affecting metrics-store build 31.,
+COB-2026-09-00872,accepted,Yes,No,2,No,Dependency Audit,2026-09-12,2026-10-12,report-builder,Synthetic dependency audit finding affecting report-builder build 32.,
+COB-2026-09-00873,fixed,No,No,1,No,Container Image Scanner,2026-08-24,2026-09-23,policy-engine,Synthetic container image scanner finding affecting policy-engine build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00874,false positive,Yes,No,5,No,Host Vulnerability Scanner,2026-07-20,,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 34.,
+COB-2026-09-00875,open,No,No,,,Container Image Scanner,2026-07-09,2026-10-07,policy-engine,Synthetic container image scanner finding affecting policy-engine build 35.,
+COB-2026-09-00876,false positive,Yes,Yes,2,No,Dependency Audit,2026-08-03,,log-collector,Synthetic dependency audit finding affecting log-collector build 36.,
+COB-2026-09-00877,false positive,No,Yes,2,No,Bug Bounty,2026-08-28,2026-09-12,log-collector,Synthetic bug bounty finding affecting log-collector build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00878,open,No,No,1,No,Penetration Test,2026-09-19,2026-12-18,api-gateway,Synthetic penetration test finding affecting api-gateway build 38.,
+COB-2026-09-00879,false positive,Yes,Yes,5,No,Penetration Test,2026-09-07,,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 39.,
+COB-2026-09-00880,accepted,No,Yes,1,No,Dependency Audit,2026-07-23,2026-10-21,policy-engine,Synthetic dependency audit finding affecting policy-engine build 40.,
+COB-2026-09-00881,accepted,No,No,5,No,Container Image Scanner,2026-07-29,2026-10-27,batch-worker,Synthetic container image scanner finding affecting batch-worker build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00882,open,No,No,2,No,Bug Bounty,2026-08-11,2026-10-10,config-service,Synthetic bug bounty finding affecting config-service build 2.,
+COB-2026-09-00883,open,Yes,No,4,No,Penetration Test,2026-09-04,2026-11-03,metrics-store,Synthetic penetration test finding affecting metrics-store build 3.,
+COB-2026-09-00884,open,No,No,5,No,Penetration Test,2026-08-21,2026-09-20,batch-worker,Synthetic penetration test finding affecting batch-worker build 4.,
+COB-2026-09-00885,fixed,No,No,5,No,Bug Bounty,2026-08-30,2026-09-14,policy-engine,Synthetic bug bounty finding affecting policy-engine build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00886,fixed,Yes,No,4,No,Dependency Audit,2026-09-24,,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 6.,
+COB-2026-09-00887,accepted,No,No,0,No,Bug Bounty,2026-07-12,2026-09-10,config-service,Synthetic bug bounty finding affecting config-service build 7.,
+COB-2026-09-00888,open,No,No,3,No,Dependency Audit,2026-07-24,2026-10-22,data-ingest,Synthetic dependency audit finding affecting data-ingest build 8.,
+COB-2026-09-00889,fixed,No,Yes,3,No,Dynamic Application Scanner,2026-09-14,2026-12-13,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00890,accepted,No,No,4,No,Dependency Audit,2026-09-01,2026-10-01,config-service,Synthetic dependency audit finding affecting config-service build 10.,
+COB-2026-09-00891,accepted,Yes,Yes,3,No,Bug Bounty,2026-07-24,2026-08-08,log-collector,Synthetic bug bounty finding affecting log-collector build 11.,
+COB-2026-09-00892,open,No,Yes,5,Yes,Bug Bounty,2026-09-18,2026-10-03,data-ingest,Synthetic bug bounty finding affecting data-ingest build 12.,
+COB-2026-09-00893,open,No,No,3,No,Host Vulnerability Scanner,2026-09-19,2026-10-04,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00894,accepted,No,No,0,,Penetration Test,2026-08-21,2026-09-05,report-builder,Synthetic penetration test finding affecting report-builder build 14.,
+COB-2026-09-00895,fixed,No,Yes,2,No,Penetration Test,2026-09-19,,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 15.,
+COB-2026-09-00896,open,No,Yes,4,No,Container Image Scanner,2026-09-16,2026-10-01,config-service,Synthetic container image scanner finding affecting config-service build 16.,
+COB-2026-09-00897,false positive,Yes,No,2,No,Container Image Scanner,2026-07-21,2026-10-19,auth-broker,Synthetic container image scanner finding affecting auth-broker build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00898,open,No,No,,No,Bug Bounty,2026-08-25,2026-09-09,report-builder,Synthetic bug bounty finding affecting report-builder build 18.,
+COB-2026-09-00899,accepted,No,No,3,No,Dependency Audit,2026-09-12,2026-12-11,metrics-store,Synthetic dependency audit finding affecting metrics-store build 19.,
+COB-2026-09-00900,fixed,,,3,No,Host Vulnerability Scanner,2026-07-06,,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 20.,
+COB-2026-09-00901,false positive,No,Yes,4,No,Bug Bounty,2026-09-15,2026-09-30,api-gateway,Synthetic bug bounty finding affecting api-gateway build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00902,false positive,No,No,3,No,Bug Bounty,2026-08-26,,data-ingest,Synthetic bug bounty finding affecting data-ingest build 22.,
+COB-2026-09-00903,false positive,No,No,4,No,Container Image Scanner,2026-08-17,,api-gateway,Synthetic container image scanner finding affecting api-gateway build 23.,
+COB-2026-09-00904,fixed,Yes,No,4,No,Penetration Test,2026-07-31,,api-gateway,Synthetic penetration test finding affecting api-gateway build 24.,
+COB-2026-09-00905,fixed,Yes,No,4,No,Dynamic Application Scanner,2026-09-13,2026-10-13,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00906,fixed,Yes,Yes,3,No,Penetration Test,2026-07-27,,api-gateway,Synthetic penetration test finding affecting api-gateway build 26.,
+COB-2026-09-00907,accepted,No,No,4,No,Dependency Audit,2026-07-07,2026-09-05,api-gateway,Synthetic dependency audit finding affecting api-gateway build 27.,
+COB-2026-09-00908,open,No,No,1,No,Container Image Scanner,2026-07-11,2026-10-09,batch-worker,Synthetic container image scanner finding affecting batch-worker build 28.,
+COB-2026-09-00909,open,Yes,No,3,No,Dependency Audit,2026-07-10,2026-09-08,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00910,accepted,Yes,No,3,No,Dependency Audit,2026-07-31,2026-08-15,report-builder,Synthetic dependency audit finding affecting report-builder build 30.,
+COB-2026-09-00911,open,No,No,0,Yes,Dependency Audit,2026-09-20,2026-12-19,api-gateway,Synthetic dependency audit finding affecting api-gateway build 31.,
+COB-2026-09-00912,open,No,Yes,4,No,Dynamic Application Scanner,2026-07-24,2026-10-22,policy-engine,Synthetic dynamic application scanner finding affecting policy-engine build 32.,
+COB-2026-09-00913,false positive,Yes,No,0,,Dynamic Application Scanner,2026-07-13,2026-09-11,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00914,false positive,Yes,No,5,No,Host Vulnerability Scanner,2026-09-20,,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 34.,
+COB-2026-09-00915,open,No,No,5,No,Container Image Scanner,2026-08-15,2026-08-30,policy-engine,Synthetic container image scanner finding affecting policy-engine build 35.,
+COB-2026-09-00916,accepted,No,No,0,No,Dynamic Application Scanner,2026-07-09,2026-07-24,data-ingest,Synthetic dynamic application scanner finding affecting data-ingest build 36.,
+COB-2026-09-00917,open,Yes,No,5,Yes,Host Vulnerability Scanner,2026-09-01,2026-09-16,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00918,accepted,Yes,No,3,No,Host Vulnerability Scanner,2026-07-08,2026-10-06,config-service,Synthetic host vulnerability scanner finding affecting config-service build 38.,
+COB-2026-09-00919,open,No,No,0,No,Host Vulnerability Scanner,2026-09-07,2026-11-06,auth-broker,Synthetic host vulnerability scanner finding affecting auth-broker build 39.,
+COB-2026-09-00920,open,Yes,No,4,No,Penetration Test,2026-07-23,2026-09-21,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 40.,
+COB-2026-09-00921,fixed,Yes,Yes,,No,Bug Bounty,2026-07-15,2026-07-30,config-service,Synthetic bug bounty finding affecting config-service build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00922,fixed,Yes,Yes,2,No,Container Image Scanner,2026-08-26,,log-collector,Synthetic container image scanner finding affecting log-collector build 2.,
+COB-2026-09-00923,accepted,Yes,No,2,No,Dynamic Application Scanner,2026-07-21,2026-10-19,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 3.,
+COB-2026-09-00924,false positive,No,No,2,No,Container Image Scanner,2026-07-22,,edge-proxy,Synthetic container image scanner finding affecting edge-proxy build 4.,
+COB-2026-09-00925,open,No,No,5,No,Penetration Test,2026-07-22,2026-09-20,auth-broker,Synthetic penetration test finding affecting auth-broker build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00926,open,Yes,No,0,No,Penetration Test,2026-07-13,2026-09-11,batch-worker,Synthetic penetration test finding affecting batch-worker build 6.,
+COB-2026-09-00927,fixed,No,Yes,0,No,Penetration Test,2026-09-06,,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 7.,
+COB-2026-09-00928,open,No,No,3,No,Dependency Audit,2026-08-09,2026-11-07,batch-worker,Synthetic dependency audit finding affecting batch-worker build 8.,
+COB-2026-09-00929,fixed,,No,5,No,Penetration Test,2026-08-11,2026-08-26,metrics-store,Synthetic penetration test finding affecting metrics-store build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00930,accepted,Yes,No,2,No,Penetration Test,2026-09-26,2026-12-25,policy-engine,Synthetic penetration test finding affecting policy-engine build 10.,
+COB-2026-09-00931,false positive,No,,4,No,Bug Bounty,2026-09-07,,auth-broker,Synthetic bug bounty finding affecting auth-broker build 11.,
+COB-2026-09-00932,accepted,Yes,No,5,,Penetration Test,2026-09-06,2026-12-05,metrics-store,Synthetic penetration test finding affecting metrics-store build 12.,
+COB-2026-09-00933,open,Yes,No,0,Yes,Dynamic Application Scanner,2026-08-19,2026-10-18,config-service,Synthetic dynamic application scanner finding affecting config-service build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00934,fixed,No,No,4,No,Dependency Audit,2026-08-17,,config-service,Synthetic dependency audit finding affecting config-service build 14.,
+COB-2026-09-00935,fixed,Yes,Yes,2,No,Host Vulnerability Scanner,2026-07-14,,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 15.,
+COB-2026-09-00936,fixed,Yes,Yes,1,No,Dependency Audit,2026-09-30,,data-ingest,Synthetic dependency audit finding affecting data-ingest build 16.,
+COB-2026-09-00937,open,No,No,4,No,Bug Bounty,2026-08-04,2026-11-02,api-gateway,Synthetic bug bounty finding affecting api-gateway build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00938,fixed,Yes,No,0,No,Dynamic Application Scanner,2026-07-08,,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 18.,
+COB-2026-09-00939,open,No,No,4,No,Host Vulnerability Scanner,2026-09-03,2026-12-02,report-builder,Synthetic host vulnerability scanner finding affecting report-builder build 19.,
+COB-2026-09-00940,accepted,No,Yes,1,No,Dependency Audit,2026-07-30,2026-08-29,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 20.,
+COB-2026-09-00941,open,No,No,4,No,Bug Bounty,2026-09-24,2026-10-09,auth-broker,Synthetic bug bounty finding affecting auth-broker build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00942,open,Yes,Yes,4,Yes,Dynamic Application Scanner,2026-07-16,2026-07-31,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 22.,
+COB-2026-09-00943,open,Yes,No,1,No,Bug Bounty,2026-08-25,2026-10-24,edge-proxy,Synthetic bug bounty finding affecting edge-proxy build 23.,
+COB-2026-09-00944,open,No,No,,No,Host Vulnerability Scanner,2026-08-04,2026-11-02,policy-engine,Synthetic host vulnerability scanner finding affecting policy-engine build 24.,
+COB-2026-09-00945,false positive,No,Yes,2,No,Container Image Scanner,2026-07-28,2026-08-27,log-collector,Synthetic container image scanner finding affecting log-collector build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00946,fixed,Yes,Yes,5,No,Host Vulnerability Scanner,2026-09-10,,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 26.,
+COB-2026-09-00947,open,No,No,0,No,Host Vulnerability Scanner,2026-07-24,2026-08-08,batch-worker,Synthetic host vulnerability scanner finding affecting batch-worker build 27.,
+COB-2026-09-00948,open,No,No,2,No,Bug Bounty,2026-09-02,2026-10-02,config-service,Synthetic bug bounty finding affecting config-service build 28.,
+COB-2026-09-00949,fixed,No,No,0,No,Dynamic Application Scanner,2026-08-28,2026-09-12,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00950,open,No,Yes,0,No,Container Image Scanner,2026-08-02,2026-08-17,log-collector,Synthetic container image scanner finding affecting log-collector build 30.,
+COB-2026-09-00951,fixed,No,No,5,,Dynamic Application Scanner,2026-09-24,,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 31.,
+COB-2026-09-00952,fixed,No,No,3,No,Bug Bounty,2026-09-23,,api-gateway,Synthetic bug bounty finding affecting api-gateway build 32.,
+COB-2026-09-00953,open,No,No,4,No,Dynamic Application Scanner,2026-07-13,2026-08-12,config-service,Synthetic dynamic application scanner finding affecting config-service build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00954,accepted,No,No,0,No,Container Image Scanner,2026-08-14,2026-08-29,api-gateway,Synthetic container image scanner finding affecting api-gateway build 34.,
+COB-2026-09-00955,false positive,Yes,No,1,No,Dynamic Application Scanner,2026-08-11,,auth-broker,Synthetic dynamic application scanner finding affecting auth-broker build 35.,
+COB-2026-09-00956,open,No,No,2,No,Host Vulnerability Scanner,2026-09-04,2026-09-19,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 36.,
+COB-2026-09-00957,open,No,Yes,5,No,Container Image Scanner,2026-08-27,2026-10-26,data-ingest,Synthetic container image scanner finding affecting data-ingest build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00958,open,,Yes,1,Yes,Bug Bounty,2026-08-15,2026-08-30,config-service,Synthetic bug bounty finding affecting config-service build 38.,
+COB-2026-09-00959,open,Yes,No,4,No,Bug Bounty,2026-07-28,2026-08-27,report-builder,Synthetic bug bounty finding affecting report-builder build 39.,
+COB-2026-09-00960,fixed,No,Yes,2,No,Penetration Test,2026-08-13,,edge-proxy,Synthetic penetration test finding affecting edge-proxy build 40.,
+COB-2026-09-00961,open,No,No,4,No,Bug Bounty,2026-08-09,2026-08-24,log-collector,Synthetic bug bounty finding affecting log-collector build 1.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00962,accepted,No,,0,No,Penetration Test,2026-09-24,2026-10-09,metrics-store,Synthetic penetration test finding affecting metrics-store build 2.,
+COB-2026-09-00963,fixed,Yes,No,0,No,Bug Bounty,2026-09-20,,api-gateway,Synthetic bug bounty finding affecting api-gateway build 3.,
+COB-2026-09-00964,fixed,No,No,4,No,Penetration Test,2026-09-01,,log-collector,Synthetic penetration test finding affecting log-collector build 4.,
+COB-2026-09-00965,open,No,No,0,No,Container Image Scanner,2026-08-03,2026-11-01,metrics-store,Synthetic container image scanner finding affecting metrics-store build 5.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00966,fixed,No,No,1,No,Dynamic Application Scanner,2026-09-17,,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 6.,
+COB-2026-09-00967,false positive,Yes,No,,No,Bug Bounty,2026-09-11,,data-ingest,Synthetic bug bounty finding affecting data-ingest build 7.,
+COB-2026-09-00968,open,No,No,2,No,Dependency Audit,2026-08-12,2026-10-11,log-collector,Synthetic dependency audit finding affecting log-collector build 8.,
+COB-2026-09-00969,open,Yes,No,5,No,Host Vulnerability Scanner,2026-07-20,2026-08-19,config-service,Synthetic host vulnerability scanner finding affecting config-service build 9.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00970,fixed,No,Yes,4,,Penetration Test,2026-07-14,,batch-worker,Synthetic penetration test finding affecting batch-worker build 10.,
+COB-2026-09-00971,open,No,Yes,3,No,Dynamic Application Scanner,2026-07-07,2026-08-06,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 11.,
+COB-2026-09-00972,accepted,No,Yes,1,No,Container Image Scanner,2026-07-11,2026-08-10,auth-broker,Synthetic container image scanner finding affecting auth-broker build 12.,
+COB-2026-09-00973,false positive,No,No,0,No,Dependency Audit,2026-09-28,2026-12-27,data-ingest,Synthetic dependency audit finding affecting data-ingest build 13.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00974,open,Yes,No,3,No,Dependency Audit,2026-07-30,2026-08-14,edge-proxy,Synthetic dependency audit finding affecting edge-proxy build 14.,
+COB-2026-09-00975,accepted,No,Yes,3,No,Dynamic Application Scanner,2026-08-12,2026-08-27,report-builder,Synthetic dynamic application scanner finding affecting report-builder build 15.,
+COB-2026-09-00976,open,No,No,3,No,Bug Bounty,2026-07-05,2026-09-03,auth-broker,Synthetic bug bounty finding affecting auth-broker build 16.,
+COB-2026-09-00977,open,Yes,No,4,No,Dynamic Application Scanner,2026-07-17,2026-09-15,metrics-store,Synthetic dynamic application scanner finding affecting metrics-store build 17.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00978,accepted,No,No,1,No,Container Image Scanner,2026-09-09,2026-11-08,policy-engine,Synthetic container image scanner finding affecting policy-engine build 18.,
+COB-2026-09-00979,accepted,No,No,0,No,Bug Bounty,2026-08-12,2026-11-10,data-ingest,Synthetic bug bounty finding affecting data-ingest build 19.,
+COB-2026-09-00980,fixed,No,Yes,0,No,Dependency Audit,2026-09-05,,config-service,Synthetic dependency audit finding affecting config-service build 20.,
+COB-2026-09-00981,open,Yes,No,2,No,Dynamic Application Scanner,2026-07-15,2026-07-30,log-collector,Synthetic dynamic application scanner finding affecting log-collector build 21.,Compensating WAF policy applied while upstream runtime upgrade is staged.
+COB-2026-09-00982,false positive,No,No,3,No,Container Image Scanner,2026-09-27,,data-ingest,Synthetic container image scanner finding affecting data-ingest build 22.,
+COB-2026-09-00983,open,No,No,4,No,Host Vulnerability Scanner,2026-08-05,2026-11-03,data-ingest,Synthetic host vulnerability scanner finding affecting data-ingest build 23.,
+COB-2026-09-00984,fixed,No,Yes,0,No,Host Vulnerability Scanner,2026-09-22,,log-collector,Synthetic host vulnerability scanner finding affecting log-collector build 24.,
+COB-2026-09-00985,fixed,Yes,Yes,2,No,Dynamic Application Scanner,2026-08-20,2026-10-19,config-service,Synthetic dynamic application scanner finding affecting config-service build 25.,Temporary egress restriction enforced at boundary firewall.
+COB-2026-09-00986,open,Yes,No,4,No,Host Vulnerability Scanner,2026-08-27,2026-09-26,api-gateway,Synthetic host vulnerability scanner finding affecting api-gateway build 26.,
+COB-2026-09-00987,fixed,,Yes,4,No,Penetration Test,2026-08-11,,auth-broker,Synthetic penetration test finding affecting auth-broker build 27.,
+COB-2026-09-00988,fixed,Yes,No,3,No,Dynamic Application Scanner,2026-07-14,,batch-worker,Synthetic dynamic application scanner finding affecting batch-worker build 28.,
+COB-2026-09-00989,false positive,Yes,No,5,,Dependency Audit,2026-09-28,2026-10-13,config-service,Synthetic dependency audit finding affecting config-service build 29.,Upstream maintainer confirmed patch scheduled for next minor release.
+COB-2026-09-00990,false positive,No,Yes,,No,Penetration Test,2026-07-27,,api-gateway,Synthetic penetration test finding affecting api-gateway build 30.,
+COB-2026-09-00991,accepted,No,No,4,No,Dynamic Application Scanner,2026-08-21,2026-09-20,api-gateway,Synthetic dynamic application scanner finding affecting api-gateway build 31.,
+COB-2026-09-00992,open,No,Yes,2,No,Host Vulnerability Scanner,2026-08-09,2026-09-08,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 32.,
+COB-2026-09-00993,false positive,No,,5,No,Dynamic Application Scanner,2026-08-07,2026-08-22,edge-proxy,Synthetic dynamic application scanner finding affecting edge-proxy build 33.,Tracked under quarterly maintenance window; rollback plan tested.
+COB-2026-09-00994,open,No,No,0,Yes,Bug Bounty,2026-09-25,2026-10-10,api-gateway,Synthetic bug bounty finding affecting api-gateway build 34.,
+COB-2026-09-00995,open,No,No,3,No,Dependency Audit,2026-09-02,2026-11-01,report-builder,Synthetic dependency audit finding affecting report-builder build 35.,
+COB-2026-09-00996,false positive,Yes,No,5,No,Dynamic Application Scanner,2026-09-06,,config-service,Synthetic dynamic application scanner finding affecting config-service build 36.,
+COB-2026-09-00997,accepted,Yes,No,5,No,Dependency Audit,2026-07-11,2026-07-26,policy-engine,Synthetic dependency audit finding affecting policy-engine build 37.,Affects isolated staging cluster only; production gateway denies external traffic.
+COB-2026-09-00998,false positive,No,Yes,2,No,Host Vulnerability Scanner,2026-08-20,,edge-proxy,Synthetic host vulnerability scanner finding affecting edge-proxy build 38.,
+COB-2026-09-00999,accepted,Yes,No,5,No,Dependency Audit,2026-08-11,2026-10-10,batch-worker,Synthetic dependency audit finding affecting batch-worker build 39.,
+COB-2026-09-01000,open,Yes,No,4,Yes,Host Vulnerability Scanner,2026-09-03,2026-11-02,metrics-store,Synthetic host vulnerability scanner finding affecting metrics-store build 40.,

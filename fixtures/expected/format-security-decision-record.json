@@ -1,0 +1,37 @@
+{
+  "source": "formats/security-decision-record/valid.json",
+  "format": "security-decision-record",
+  "totalRequirements": 30,
+  "totalSecurityControls": 2,
+  "fields": {
+    "frrImplementationStatus": {
+      "present": 23,
+      "missing": 7,
+      "byValue": {
+        "Implemented": 8,
+        "Not Implemented": 7,
+        "Partially Implemented": 8
+      }
+    },
+    "frrIdFamily": {
+      "present": 30,
+      "missing": 0,
+      "byValue": {
+        "CCM": 5,
+        "IEC": 5,
+        "MAS": 5,
+        "SCN": 5,
+        "SDR": 5,
+        "VER": 5
+      }
+    },
+    "controlImplementationStatus": {
+      "present": 2,
+      "missing": 0,
+      "byValue": {
+        "Implemented": 1,
+        "Partially Implemented": 1
+      }
+    }
+  }
+}

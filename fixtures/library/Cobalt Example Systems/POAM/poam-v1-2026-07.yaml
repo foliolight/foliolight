@@ -1,0 +1,176 @@
+plan-of-action-and-milestones:
+  uuid: 7cfba16d-e9af-4a03-9d76-65835f8f1063
+  metadata:
+    title: Cobalt Example Systems Plan of Action and Milestones (v1)
+    version: v1
+    oscal-version: 1.1.2
+    props:
+      - name: example-system-tier
+        ns: https://example.net/ns/oscal-ext
+        value: moderate
+    roles:
+      - id: system-owner
+        title: System Owner
+      - id: security-lead
+        title: Information System Security Lead
+    parties:
+      - uuid: 82efa5f6-8072-404d-acf3-aca46c8436a1
+        type: organization
+        name: Cobalt Example Systems
+        email-addresses:
+          - avery.example-chen@example.net
+        telephone-numbers:
+          - type: office
+            number: 202-555-0100
+        links:
+          - href: https://example.net
+            rel: homepage
+    responsible-parties:
+      - role-id: system-owner
+        party-uuids:
+          - 82efa5f6-8072-404d-acf3-aca46c8436a1
+    last-modified: 2026-07-05T09:00:00Z
+    published: 2026-07-05T09:00:00Z
+  import-ssp:
+    href: ../SSP/ssp-2026-10.yaml
+  poam-items:
+    - uuid: b223926d-0245-43f0-a225-a525fe60ec36
+      title: "POAM-001: Automate stale account disablement checks"
+      description: Tracking remediation for control AC-2 (open).
+      props:
+        - name: poam-id
+          value: POAM-001
+        - name: control-id
+          value: ac-2
+        - name: status
+          value: open
+      links:
+        - href: ../SSP/ssp-2026-10.yaml#ac-2
+          rel: related
+          text: Control AC-2
+    - uuid: 06430d63-dff6-4f2b-aa36-b26405a6b5f8
+      title: "POAM-002: Expand log correlation rule set for API gateways"
+      description: Tracking remediation for control AU-6 (open).
+      props:
+        - name: poam-id
+          value: POAM-002
+        - name: control-id
+          value: au-6
+        - name: status
+          value: open
+      links:
+        - href: ../SSP/ssp-2026-10.yaml#au-6
+          rel: related
+          text: Control AU-6
+    - uuid: 82d34d1e-9f47-4198-b759-be0692ff80e8
+      title: "POAM-003: Enforce baseline CIS checks on batch workers"
+      description: Tracking remediation for control CM-6 (open).
+      props:
+        - name: poam-id
+          value: POAM-003
+        - name: control-id
+          value: cm-6
+        - name: status
+          value: open
+      links:
+        - href: ../SSP/ssp-2026-10.yaml#cm-6
+          rel: related
+          text: Control CM-6
+    - uuid: 3eff0a36-c4af-4335-bcdf-be566d6bc17b
+      title: "POAM-004: Migrate legacy service token rotation to short-lived keys"
+      description: Tracking remediation for control IA-2 (open).
+      props:
+        - name: poam-id
+          value: POAM-004
+        - name: control-id
+          value: ia-2
+        - name: status
+          value: open
+      links:
+        - href: ../SSP/ssp-2026-10.yaml#ia-2
+          rel: related
+          text: Control IA-2
+    - uuid: e2fa332d-80ec-490c-9d25-349dce3c5072
+      title: "POAM-005: Conduct tabletop exercise for regional failover"
+      description: Tracking remediation for control IR-4 (open).
+      props:
+        - name: poam-id
+          value: POAM-005
+        - name: control-id
+          value: ir-4
+        - name: status
+          value: open
+      links:
+        - href: ../SSP/ssp-2026-10.yaml#ir-4
+          rel: related
+          text: Control IR-4
+    - uuid: 9b248c4a-6ade-46eb-b1e4-b55c31ebf371
+      title: "POAM-006: Upgrade container base images to patched runtime"
+      description: Tracking remediation for control RA-5 (open).
+      props:
+        - name: poam-id
+          value: POAM-006
+        - name: control-id
+          value: ra-5
+        - name: status
+          value: open
+      links:
+        - href: ../SSP/ssp-2026-10.yaml#ra-5
+          rel: related
+          text: Control RA-5
+    - uuid: 56f1232d-6e45-4f65-9341-8bef25090783
+      title: "POAM-007: Tighten egress allowlist on reporting subnet"
+      description: Tracking remediation for control SC-7 (open).
+      props:
+        - name: poam-id
+          value: POAM-007
+        - name: control-id
+          value: sc-7
+        - name: status
+          value: open
+      links:
+        - href: ../SSP/ssp-2026-10.yaml#sc-7
+          rel: related
+          text: Control SC-7
+    - uuid: 18a69acb-1f46-406f-b174-674f8770991b
+      title: "POAM-008: Disable deprecated cipher suites on internal proxy"
+      description: Tracking remediation for control SC-8 (closed).
+      props:
+        - name: poam-id
+          value: POAM-008
+        - name: control-id
+          value: sc-8
+        - name: status
+          value: closed
+      links:
+        - href: ../SSP/ssp-2026-10.yaml#sc-8
+          rel: related
+          text: Control SC-8
+    - uuid: 20308b4c-c8fb-47ab-ae07-a8300789888e
+      title: "POAM-009: Reduce median patch deployment window for worker nodes"
+      description: Tracking remediation for control SI-2 (open).
+      props:
+        - name: poam-id
+          value: POAM-009
+        - name: control-id
+          value: si-2
+        - name: status
+          value: open
+      links:
+        - href: ../SSP/ssp-2026-10.yaml#si-2
+          rel: related
+          text: Control SI-2
+    - uuid: add5c908-995f-40d3-a30d-f27d8a93ece7
+      title: "POAM-010: Remediate unmapped control reference (missing control test)"
+      description: Tracking remediation for control ZZ-99 (open).
+      props:
+        - name: poam-id
+          value: POAM-010
+        - name: control-id
+          value: zz-99
+        - name: status
+          value: open
+      links:
+        - href: ../SSP/ssp-2026-10.yaml#zz-99
+          rel: related
+          text: Control ZZ-99

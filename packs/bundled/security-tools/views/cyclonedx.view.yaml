@@ -1,0 +1,232 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/cyclonedx
+  name: CycloneDX Bill of Materials
+  version: 1.0.0
+  description: The parts of a product, their licenses, and the vulnerabilities listed for them.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - equals: { path: /bomFormat, value: CycloneDX }
+display:
+  title: "/metadata/component/name"
+  summary:
+    - { path: "/metadata/component/version", label: Version }
+    - { path: "/metadata/timestamp", label: Written, format: datetime }
+    - { path: /specVersion, label: CycloneDX version }
+datasets:
+  - id: components
+    label: Components
+    source: "/components/*"
+    key: name
+    fields:
+      name: { path: name, label: Component }
+      group: { path: group, label: Group }
+      version: { path: version, label: Version }
+      type: { path: "type", label: Type }
+      scope: { path: scope, label: Scope }
+      license: { path: "licenses/*/license/id", label: License, type: distinct }
+      licenseName: { path: "licenses/*/license/name", label: License name, type: distinct }
+      expression: { path: "licenses/*/expression", label: License expression, type: distinct }
+      inside: { path: "components/*", label: Parts inside, type: count }
+  - id: vulnerabilities
+    label: Vulnerabilities
+    source: "/vulnerabilities/*"
+    key: id
+    fields:
+      id: { path: id, label: Vulnerability }
+      source: { path: source/name, label: Source }
+      severity: { path: "ratings/*/severity", label: Severity, type: distinct }
+      state: { path: analysis/state, label: Analysis }
+      affects: { path: "affects/*", label: Parts affected, type: count }
+      published: { path: published, label: Published, type: datetime }
+      description: { path: description, label: Description }
+  - id: services
+    label: Services
+    source: "/services/*"
+    key: name
+    fields:
+      name: { path: name, label: Service }
+      version: { path: version, label: Version }
+      provider: { path: provider/name, label: Provider }
+      signedIn: { path: authenticated, label: Needs sign-in, type: boolean }
+      description: { path: description, label: Description }
+  - id: dependencies
+    label: Dependencies
+    source: "/dependencies/*"
+    key: part
+    fields:
+      part: { path: "ref", label: Part }
+      needs: { path: "dependsOn/*", label: Parts it needs, type: count }
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: parts-summary
+        label: Components
+        layout: dashboard
+        dataset: components
+        columns: 3
+        widgets:
+          - { type: tile, label: Components, note: Parts inside other parts are not counted. }
+          - type: tile
+            label: No license stated
+            note: Neither a license nor an expression.
+            ofTotal: true
+            filter: { all: [ { field: license, missing: true }, { field: licenseName, missing: true }, { field: expression, missing: true } ] }
+          - { type: bar, label: Type, groupBy: type }
+          - { type: bar, label: License, note: By its SPDX identifier., groupBy: license, span: 2 }
+          - { type: bar, label: Scope, note: As stated in the file., groupBy: scope, order: [required, optional, excluded] }
+      - id: vulnerabilities-summary
+        label: Vulnerabilities
+        layout: dashboard
+        dataset: vulnerabilities
+        columns: 3
+        emptyText: This file lists no vulnerabilities. That does not mean there are none.
+        widgets:
+          - { type: tile, label: Vulnerabilities, note: As listed in the file. }
+          - { type: bar, label: Severity, note: "Ratings that differ are shown together.", groupBy: severity, order: [critical, high, medium, low, info, none, unknown] }
+          - { type: bar, label: Analysis, note: As stated in the file., groupBy: state, order: [exploitable, in_triage, resolved, resolved_with_pedigree, false_positive, not_affected] }
+      - id: about
+        label: About this file
+        source: "/"
+        layout: fields
+        fields:
+          - { path: "metadata/component/name", label: Describes }
+          - { path: metadata/component/version, label: Version }
+          - { path: metadata/component/description, label: Description }
+          - { path: metadata/supplier/name, label: Supplier }
+          - { path: metadata/timestamp, label: Written, format: datetime }
+          - { path: "metadata/tools/*/name", label: Tools, format: list }
+          - { path: "metadata/tools/components/*/name", label: Tool components, format: list }
+          - { path: "serialNumber", label: Serial number, format: code }
+          - { path: "version", label: Revision of this file }
+  - id: components
+    label: Components
+    sections:
+      - id: components-table
+        label: Components
+        layout: table
+        dataset: components
+        emptyText: This file lists no components.
+        columns:
+          - { field: name }
+          - { field: version, width: narrow }
+          - { field: type, width: narrow }
+          - { field: license }
+          - { field: licenseName }
+          - { field: expression }
+          - { field: scope, width: narrow }
+          - { field: inside, format: number, width: narrow }
+        filters:
+          - { field: type }
+          - { field: scope }
+          - { field: license }
+        detail:
+          fields:
+            - { path: name, label: Component }
+            - { path: group, label: Group }
+            - { path: version, label: Version }
+            - { path: description, label: Description }
+            - { path: supplier/name, label: Supplier }
+            - { path: publisher, label: Publisher }
+            - { path: author, label: Author }
+            - { path: "licenses/*/license/id", label: Licenses, format: list }
+            - { path: "licenses/*/license/name", label: License names, format: list }
+            - { path: "licenses/*/expression", label: License expression, format: list }
+            - { path: copyright, label: Copyright }
+            - { path: purl, label: Package URL, format: code }
+            - { path: cpe, label: CPE, format: code }
+            - { path: "hashes/*/content", label: Hashes, format: list }
+            - { path: "externalReferences/*/url", label: Web addresses, format: url }
+            - { path: "components/*/name", label: Parts inside, format: list }
+            - { path: "properties/*", label: Properties }
+            - { path: "bom-ref", label: Reference, format: code }
+  - id: vulnerabilities
+    label: Vulnerabilities
+    sections:
+      - id: vulnerabilities-table
+        label: Vulnerabilities
+        layout: table
+        dataset: vulnerabilities
+        emptyText: This file lists no vulnerabilities. That does not mean there are none.
+        columns:
+          - { field: id }
+          - { field: severity, format: badge, width: narrow, badges: { critical: danger, high: danger, medium: warning, low: info } }
+          - { field: state }
+          - { field: affects, format: number, width: narrow }
+          - { field: published, format: date, width: narrow }
+          - { field: description, width: wide }
+        filters:
+          - { field: severity }
+          - { field: state }
+          - { field: source }
+        detail:
+          fields:
+            - { path: id, label: Vulnerability, format: code }
+            - { path: source/name, label: Source }
+            - { path: source/url, label: Source page, format: url }
+            - { path: description, label: Description }
+            - { path: detail, label: Details, format: markdown }
+            - { path: "ratings/*/severity", label: Severity, format: list }
+            - { path: "ratings/*/score", label: Score, format: list }
+            - { path: "ratings/*/vector", label: Vector, format: list }
+            - { path: "cwes/*", label: CWE, format: list }
+            - { path: "affects/*/ref", label: Parts affected, format: list }
+            - { path: analysis/state, label: Analysis }
+            - { path: analysis/justification, label: Justification }
+            - { path: "analysis/response/*", label: Response, format: list }
+            - { path: analysis/detail, label: Analysis details }
+            - { path: recommendation, label: Recommendation }
+            - { path: "advisories/*/url", label: Advisories, format: url }
+            - { path: published, label: Published, format: datetime }
+            - { path: updated, label: Updated, format: datetime }
+            - { path: "properties/*", label: Properties }
+            - { path: "bom-ref", label: Reference, format: code }
+  - id: links
+    label: Services and dependencies
+    sections:
+      - id: services-table
+        label: Services
+        layout: table
+        dataset: services
+        emptyText: This file lists no services.
+        columns:
+          - { field: name }
+          - { field: version, width: narrow }
+          - { field: provider }
+          - { field: signedIn, format: boolean, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: name, label: Service }
+            - { path: group, label: Group }
+            - { path: version, label: Version }
+            - { path: provider/name, label: Provider }
+            - { path: description, label: Description }
+            - { path: "endpoints/*", label: Web addresses, format: list }
+            - { path: authenticated, label: Needs sign-in, format: boolean }
+            - { path: "x-trust-boundary", label: Crosses a trust boundary, format: boolean }
+            - { path: "data/*/classification", label: Data, format: list }
+            - { path: "bom-ref", label: Reference, format: code }
+      - id: dependencies-table
+        label: Dependencies
+        layout: table
+        dataset: dependencies
+        emptyText: This file does not say which part needs which.
+        columns:
+          - { field: part, width: wide }
+          - { field: needs, format: number, width: narrow }
+        detail:
+          fields:
+            - { path: "ref", label: Part, format: code }
+            - { path: "dependsOn/*", label: Parts it needs, format: list }
+# Nearly everything in this format is optional.
+fit:
+  required:
+    - { path: /bomFormat }
+  expected: []

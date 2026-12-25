@@ -1,0 +1,74 @@
+{
+  "component-definition": {
+    "uuid": "dbb98405-5c50-4405-807c-18b6a87dfcbc",
+    "metadata": {
+      "title": "Aster Example Cloud Reusable Component Definition",
+      "version": "1.0",
+      "oscal-version": "1.1.2",
+      "props": [
+        {
+          "name": "example-system-tier",
+          "ns": "https://example.com/ns/oscal-ext",
+          "value": "moderate"
+        }
+      ],
+      "roles": [
+        {
+          "id": "system-owner",
+          "title": "System Owner"
+        },
+        {
+          "id": "security-lead",
+          "title": "Information System Security Lead"
+        }
+      ],
+      "parties": [
+        {
+          "uuid": "850d834d-381f-410a-abe5-4732d77ae784",
+          "type": "organization",
+          "name": "Aster Example Cloud",
+          "email-addresses": [
+            "avery.example-chen@example.com"
+          ],
+          "telephone-numbers": [
+            {
+              "type": "office",
+              "number": "202-555-0100"
+            }
+          ],
+          "links": [
+            {
+              "href": "https://example.com",
+              "rel": "homepage"
+            }
+          ]
+        }
+      ],
+      "responsible-parties": [
+        {
+          "role-id": "system-owner",
+          "party-uuids": [
+            "850d834d-381f-410a-abe5-4732d77ae784"
+          ]
+        }
+      ],
+      "last-modified": "2026-03-01T08:00:00Z",
+      "published": "2026-03-01T08:00:00Z"
+    },
+    "components": [
+      {
+        "uuid": "1ce75c67-f342-46ae-ad12-036f57975fb3",
+        "type": "software",
+        "title": "Aster Example Cloud Identity Broker",
+        "description": "Centralized synthetic identity and policy enforcement component.",
+        "props": [
+          {
+            "name": "component-tier",
+            "ns": "https://example.com/ns/oscal-ext",
+            "value": "core"
+          }
+        ]
+      }
+    ]
+  }
+}

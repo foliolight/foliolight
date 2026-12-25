@@ -68,7 +68,7 @@ The web view is treated as if it could be compromised by rendered content. It th
 | T-06 | Malformed input crashes the parser | Memory-safe Rust, no `unsafe` without review, fuzzing every parser (`cargo-fuzz`) in CI, hostile corpus regression tests. |
 | T-07 | Regex denial of service in mapping rules or schemas | Rust `regex` crate guarantees linear-time matching; pattern length limits. |
 | T-08 | Duplicate keys create ambiguity (one tool shows one value, Foliolight another) | Last value kept, warning shown, all locations listed so reviewers notice. |
-| T-09 | Zip bombs and path traversal in archives (Phase 7) | Read in memory without extraction; limits on entry count, total expanded size, per-entry size, and compression ratio; entry names with `..`, absolute paths, drive letters, or device names rejected; nested archives not opened. |
+| T-09 | Zip bombs and path traversal in archives | Never extracted to disk. One file at a time is expanded, in memory, under the same size limit and compression ratio limit as a `.gz` file, so there is no total to exceed. At most 10,000 files, checked before the list is read. Files with `..`, absolute paths, drive letters, device names, links, or a repeated name are left out, and the library says how many. Nested archives are not opened. Excel workbooks are archives too, and are read under the same limits, with a limit on the text of all sheets together. |
 | T-10 | Hostile image files exploit image decoders | Images are decoded by the web view's image decoders (patched with Edge), inside the renderer process. Magic bytes must match the declared media type. Size limits on decoded attachments. |
 
 ### 6.2 Embedded and linked content
@@ -123,6 +123,7 @@ Decoded embedded attachments (for example, a base64 PDF) are never written to te
 | T-21 | Fake publisher | Minisign signature against a trust store; publisher name shown only as "verified" when the key is trusted. |
 | T-22 | Misleading view (hiding critical fields) | Active schema always shown with its trust level; "View as" lets reviewers switch to the built-in or generic Outline view; Outline and Source views always available and never schema-controlled. |
 | T-23 | Oversized packs | Size and file count limits. |
+| T-41 | A pack inside a package is planted or changed by someone who can write to the folder, to mislead a reviewer | Views from a `foliolight-views` folder are never applied by themselves, and no folder can be bound to one; they are used only after the reviewer chooses one for the file, under the same checks as other packs, and with a warning while one that is not signed is shown. A changed, mistaken, revoked or disallowed pack is not offered, nor is one with a link or a hidden entry, or one that takes the id of an installed pack without a trusted signature or an approval. A refused folder is not replaced by one further up. Its files are never downloaded from the cloud to look at them. See [schema-pack](../specs/schema-pack.md#5a-packs-that-come-with-a-package). |
 
 ### 6.5 Local data sensitivity
 
@@ -141,6 +142,8 @@ Decoded embedded attachments (for example, a base64 PDF) are never written to te
 | T-40 | Published schema used for the structure check triggers network or file access | Validator runs with remote and file `$ref` resolution disabled; only schemas bundled with the app (OSCAL and the published FedRAMP JSON schemas, each with a recorded source and hash) or shipped inside a verified pack are loaded. CI fails if a bundled copy's hash differs from its provenance record, so a bundled schema cannot be altered unnoticed. The check is informational, bounded in time and issue count, and never blocks opening. |
 
 ### 6.6 Update channel
+
+The project has no release key yet, so nothing below that depends on a signature is in place. Until then the update check trusts HTTPS and GitHub, uses only the version number from the answer, and opens a page address that is fixed in the program. A changed answer can announce a version that does not exist or hide a real one. It cannot lead to another site. Whoever controls the GitHub account controls the downloads and their hashes.
 
 | ID | Threat | Controls |
 | --- | --- | --- |

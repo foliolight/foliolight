@@ -1,0 +1,73 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+model: plan-of-action-and-milestones
+name: Plan of Action and Milestones
+description: Open items, and the risks, observations and findings behind them.
+base: /ROOT
+control: props[name=control-id]/value
+summary:
+    - { path: /ROOT/import-ssp/href, label: System security plan, format: file-link }
+fit: /ROOT/poam-items
+datasets:
+  - id: items
+    label: Items
+    source: /ROOT/poam-items/*
+    key: title
+    fields:
+      title: { path: title, label: Item }
+      item: { path: "props[name=poam-id]/value", label: Item ID }
+      control: { path: "props[name=control-id]/value", label: Control }
+      status: { path: "props[name=status]/value", label: Status property }
+      risks: { path: "related-risks/*", label: Risks, type: count }
+      description: { path: description, label: Description }
+  FINDINGS
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: items-summary
+        label: Items
+        layout: dashboard
+        dataset: items
+        columns: 3
+        widgets:
+          - { type: tile, label: Items }
+          - { type: bar, label: Status property, note: A property some tools add to each item., groupBy: status, span: 2 }
+      - id: risks-summary
+        label: Risks
+        layout: dashboard
+        dataset: risks
+        columns: 3
+        widgets:
+          - { type: tile, label: Risks }
+          - { type: bar, label: Risk status, note: As stated in the file., groupBy: status, span: 2 }
+  - id: items
+    label: Items
+    sections:
+      - id: items-table
+        label: Items
+        layout: table
+        dataset: items
+        emptyText: This file lists no items.
+        columns:
+          - { field: item, width: narrow }
+          - { field: title, width: wide }
+          - { field: control, format: control-id, width: narrow }
+          - { field: status, width: narrow }
+          - { field: risks, format: number, width: narrow }
+          - { field: description, width: wide }
+        filters: [ { field: status }, { field: control } ]
+        detail:
+          fields:
+            - { path: title, label: Item }
+            - { path: "props[name=poam-id]/value", label: Item ID }
+            - { path: "props[name=control-id]/value", label: Control, format: control-id }
+            - { path: "props[name=status]/value", label: Status property }
+            - { path: description, label: Description, format: markdown }
+            - { path: "related-findings/*/finding-uuid", label: Findings, format: uuid-link }
+            - { path: "related-risks/*/risk-uuid", label: Risks, format: uuid-link }
+            - { path: "related-observations/*/observation-uuid", label: Observations, format: uuid-link }
+            - { path: "links/*/href", label: Links, format: file-link }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: uuid, label: UUID, format: code }
+  FINDINGS

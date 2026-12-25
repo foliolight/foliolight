@@ -1,0 +1,117 @@
+{
+  "catalog": {
+    "uuid": "aa70b3ed-3f6f-4ca4-baef-2e97781228bf",
+    "metadata": {
+      "title": "Aster Example Cloud Example Control Catalog",
+      "version": "1.0",
+      "oscal-version": "1.1.2",
+      "props": [
+        {
+          "name": "example-system-tier",
+          "ns": "https://example.com/ns/oscal-ext",
+          "value": "moderate"
+        }
+      ],
+      "roles": [
+        {
+          "id": "system-owner",
+          "title": "System Owner"
+        },
+        {
+          "id": "security-lead",
+          "title": "Information System Security Lead"
+        }
+      ],
+      "parties": [
+        {
+          "uuid": "2fac5965-f1cc-42d1-b690-c13c5916c24a",
+          "type": "organization",
+          "name": "Aster Example Cloud",
+          "email-addresses": [
+            "avery.example-chen@example.com"
+          ],
+          "telephone-numbers": [
+            {
+              "type": "office",
+              "number": "202-555-0100"
+            }
+          ],
+          "links": [
+            {
+              "href": "https://example.com",
+              "rel": "homepage"
+            }
+          ]
+        }
+      ],
+      "responsible-parties": [
+        {
+          "role-id": "system-owner",
+          "party-uuids": [
+            "2fac5965-f1cc-42d1-b690-c13c5916c24a"
+          ]
+        }
+      ],
+      "last-modified": "2026-01-15T08:00:00Z",
+      "published": "2026-01-15T08:00:00Z"
+    },
+    "groups": [
+      {
+        "id": "ac",
+        "title": "Access Control",
+        "controls": [
+          {
+            "id": "ac-1",
+            "title": "Access Control Policy and Procedures",
+            "parts": [
+              {
+                "id": "ac-1_smt",
+                "name": "statement",
+                "prose": "Written access control policies are reviewed every 365 days by the security team."
+              }
+            ]
+          },
+          {
+            "id": "ac-2",
+            "title": "Account Management",
+            "parts": [
+              {
+                "id": "ac-2_smt",
+                "name": "statement",
+                "prose": "Accounts are provisioned through centralized identity workflows with quarterly access reviews."
+              }
+            ]
+          },
+          {
+            "id": "ac-3",
+            "title": "Access Enforcement",
+            "parts": [
+              {
+                "id": "ac-3_smt",
+                "name": "statement",
+                "prose": "Role-based authorization policies enforce least privilege across every service endpoint."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ra",
+        "title": "Risk Assessment",
+        "controls": [
+          {
+            "id": "ra-5",
+            "title": "Vulnerability Monitoring and Scanning",
+            "parts": [
+              {
+                "id": "ra-5_smt",
+                "name": "statement",
+                "prose": "Container images and hosts are scanned continuously for known vulnerabilities."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

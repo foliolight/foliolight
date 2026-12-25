@@ -1,0 +1,488 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bom xmlns="http://cyclonedx.org/schema/bom/1.5" serialNumber="urn:uuid:a6a53ad0-a7b8-42ed-be14-ffec81a7f28d" version="1">
+  <metadata>
+    <timestamp>2026-11-03T09:00:00Z</timestamp>
+    <tools>
+      <components>
+        <component type="application" bom-ref="Example Part Lister">
+          <name>Example Part Lister</name>
+          <version>0.9.0</version>
+        </component>
+      </components>
+    </tools>
+    <component type="application" bom-ref="product">
+      <name>Aster Example Portal</name>
+      <version>2026.11</version>
+    </component>
+    <supplier><name>Aster Example Cloud</name></supplier>
+  </metadata>
+  <components>
+    <component type="application" bom-ref="part-00">
+      <name>example-api-gateway-00</name>
+      <version>4.9.5</version>
+      <scope>optional</scope>
+      <licenses>
+        <license><id>BSD-3-Clause</id></license>
+      </licenses>
+      <purl>pkg:generic/example-api-gateway-00</purl>
+      <components>
+        <component type="library" bom-ref="inner-1">
+          <name>example-inner</name>
+          <version>1.0.0</version>
+        </component>
+      </components>
+    </component>
+    <component type="library" bom-ref="part-01">
+      <name>example-auth-broker-01</name>
+      <version>4.13.8</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>BSD-3-Clause</id></license>
+      </licenses>
+      <purl>pkg:generic/example-auth-broker-01</purl>
+    </component>
+    <component type="library" bom-ref="part-02">
+      <name>example-batch-worker-02</name>
+      <version>1.10.9</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>MPL-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-batch-worker-02</purl>
+    </component>
+    <component type="library" bom-ref="part-03">
+      <name>example-config-service-03</name>
+      <version>4.19.6</version>
+      <scope>required</scope>
+      <licenses>
+        <license><name>Example Commercial License</name></license>
+      </licenses>
+      <purl>pkg:generic/example-config-service-03</purl>
+    </component>
+    <component type="library" bom-ref="part-04">
+      <name>example-data-ingest-04</name>
+      <version>3.14.8</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>BSD-3-Clause</id></license>
+      </licenses>
+      <purl>pkg:generic/example-data-ingest-04</purl>
+    </component>
+    <component type="library" bom-ref="part-05">
+      <name>example-edge-proxy-05</name>
+      <version>0.16.0</version>
+      <scope>optional</scope>
+      <licenses>
+        <expression>MIT OR Apache-2.0</expression>
+      </licenses>
+      <purl>pkg:generic/example-edge-proxy-05</purl>
+    </component>
+    <component type="library" bom-ref="part-06">
+      <name>example-log-collector-06</name>
+      <version>3.5.9</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>MIT</id></license>
+      </licenses>
+      <purl>pkg:generic/example-log-collector-06</purl>
+    </component>
+    <component type="library" bom-ref="part-07">
+      <name>example-metrics-store-07</name>
+      <version>3.8.4</version>
+      <scope>required</scope>
+      <purl>pkg:generic/example-metrics-store-07</purl>
+    </component>
+    <component type="library" bom-ref="part-08">
+      <name>example-policy-engine-08</name>
+      <version>2.7.2</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>MIT</id></license>
+      </licenses>
+      <purl>pkg:generic/example-policy-engine-08</purl>
+    </component>
+    <component type="library" bom-ref="part-09">
+      <name>example-report-builder-09</name>
+      <version>3.12.8</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>BSD-3-Clause</id></license>
+      </licenses>
+      <purl>pkg:generic/example-report-builder-09</purl>
+    </component>
+    <component type="library" bom-ref="part-10">
+      <name>example-api-gateway-10</name>
+      <version>3.17.6</version>
+      <scope>optional</scope>
+      <licenses>
+        <license><id>Apache-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-api-gateway-10</purl>
+    </component>
+    <component type="library" bom-ref="part-11">
+      <name>example-auth-broker-11</name>
+      <version>2.14.8</version>
+      <scope>required</scope>
+      <licenses>
+        <license><name>Example Commercial License</name></license>
+      </licenses>
+      <purl>pkg:generic/example-auth-broker-11</purl>
+    </component>
+    <component type="application" bom-ref="part-12">
+      <name>example-batch-worker-12</name>
+      <version>2.18.5</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>MPL-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-batch-worker-12</purl>
+    </component>
+    <component type="library" bom-ref="part-13">
+      <name>example-config-service-13</name>
+      <version>4.1.1</version>
+      <scope>required</scope>
+      <licenses>
+        <expression>MIT OR Apache-2.0</expression>
+      </licenses>
+      <purl>pkg:generic/example-config-service-13</purl>
+    </component>
+    <component type="library" bom-ref="part-14">
+      <name>example-data-ingest-14</name>
+      <version>3.16.6</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>Apache-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-data-ingest-14</purl>
+    </component>
+    <component type="library" bom-ref="part-15">
+      <name>example-edge-proxy-15</name>
+      <version>2.4.3</version>
+      <scope>optional</scope>
+      <purl>pkg:generic/example-edge-proxy-15</purl>
+    </component>
+    <component type="library" bom-ref="part-16">
+      <name>example-log-collector-16</name>
+      <version>3.19.9</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>BSD-3-Clause</id></license>
+      </licenses>
+      <purl>pkg:generic/example-log-collector-16</purl>
+    </component>
+    <component type="library" bom-ref="part-17">
+      <name>example-metrics-store-17</name>
+      <version>0.0.2</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>BSD-3-Clause</id></license>
+      </licenses>
+      <purl>pkg:generic/example-metrics-store-17</purl>
+    </component>
+    <component type="library" bom-ref="part-18">
+      <name>example-policy-engine-18</name>
+      <version>0.12.1</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>MPL-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-policy-engine-18</purl>
+    </component>
+    <component type="library" bom-ref="part-19">
+      <name>example-report-builder-19</name>
+      <version>1.17.4</version>
+      <scope>required</scope>
+      <licenses>
+        <license><name>Example Commercial License</name></license>
+      </licenses>
+      <purl>pkg:generic/example-report-builder-19</purl>
+    </component>
+    <component type="library" bom-ref="part-20">
+      <name>example-api-gateway-20</name>
+      <version>2.0.7</version>
+      <scope>optional</scope>
+      <licenses>
+        <license><id>Apache-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-api-gateway-20</purl>
+    </component>
+    <component type="library" bom-ref="part-21">
+      <name>example-auth-broker-21</name>
+      <version>4.3.8</version>
+      <scope>required</scope>
+      <licenses>
+        <expression>MIT OR Apache-2.0</expression>
+      </licenses>
+      <purl>pkg:generic/example-auth-broker-21</purl>
+    </component>
+    <component type="library" bom-ref="part-22">
+      <name>example-batch-worker-22</name>
+      <version>0.0.7</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>Apache-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-batch-worker-22</purl>
+    </component>
+    <component type="library" bom-ref="part-23">
+      <name>example-config-service-23</name>
+      <version>4.11.5</version>
+      <scope>required</scope>
+      <purl>pkg:generic/example-config-service-23</purl>
+    </component>
+    <component type="application" bom-ref="part-24">
+      <name>example-data-ingest-24</name>
+      <version>4.12.5</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>BSD-3-Clause</id></license>
+      </licenses>
+      <purl>pkg:generic/example-data-ingest-24</purl>
+    </component>
+    <component type="library" bom-ref="part-25">
+      <name>example-edge-proxy-25</name>
+      <version>0.15.8</version>
+      <scope>optional</scope>
+      <licenses>
+        <license><id>MPL-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-edge-proxy-25</purl>
+    </component>
+    <component type="library" bom-ref="part-26">
+      <name>example-log-collector-26</name>
+      <version>1.15.0</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>Apache-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-log-collector-26</purl>
+    </component>
+    <component type="library" bom-ref="part-27">
+      <name>example-metrics-store-27</name>
+      <version>1.2.3</version>
+      <scope>required</scope>
+      <licenses>
+        <license><name>Example Commercial License</name></license>
+      </licenses>
+      <purl>pkg:generic/example-metrics-store-27</purl>
+    </component>
+    <component type="library" bom-ref="part-28">
+      <name>example-policy-engine-28</name>
+      <version>3.17.3</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>BSD-3-Clause</id></license>
+      </licenses>
+      <purl>pkg:generic/example-policy-engine-28</purl>
+    </component>
+    <component type="library" bom-ref="part-29">
+      <name>example-report-builder-29</name>
+      <version>3.9.7</version>
+      <scope>required</scope>
+      <licenses>
+        <expression>MIT OR Apache-2.0</expression>
+      </licenses>
+      <purl>pkg:generic/example-report-builder-29</purl>
+    </component>
+    <component type="library" bom-ref="part-30">
+      <name>example-api-gateway-30</name>
+      <version>4.4.3</version>
+      <scope>optional</scope>
+      <licenses>
+        <license><id>Apache-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-api-gateway-30</purl>
+    </component>
+    <component type="library" bom-ref="part-31">
+      <name>example-auth-broker-31</name>
+      <version>0.17.1</version>
+      <scope>required</scope>
+      <purl>pkg:generic/example-auth-broker-31</purl>
+    </component>
+    <component type="library" bom-ref="part-32">
+      <name>example-batch-worker-32</name>
+      <version>2.1.4</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>MPL-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-batch-worker-32</purl>
+    </component>
+    <component type="library" bom-ref="part-33">
+      <name>example-config-service-33</name>
+      <version>4.6.6</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>MPL-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-config-service-33</purl>
+    </component>
+    <component type="library" bom-ref="part-34">
+      <name>example-data-ingest-34</name>
+      <version>3.0.3</version>
+      <scope>required</scope>
+      <licenses>
+        <license><id>MPL-2.0</id></license>
+      </licenses>
+      <purl>pkg:generic/example-data-ingest-34</purl>
+    </component>
+    <component type="library" bom-ref="part-35">
+      <name>example-edge-proxy-35</name>
+      <version>4.8.3</version>
+      <scope>optional</scope>
+      <licenses>
+        <license><name>Example Commercial License</name></license>
+      </licenses>
+      <purl>pkg:generic/example-edge-proxy-35</purl>
+    </component>
+  </components>
+  <services>
+    <service bom-ref="service-1">
+      <provider><name>Aster Example Cloud</name></provider>
+      <name>Example Sign-in Service</name>
+      <authenticated>true</authenticated>
+    </service>
+  </services>
+  <dependencies>
+    <dependency ref="product">
+      <dependency ref="part-00"/>
+      <dependency ref="part-01"/>
+      <dependency ref="part-02"/>
+      <dependency ref="part-03"/>
+      <dependency ref="part-04"/>
+      <dependency ref="part-05"/>
+    </dependency>
+    <dependency ref="part-00">
+      <dependency ref="part-06"/>
+      <dependency ref="part-07"/>
+    </dependency>
+  </dependencies>
+  <vulnerabilities>
+    <vulnerability>
+      <id>EXAMPLE-2026-100</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>4.7</score><severity>medium</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-01-15T00:00:00Z</published>
+      <analysis><state>in_triage</state></analysis>
+      <affects><target><ref>part-24</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-101</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>4.7</score><severity>critical</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-02-15T00:00:00Z</published>
+      <analysis><state>in_triage</state></analysis>
+      <affects><target><ref>part-10</ref></target><target><ref>part-31</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-102</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>7.9</score><severity>high</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-03-15T00:00:00Z</published>
+      <analysis><state>exploitable</state></analysis>
+      <affects><target><ref>part-32</ref></target><target><ref>part-04</ref></target><target><ref>part-08</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-103</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>9.4</score><severity>critical</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-04-15T00:00:00Z</published>
+      <analysis><state>exploitable</state></analysis>
+      <affects><target><ref>part-12</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-104</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>5.2</score><severity>medium</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-05-15T00:00:00Z</published>
+      <analysis><state>in_triage</state></analysis>
+      <affects><target><ref>part-32</ref></target><target><ref>part-09</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-105</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>9.7</score><severity>medium</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-06-15T00:00:00Z</published>
+      <analysis><state>exploitable</state></analysis>
+      <affects><target><ref>part-21</ref></target><target><ref>part-18</ref></target><target><ref>part-28</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-106</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>8.1</score><severity>critical</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-07-15T00:00:00Z</published>
+      <analysis><state>not_affected</state></analysis>
+      <affects><target><ref>part-21</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-107</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>3.8</score><severity>medium</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-08-15T00:00:00Z</published>
+      <analysis><state>not_affected</state></analysis>
+      <affects><target><ref>part-03</ref></target><target><ref>part-28</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-108</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>2.2</score><severity>critical</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-09-15T00:00:00Z</published>
+      <analysis><state>exploitable</state></analysis>
+      <affects><target><ref>part-35</ref></target><target><ref>part-22</ref></target><target><ref>part-17</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-109</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>4.7</score><severity>critical</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-10-15T00:00:00Z</published>
+      <analysis><state>exploitable</state></analysis>
+      <affects><target><ref>part-06</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-110</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>2.3</score><severity>high</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-11-15T00:00:00Z</published>
+      <analysis><state>in_triage</state></analysis>
+      <affects><target><ref>part-05</ref></target><target><ref>part-08</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-111</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>7.5</score><severity>critical</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-01-15T00:00:00Z</published>
+      <analysis><state>resolved</state></analysis>
+      <affects><target><ref>part-15</ref></target><target><ref>part-21</ref></target><target><ref>part-31</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-112</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>9.2</score><severity>low</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-02-15T00:00:00Z</published>
+      <analysis><state>resolved</state></analysis>
+      <affects><target><ref>part-23</ref></target></affects>
+    </vulnerability>
+    <vulnerability>
+      <id>EXAMPLE-2026-113</id>
+      <source><name>Example Advisories</name><url>https://example.org/advisories</url></source>
+      <ratings><rating><score>8.0</score><severity>medium</severity></rating></ratings>
+      <description>A made-up weakness for this example.</description>
+      <published>2026-03-15T00:00:00Z</published>
+      <analysis><state>resolved</state></analysis>
+      <affects><target><ref>part-04</ref></target><target><ref>part-05</ref></target></affects>
+    </vulnerability>
+  </vulnerabilities>
+</bom>

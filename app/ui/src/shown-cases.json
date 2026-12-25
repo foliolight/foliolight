@@ -1,0 +1,20 @@
+[
+  ["text", "plain", "plain"],
+  ["date", "2026-10-14", "2026-10-14"],
+  ["date", "2026-10-14T23:30:00-05:00", "2026-10-14"],
+  ["date", "next week", "next week"],
+  ["datetime", "2026-10-14T15:00:00Z", "2026-10-14 15:00 UTC"],
+  ["datetime", "2026-10-14T15:00:00.123+02:00", "2026-10-14 15:00 UTC+02:00"],
+  ["datetime", "2026-10-14 15:00", "2026-10-14 15:00"],
+  ["datetime", "2026-10-14", "2026-10-14"],
+  ["datetime", "2026-10-14T15:00:00Zed", "2026-10-14T15:00:00Zed"],
+  ["boolean", "true", "Yes"],
+  ["boolean", "FALSE", "No"],
+  ["boolean", "maybe", "maybe"],
+  ["percent", "12.5", "12.5%"],
+  ["percent", "most", "most"],
+  ["control-id", "ac-2.1", "AC-2.1"],
+  ["badge", "open", "Open now"],
+  ["enum-label", "open", "Open now"],
+  ["enum-label", "other", "other"]
+]

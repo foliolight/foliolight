@@ -1,0 +1,564 @@
+/* SPDX-FileCopyrightText: The Foliolight Contributors */
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * Foliolight Design Tokens
+ * Plain CSS custom properties. No remote references, no runtime style injection.
+ * Compatible with CSP: default-src 'self'; style-src 'self'.
+ */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* --- Surfaces (warm-neutral greys) --- */
+  --bg-canvas: #F5F3EF;
+  --bg-surface: #FFFFFF;
+  --bg-surface-subtle: #FAF8F5;
+  --bg-surface-hover: #EFECE6;
+  --bg-surface-active: #E5E0D8;
+  --bg-scrim: #1C1917;
+
+  /* --- Text --- */
+  --text-primary: #1C1917;
+  --text-secondary: #57534E;
+  --text-muted: #5F5953;
+  --text-disabled: #76706A;
+  --text-inverse: #FAF8F5;
+
+  /* --- Borders --- */
+  --border-subtle: #E5E0D8;
+  --border-default: #D6D0C6;
+  --border-strong: #78716C;
+
+  /* --- Accent (amber: primary button, selection, focus, active tab only) --- */
+  --accent-fill: #F59E0B;
+  --accent-fill-hover: #E08B00;
+  --accent-fill-active: #CA7B00;
+  --accent-on-fill: #1C1917;
+  --accent-text: #9A3412;
+  --accent-text-hover: #7C2D12;
+  --accent-border: #B45309;
+  --accent-selection-bg: #FEF3D9;
+  --focus-ring: #9A3412;
+
+  /* --- Buttons that are not the main one: tinted, so they do not look like fields --- */
+  --action-bg: #FDF1E4;
+  --action-bg-hover: #FAE1C8;
+  --action-bg-active: #F5CFA8;
+  --action-text: #9A3412;
+  --action-border: #B45309;
+
+  /* --- Status: Matches / Success --- */
+  --status-matches-bg: #ECFDF5;
+  --status-matches-text: #065F46;
+  --status-matches-border: #047857;
+  --status-matches-icon: #047857;
+
+  /* --- Status: Looks like (dashed border + ochre-yellow, distinct from accent) --- */
+  --status-lookslike-bg: #FEF9C3;
+  --status-lookslike-text: #6B4408;
+  --status-lookslike-border: #8F6008;
+  --status-lookslike-icon: #855606;
+
+  /* --- Status: Not recognized (dashed neutral slate-stone) --- */
+  --status-unrecognized-bg: #F2EFEA;
+  --status-unrecognized-text: #44403C;
+  --status-unrecognized-border: #756E68;
+  --status-unrecognized-icon: #57534E;
+
+  /* --- Status: Warning (olive-brass + 3px left bar + triangle, distinct from accent) --- */
+  --status-warning-bg: #F6F3DB;
+  --status-warning-text: #574D05;
+  --status-warning-border: #7A6C08;
+  --status-warning-icon: #6E6107;
+
+  /* --- Status: Danger --- */
+  --status-danger-bg: #FEF2F2;
+  --status-danger-text: #991B1B;
+  --status-danger-border: #B91C1C;
+  --status-danger-icon: #B91C1C;
+
+  /* --- Status: Info --- */
+  --status-info-bg: #EFF6FF;
+  --status-info-text: #1E40AF;
+  --status-info-border: #1D4ED8;
+  --status-info-icon: #1D4ED8;
+
+  /* --- Status: Neutral (solid warm stone) --- */
+  --status-neutral-bg: #F5F3EF;
+  --status-neutral-text: #44403C;
+  --status-neutral-border: #78716C;
+  --status-neutral-icon: #57534E;
+
+  /* --- Chart Palette (8-color qualitative, color-blind-safe, not accent shades) --- */
+  --chart-1: #1E40AF;
+  --chart-2: #0D9488;
+  --chart-3: #9F1239;
+  --chart-4: #0284C7;
+  --chart-5: #6D28D9;
+  --chart-6: #15803D;
+  --chart-7: #475569;
+  --chart-8: #4D7C0F;
+  --chart-gridline: #E5E0D8;
+  --chart-axis: #78716C;
+
+  /* --- Matrix Heatmap Scale (cool sequential slate-blue) --- */
+  --chart-matrix-0: #FAF8F5;
+  --chart-matrix-1: #E0ECF8;
+  --chart-matrix-2: #B8D4F0;
+  --chart-matrix-3: #3B6EA5;
+  --chart-matrix-4: #1E40AF;
+  --chart-matrix-on-strong: #FFFFFF;
+
+  /* --- Syntax Highlighting (Source view, WCAG AA on --bg-surface) --- */
+  --syntax-key: #1E40AF;
+  --syntax-string: #065F46;
+  --syntax-number: #9A3412;
+  --syntax-boolean: #6D28D9;
+  --syntax-null: #5F5953;
+  --syntax-punctuation: #57534E;
+
+  /* --- Elevation (minimal shadow, rely on 1px borders) --- */
+  --shadow-none: none;
+  --shadow-popover: 0 2px 6px rgba(28, 25, 23, 0.12);
+  --shadow-dialog: 0 8px 24px rgba(28, 25, 23, 0.18);
+  --scrim-opacity: 0.45;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* --- Surfaces (warm charcoal) --- */
+  --bg-canvas: #161412;
+  --bg-surface: #1E1B18;
+  --bg-surface-subtle: #26221E;
+  --bg-surface-hover: #302B26;
+  --bg-surface-active: #3B352F;
+  --bg-scrim: #0C0A09;
+
+  /* --- Text --- */
+  --text-primary: #F5F2ED;
+  --text-secondary: #C9C3BA;
+  --text-muted: #A8A29B;
+  --text-disabled: #857E77;
+  --text-inverse: #1C1917;
+
+  /* --- Borders --- */
+  --border-subtle: #332E29;
+  --border-default: #47403A;
+  --border-strong: #968E86;
+
+  /* --- Accent (amber: primary button, selection, focus, active tab only) --- */
+  --accent-fill: #F59E0B;
+  --accent-fill-hover: #FBBF24;
+  --accent-fill-active: #D97706;
+  --accent-on-fill: #161412;
+  --accent-text: #FBBF24;
+  --accent-text-hover: #FDE68A;
+  --accent-border: #F59E0B;
+  --accent-selection-bg: #3A2B14;
+  --focus-ring: #FBBF24;
+
+  --action-bg: #33271A;
+  --action-bg-hover: #453318;
+  --action-bg-active: #573F1B;
+  --action-text: #FBBF24;
+  --action-border: #B7812A;
+
+  /* --- Status: Matches / Success --- */
+  --status-matches-bg: #102A1F;
+  --status-matches-text: #6EE7B7;
+  --status-matches-border: #34D399;
+  --status-matches-icon: #34D399;
+
+  /* --- Status: Looks like (dashed border + ochre-yellow, distinct from accent) --- */
+  --status-lookslike-bg: #2A2410;
+  --status-lookslike-text: #FEF08A;
+  --status-lookslike-border: #EAB308;
+  --status-lookslike-icon: #FDE047;
+
+  /* --- Status: Not recognized (dashed neutral slate-stone) --- */
+  --status-unrecognized-bg: #272320;
+  --status-unrecognized-text: #DDD8D2;
+  --status-unrecognized-border: #9E968E;
+  --status-unrecognized-icon: #C4BDB5;
+
+  /* --- Status: Warning (olive-brass + 3px left bar + triangle, distinct from accent) --- */
+  --status-warning-bg: #262512;
+  --status-warning-text: #EAE070;
+  --status-warning-border: #C9BC3B;
+  --status-warning-icon: #E0D352;
+
+  /* --- Status: Danger --- */
+  --status-danger-bg: #331616;
+  --status-danger-text: #FCA5A5;
+  --status-danger-border: #F87171;
+  --status-danger-icon: #F87171;
+
+  /* --- Status: Info --- */
+  --status-info-bg: #14243B;
+  --status-info-text: #93C5FD;
+  --status-info-border: #60A5FA;
+  --status-info-icon: #60A5FA;
+
+  /* --- Status: Neutral (solid warm stone) --- */
+  --status-neutral-bg: #292521;
+  --status-neutral-text: #D6D1CA;
+  --status-neutral-border: #968E86;
+  --status-neutral-icon: #B8B1A9;
+
+  /* --- Chart Palette (8-color qualitative, color-blind-safe, not accent shades) --- */
+  --chart-1: #5B9BF8;
+  --chart-2: #5EEAD4;
+  --chart-3: #F43F5E;
+  --chart-4: #7DD3FC;
+  --chart-5: #A78BFA;
+  --chart-6: #4ADE80;
+  --chart-7: #7E8EA3;
+  --chart-8: #BEF264;
+  --chart-gridline: #332E29;
+  --chart-axis: #968E86;
+
+  /* --- Matrix Heatmap Scale (cool sequential slate-blue) --- */
+  --chart-matrix-0: #26221E;
+  --chart-matrix-1: #1D2C3F;
+  --chart-matrix-2: #254368;
+  --chart-matrix-3: #5B9BF8;
+  --chart-matrix-4: #93C5FD;
+  --chart-matrix-on-strong: #161412;
+
+  /* --- Syntax Highlighting (Source view, WCAG AA on --bg-surface) --- */
+  --syntax-key: #93C5FD;
+  --syntax-string: #6EE7B7;
+  --syntax-number: #FBBF24;
+  --syntax-boolean: #C4B5FD;
+  --syntax-null: #A8A29B;
+  --syntax-punctuation: #C9C3BA;
+
+  /* --- Elevation --- */
+  --shadow-none: none;
+  --shadow-popover: 0 2px 8px rgba(0, 0, 0, 0.45);
+  --shadow-dialog: 0 8px 28px rgba(0, 0, 0, 0.6);
+  --scrim-opacity: 0.6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --bg-canvas: #161412;
+    --bg-surface: #1E1B18;
+    --bg-surface-subtle: #26221E;
+    --bg-surface-hover: #302B26;
+    --bg-surface-active: #3B352F;
+    --bg-scrim: #0C0A09;
+
+    --text-primary: #F5F2ED;
+    --text-secondary: #C9C3BA;
+    --text-muted: #A8A29B;
+    --text-disabled: #857E77;
+    --text-inverse: #1C1917;
+
+    --border-subtle: #332E29;
+    --border-default: #47403A;
+    --border-strong: #968E86;
+
+    --accent-fill: #F59E0B;
+    --accent-fill-hover: #FBBF24;
+    --accent-fill-active: #D97706;
+    --accent-on-fill: #161412;
+    --accent-text: #FBBF24;
+    --accent-text-hover: #FDE68A;
+    --accent-border: #F59E0B;
+    --accent-selection-bg: #3A2B14;
+    --focus-ring: #FBBF24;
+
+    --action-bg: #33271A;
+    --action-bg-hover: #453318;
+    --action-bg-active: #573F1B;
+    --action-text: #FBBF24;
+    --action-border: #B7812A;
+
+    --status-matches-bg: #102A1F;
+    --status-matches-text: #6EE7B7;
+    --status-matches-border: #34D399;
+    --status-matches-icon: #34D399;
+
+    --status-lookslike-bg: #2A2410;
+    --status-lookslike-text: #FEF08A;
+    --status-lookslike-border: #EAB308;
+    --status-lookslike-icon: #FDE047;
+
+    --status-unrecognized-bg: #272320;
+    --status-unrecognized-text: #DDD8D2;
+    --status-unrecognized-border: #9E968E;
+    --status-unrecognized-icon: #C4BDB5;
+
+    --status-warning-bg: #262512;
+    --status-warning-text: #EAE070;
+    --status-warning-border: #C9BC3B;
+    --status-warning-icon: #E0D352;
+
+    --status-danger-bg: #331616;
+    --status-danger-text: #FCA5A5;
+    --status-danger-border: #F87171;
+    --status-danger-icon: #F87171;
+
+    --status-info-bg: #14243B;
+    --status-info-text: #93C5FD;
+    --status-info-border: #60A5FA;
+    --status-info-icon: #60A5FA;
+
+    --status-neutral-bg: #292521;
+    --status-neutral-text: #D6D1CA;
+    --status-neutral-border: #968E86;
+    --status-neutral-icon: #B8B1A9;
+
+    --chart-1: #5B9BF8;
+    --chart-2: #5EEAD4;
+    --chart-3: #F43F5E;
+    --chart-4: #7DD3FC;
+    --chart-5: #A78BFA;
+    --chart-6: #4ADE80;
+    --chart-7: #7E8EA3;
+    --chart-8: #BEF264;
+    --chart-gridline: #332E29;
+    --chart-axis: #968E86;
+
+    --chart-matrix-0: #26221E;
+    --chart-matrix-1: #1D2C3F;
+    --chart-matrix-2: #254368;
+    --chart-matrix-3: #5B9BF8;
+    --chart-matrix-4: #93C5FD;
+    --chart-matrix-on-strong: #161412;
+
+    --syntax-key: #93C5FD;
+    --syntax-string: #6EE7B7;
+    --syntax-number: #FBBF24;
+    --syntax-boolean: #C4B5FD;
+    --syntax-null: #A8A29B;
+    --syntax-punctuation: #C9C3BA;
+
+    --shadow-none: none;
+    --shadow-popover: 0 2px 8px rgba(0, 0, 0, 0.45);
+    --shadow-dialog: 0 8px 28px rgba(0, 0, 0, 0.6);
+    --scrim-opacity: 0.6;
+  }
+}
+
+/* --- Scale, Typography, Spacing, Density, Layout, Focus, Motion --- */
+
+:root {
+  /* Single text-scale control (90% to 160% in 10% steps; default 100%) */
+  --text-scale: 1;
+
+  /* System font stacks (zero network font downloads) */
+  --font-sans: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", ui-monospace, "SFMono-Regular", Menlo, Monaco, monospace;
+
+  /* Type scale (all derived from --text-scale; base 1rem = 16px at OS 100%) */
+  --font-size-xs: calc(0.75rem * var(--text-scale));
+  --font-size-sm: calc(0.8125rem * var(--text-scale));
+  --font-size-base: calc(0.875rem * var(--text-scale));
+  --font-size-md: calc(1rem * var(--text-scale));
+  --font-size-lg: calc(1.125rem * var(--text-scale));
+  --font-size-xl: calc(1.375rem * var(--text-scale));
+  --font-size-2xl: calc(1.75rem * var(--text-scale));
+  --font-size-mono: calc(0.8125rem * var(--text-scale));
+
+  /* Line heights (unitless so they stay proportional at every scale) */
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.45;
+  --line-height-relaxed: 1.6;
+
+  /* Font weights */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* Spacing scale (4px grid at 100%, derived from --text-scale) */
+  --space-1: calc(0.25rem * var(--text-scale));
+  --space-2: calc(0.5rem * var(--text-scale));
+  --space-3: calc(0.75rem * var(--text-scale));
+  --space-4: calc(1rem * var(--text-scale));
+  --space-5: calc(1.25rem * var(--text-scale));
+  --space-6: calc(1.5rem * var(--text-scale));
+  --space-8: calc(2rem * var(--text-scale));
+
+  /* Medium-density row, control, and chrome heights (derived from --text-scale) */
+  --row-height-tree: calc(2rem * var(--text-scale));
+  --row-height-table: calc(2.25rem * var(--text-scale));
+  --row-height-table-header: calc(2.25rem * var(--text-scale));
+  --row-height-review: calc(2.5rem * var(--text-scale));
+  --control-height: calc(2rem * var(--text-scale));
+  --control-height-sm: calc(1.75rem * var(--text-scale));
+  --toolbar-height: calc(2.75rem * var(--text-scale));
+  --statusbar-height: calc(1.75rem * var(--text-scale));
+  --target-min: 24px;
+
+  /* Icon sizes (Phosphor Icons, derived from --text-scale) */
+  --icon-xs: calc(0.875rem * var(--text-scale));
+  --icon-sm: calc(1rem * var(--text-scale));
+  --icon-md: calc(1.125rem * var(--text-scale));
+  --icon-lg: calc(1.5rem * var(--text-scale));
+
+  /* Radii (crisp, restrained document-reader geometry) */
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
+  --radius-pill: 9999px;
+
+  /* Layout widths and text-size-derived collapse thresholds */
+  --pane-library-min: calc(15rem * var(--text-scale));
+  --pane-library-default: calc(17rem * var(--text-scale));
+  --pane-viewer-min: calc(32rem * var(--text-scale));
+  --pane-side-min: calc(17.5rem * var(--text-scale));
+  --pane-side-default: calc(20rem * var(--text-scale));
+  --measure-prose: 68ch;
+
+  /* Breakpoint thresholds (evaluated against viewport width by shell layout controller) */
+  --bp-collapse-side: calc(64.5rem * var(--text-scale));
+  --bp-collapse-library: calc(47rem * var(--text-scale));
+  --bp-stack: calc(38rem * var(--text-scale));
+  --dashboard-card-min: calc(17rem * var(--text-scale));
+  --tile-min: calc(11rem * var(--text-scale));
+
+  /* Focus ring */
+  --focus-width: 2px;
+  --focus-offset: 2px;
+
+  /* Motion (minimal, calm) */
+  --duration-instant: 0ms;
+  --duration-fast: 100ms;
+  --duration-normal: 150ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Z-index layers */
+  --z-sticky: 10;
+  --z-drawer: 20;
+  --z-popover: 30;
+  --z-dialog: 40;
+}
+
+/* Text-size presets via data attribute (avoids inline styles under style-src 'self') */
+:root[data-text-scale="90"]  { --text-scale: 0.9; }
+:root[data-text-scale="100"] { --text-scale: 1; }
+:root[data-text-scale="110"] { --text-scale: 1.1; }
+:root[data-text-scale="120"] { --text-scale: 1.2; }
+:root[data-text-scale="130"] { --text-scale: 1.3; }
+:root[data-text-scale="140"] { --text-scale: 1.4; }
+:root[data-text-scale="150"] { --text-scale: 1.5; }
+:root[data-text-scale="160"] { --text-scale: 1.6; }
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+  }
+}
+
+/* Windows High Contrast / Forced Colors */
+@media (forced-colors: active) {
+  :root,
+  :root[data-theme="light"],
+  :root[data-theme="dark"] {
+    --bg-canvas: Canvas;
+    --bg-surface: Canvas;
+    --bg-surface-subtle: Canvas;
+    --bg-surface-hover: Canvas;
+    --bg-surface-active: Highlight;
+    --bg-scrim: Canvas;
+
+    --text-primary: CanvasText;
+    --text-secondary: CanvasText;
+    --text-muted: CanvasText;
+    --text-disabled: GrayText;
+    --text-inverse: HighlightText;
+
+    --border-subtle: CanvasText;
+    --border-default: CanvasText;
+    --border-strong: CanvasText;
+
+    --accent-fill: ButtonFace;
+    --accent-fill-hover: Highlight;
+    --accent-fill-active: Highlight;
+    --accent-on-fill: ButtonText;
+    --accent-text: LinkText;
+    --accent-text-hover: LinkText;
+    --accent-border: Highlight;
+    --accent-selection-bg: Highlight;
+    --focus-ring: Highlight;
+
+    --action-bg: ButtonFace;
+    --action-bg-hover: ButtonFace;
+    --action-bg-active: ButtonFace;
+    --action-text: ButtonText;
+    --action-border: ButtonText;
+
+    --status-matches-bg: Canvas;
+    --status-matches-text: CanvasText;
+    --status-matches-border: CanvasText;
+    --status-matches-icon: CanvasText;
+
+    --status-lookslike-bg: Canvas;
+    --status-lookslike-text: CanvasText;
+    --status-lookslike-border: CanvasText;
+    --status-lookslike-icon: CanvasText;
+
+    --status-unrecognized-bg: Canvas;
+    --status-unrecognized-text: CanvasText;
+    --status-unrecognized-border: CanvasText;
+    --status-unrecognized-icon: CanvasText;
+
+    --status-warning-bg: Canvas;
+    --status-warning-text: CanvasText;
+    --status-warning-border: CanvasText;
+    --status-warning-icon: CanvasText;
+
+    --status-danger-bg: Canvas;
+    --status-danger-text: CanvasText;
+    --status-danger-border: CanvasText;
+    --status-danger-icon: CanvasText;
+
+    --status-info-bg: Canvas;
+    --status-info-text: CanvasText;
+    --status-info-border: CanvasText;
+    --status-info-icon: CanvasText;
+
+    --status-neutral-bg: Canvas;
+    --status-neutral-text: CanvasText;
+    --status-neutral-border: CanvasText;
+    --status-neutral-icon: CanvasText;
+
+    --chart-1: Highlight;
+    --chart-2: CanvasText;
+    --chart-3: LinkText;
+    --chart-4: ButtonText;
+    --chart-5: Highlight;
+    --chart-6: CanvasText;
+    --chart-7: LinkText;
+    --chart-8: ButtonText;
+    --chart-gridline: GrayText;
+    --chart-axis: CanvasText;
+
+    --chart-matrix-0: Canvas;
+    --chart-matrix-1: Canvas;
+    --chart-matrix-2: Canvas;
+    --chart-matrix-3: Highlight;
+    --chart-matrix-4: Highlight;
+    --chart-matrix-on-strong: HighlightText;
+
+    --syntax-key: LinkText;
+    --syntax-string: CanvasText;
+    --syntax-number: CanvasText;
+    --syntax-boolean: CanvasText;
+    --syntax-null: GrayText;
+    --syntax-punctuation: CanvasText;
+
+    --shadow-popover: none;
+    --shadow-dialog: none;
+  }
+}

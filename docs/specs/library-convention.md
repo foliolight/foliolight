@@ -49,7 +49,9 @@ Default document types and recognized folder names (case-insensitive, whitespace
 
 ASSUMPTION A-14: `SAP` is included in the default scaffold alongside the owner's example types.
 
-Folders under a CSP that match no rule are shown as **Unmapped** with their files still listed, so nothing is hidden.
+Folders under a CSP that match no rule are marked **Type not known**, with their files still listed, so nothing is hidden. `library verify` reports them as unmapped.
+
+A folder named `foliolight-views` holds the [views a provider ships with its package](schema-pack.md#5a-packs-that-come-with-a-package). It is marked **Provider's views**, and the files in it are attachments, not documents: they are not checked when a new system is reviewed, and have no versions.
 
 ## 4. Mapping rules
 
@@ -86,7 +88,7 @@ documentTypes:
     match:
       names: ["ConMon", "Monthly"]
 primaryFiles:
-  include: ["*.json", "*.xml", "*.yaml", "*.yml"]
+  include: ["*.json", "*.xml", "*.yaml", "*.yml"]   # when left out, also .csv, .tsv, .sarif, .xlsx, .xlsm, and .gz copies
   exclude: ["*-schema.json"]
 versioning:
   strategy: auto                                     # auto (default) | document-date | filename-pattern | mtime
@@ -102,6 +104,18 @@ versioning:
 - `regex`: matched against the normalized folder name. Rust `regex` syntax, which has guaranteed linear-time matching (no catastrophic backtracking). Maximum pattern length 512 characters.
 - The first matching rule in file order wins. `foliolight-cli library verify` reports folders matched by more than one rule as warnings.
 - Nested folders inside a document-type folder inherit its type. A file is listed under the nearest mapped ancestor.
+
+## 4A. Archives
+
+A `.zip` file opens like a folder. Its files have ordinary paths, such as `SSP/package.zip/inner/ssp.json`, so links between them, views chosen for the folder, and comparing files work as they do outside.
+
+- Nothing is extracted to disk. The file you open is expanded in memory, within the limits for a single file.
+- An archive is only read when someone opens it. Filtering the library looks in archives that were opened, not in the others.
+- The hash shown is the hash of the file, not of the archive. A hash list in the archive is used for the files beside it.
+- Files in an archive have no "Current" mark, and their dates are not shown.
+- Comments and view choices are not saved in an archive, because Foliolight never changes one. Files in it cannot be opened in another application. Extract the archive to do either.
+- An archive in an archive, a file protected with a password, and a file with an unsafe name are not opened. See T-09 in the [threat model](../security/threat-model.md).
+- Limits: 10,000 files in one archive.
 
 ## 5. Version and current-file rules
 
@@ -135,7 +149,7 @@ Version numbers or dates in file names, when providers use them consistently, ar
 
 ### Header reads stay cheap
 
-- Only the first 64 KB of each primary file is read, and only when the user expands that document-type folder. The initial library scan never opens files.
+- Only the first 64 KB of each primary file is read, and only when the user expands that document-type folder. The library scan itself never opens files. New systems are the exception, described in Section 6.
 - Results are cached in memory for the session, keyed by path, size, and modified time, so a folder is read once.
 - Cloud-only placeholders are skipped (Section 8) and fall back to file name or modified time.
 
@@ -148,13 +162,13 @@ Version numbers or dates in file names, when providers use them consistently, ar
 
 ## 6. Lazy scanning
 
-Listing never parses file contents.
+Listing never reads file contents. One thing does read them without the user opening a file: the check of a **new system**. The first time a system folder is seen, its files are read in the background to say which known format each one matches ([opening-files Section 3A](opening-files.md#3a-reviewing-a-new-systems-files)). It can be cancelled, runs once per system or new document-type folder, and skips cloud-only files.
 
 | Behavior | Detail |
 | --- | --- |
 | Initial scan | Enumerates CSP folders and their direct children only. Document-type folders are enumerated when expanded, or in a background pass for local disks. |
 | Metadata | Name, extension, size, last-modified time, and attributes from the directory enumeration itself. No per-file open. |
-| Format hint | From extension only during listing. Content sniffing (first 64 KB) happens only when the user selects a file. |
+| Format hint | From extension only during listing. Contents are looked at when the user opens a file, or in the check of a new system. |
 | Streaming | Results stream to the UI in batches of 200 entries so large folders render progressively. |
 | Limits | Default maximum depth below the library root: 8. Default maximum entries per folder before paging: 5,000. Both configurable. |
 | Excluded entries | Hidden and system files, `desktop.ini`, `Thumbs.db`, Office lock files (`~$*`), temporary files (`*.tmp`, `*.partial`, `*.crdownload`), and Foliolight sidecars. |
@@ -163,7 +177,7 @@ Listing never parses file contents.
 ## 7. Symlinks, junctions, and reparse points
 
 - Symbolic links, junctions, and other reparse points are **not followed** by default and are shown with an indicator and the reason.
-- A per-library setting `followLinks: within-root` allows following links whose canonical target remains inside the library root. Links pointing outside the root are never followed.
+- A per-library setting `followLinks: within-root` allows following links whose canonical target remains inside the library root. Links pointing outside the root are never followed. This is set in the app's settings only. A library is not trusted to turn it on, so `followLinks` in `foliolight-library.yaml` is ignored with a notice.
 - Loop protection: the scanner tracks visited volume and file IDs and stops on repeats.
 
 ## 8. OneDrive and cloud-only placeholders
@@ -171,7 +185,7 @@ Listing never parses file contents.
 Files that are cloud-only placeholders (Files On-Demand) have attributes such as `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS`. Reading them causes the sync client, not Foliolight, to download them.
 
 - They are listed with a "cloud-only" indicator.
-- Content sniffing is skipped for them.
+- Their contents are never read without asking, including in the check of a new system.
 - Opening one shows a notice: "This file is stored in the cloud. Opening it will cause your sync client to download it." The user confirms once per session.
 
 ## 9. Network shares (SMB)

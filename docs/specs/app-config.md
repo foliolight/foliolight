@@ -19,7 +19,7 @@ Resolved in this order; the first match wins:
 | 2 | Portable mode: a file named `foliolight.portable` next to the executable | `<exe folder>\data\` |
 | 3 | Per-user default | `%APPDATA%\Foliolight\` for config, packs, and schemas; `%LOCALAPPDATA%\Foliolight\` for the WebView2 user data folder |
 
-In portable mode, the WebView2 user data folder is redirected to `<exe folder>\data\webview\`, so nothing is written to the user profile. If the portable folder is not writable (for example, read-only media), Foliolight runs with in-memory settings and says so in the status bar.
+In portable mode, the WebView2 user data folder is redirected to `<exe folder>\data\webview\`, so nothing is written to the user profile. If the portable folder is not writable (for example, read-only media), Foliolight runs with in-memory settings and says so in the status bar. The Mac download has no portable mode: inside `Foliolight.app`, "next to the executable" is part of the app, which is not to be written to.
 
 Contents of the data directory:
 
@@ -27,9 +27,9 @@ Contents of the data directory:
 config.yaml           User settings
 trust.yaml            Pack trust store
 pins.yaml             Pinned "current" files per library
+updates.json          What the last update check found
 schemas/              User-created view schemas
 packs/                Installed schema packs
-logs/                 Only if logging is enabled (ASSUMPTION A-22)
 webview/              WebView2 user data (portable mode)
 ```
 
@@ -44,13 +44,15 @@ libraries:
     path: 'D:\Packages'
     rules: {}                  # optional mapping rules, same shape as foliolight-library.yaml
     useLibraryFile: true       # read foliolight-library.yaml at the root if present
-    followLinks: none          # none | within-root
+    followLinks: none          # none | within-root; only settable here, never by the library's own file
+    reviewed: []               # system folders, and folders in them, already reviewed; managed by the app
 updates:
   check: false                 # ASSUMPTION A-15: off until the user opts in
+  asked: false                 # the user has answered the question about it; managed by the app
   intervalHours: 24
   timeoutSeconds: 5
-  channel: stable              # stable | prerelease
-  downloadFolder: ""           # empty means ask each time
+  channel: stable              # stable | prerelease; does nothing yet, only stable is looked for
+  downloadFolder: ""           # empty means ask each time; does nothing yet
 network:
   proxy: system                # system | none | "http://proxy.example.com:8080"
 links:
@@ -66,14 +68,17 @@ limits:
 comments:
   author: ""                   # asked on first comment (ASSUMPTION A-09)
   storeExcerpts: true
+  noticed: []                  # libraries where the note about who can read comments was shown
 ui:
   theme: system                # system | light | dark
-  fontScale: 1.0
-  reduceMotion: system
-  density: comfortable         # comfortable | compact
+  textScale: 100               # percent, 90 to 160 in steps of 10; separate from Ctrl+Plus zoom
+  chartsAsTables: false         # show the numbers behind each chart instead of its bars
+  reduceMotion: system         # system | always
 packs:
   dropFolders: []
 schemaBindings:                # "Use this view for this folder" (see opening-files spec)
+  # match.exact: true limits a rule to files directly in match.folder. The app
+  # sets it on rules for file names and for the system folder.
   - match: { library: main, csp: "Aster Example Cloud", documentType: SSP }
     schema: builtin:oscal/ssp
   - match: { library: main, csp: "Cobalt Example Systems", documentType: VulnReports, fileGlob: "*-detail-*.json" }
@@ -91,12 +96,11 @@ export:
   defaultValues: as-shown      # as-shown | raw
   aboutFile: true              # CSV: also write <name>.about.txt
   startFolder: downloads       # downloads | last-used; the Save As dialog always appears
-logging:
-  enabled: false
-  level: info                  # info | debug
 ```
 
-Validation: `schemas/spec/config-v1.schema.json`. Invalid settings are reported and replaced with defaults for that key only; the app still starts.
+Invalid settings are reported and replaced with defaults for that key only; the app still starts. Only values that differ from the defaults are written, so the file stays short. The file is replaced in one step, so a crash cannot leave half of it.
+
+There is no logging in this version, so there is no logging setting (ASSUMPTION A-22 would have it off by default).
 
 ### Fixed security rules (not configurable)
 
@@ -119,6 +123,8 @@ An administrator may place `foliolight-policy.yaml` in either:
 - `%ProgramData%\Foliolight\foliolight-policy.yaml` (writable only by administrators on standard images), or
 - next to the executable (for portable deployments where the folder itself is admin-controlled).
 
+On a Mac there is no folder for a policy yet: beside the program is inside `Foliolight.app`, which is signed.
+
 ```yaml
 apiVersion: foliolight/policy/v1
 kind: Policy
@@ -132,8 +138,10 @@ locked:
 trust:
   preseedFile: trust.yaml            # relative to the policy file
   allowUserKeys: false               # users cannot add their own pack keys
-  allowUnsignedPacks: false
+  allowUnsignedPacks: false          # not even after a yes; if either cannot be read, it means false
 ```
+
+A key can also name a group, such as `links.launch`, with the settings to lock listed under it. Each one listed is locked. Policy applies in every mode, including a portable folder that cannot be written to.
 
 The Settings screen shows locked settings as read-only with "Managed by your organization."
 

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://example.com/schemas/change-notice-1.0.json",
+  "noticeId": "CN-7",
+  "plannedOn": "2026-11-20",
+  "summary": "Move the storage service to new hardware",
+  "reason": "The present hardware reaches the end of its support.",
+  "services": [
+    {"name": "Storage", "effect": "slower"},
+    {"name": "Search", "effect": "none"}
+  ]
+}

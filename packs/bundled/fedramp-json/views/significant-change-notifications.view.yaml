@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/significant-change-notifications
+  name: Significant Change Notification
+  version: 1.0.0
+  description: What is changing, why, and when.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - structure: significant-change-notifications
+display:
+  summary:
+    - { path: /changeType, label: Type of change }
+    - { path: /certificationPackageOverviewUri, label: Package overview, format: url }
+sections:
+  - id: change
+    label: Change
+    source: /
+    layout: fields
+    fields:
+      - { path: "changeType", label: "Type of change" }
+      - { path: "changeTypeExplanation", label: "Why it is this type" }
+      - { path: "changeDescription", label: "Description" }
+      - { path: "reason", label: "Reason" }
+      - { path: "customerImpact", label: "Effect on customers" }
+      - { path: "impactAnalysis", label: "Impact analysis" }
+      - { path: "impactedControls", label: "Controls affected", format: list }
+      - { path: "assessorName", label: "Assessor" }
+      - { path: "relatedVulnerability", label: "Related vulnerability" }
+  - id: plan
+    label: Plan and timeline
+    source: /planAndTimeline
+    layout: fields
+    fields:
+      - { path: "summary", label: "Summary" }
+      - { path: "plannedStart", label: "Planned start", format: date }
+      - { path: "plannedCompletion", label: "Planned completion", format: date }
+  - id: milestones
+    label: Milestones
+    source: /planAndTimeline/milestones/*
+    layout: cards
+    fields:
+      - { path: "milestoneDescription", label: "Milestone" }
+      - { path: "targetDate", label: "Target date", format: date }

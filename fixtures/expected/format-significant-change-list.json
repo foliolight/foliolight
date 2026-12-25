@@ -1,0 +1,29 @@
+{
+  "source": "formats/significant-change-list/valid.json",
+  "changes": {
+    "total": 12,
+    "fields": {
+      "type": {
+        "present": 12,
+        "missing": 0,
+        "byValue": {
+          "Adaptive": 8,
+          "Transformative": 4
+        }
+      },
+      "start": {
+        "present": 12,
+        "missing": 0,
+        "byValue": {
+          "2026-01": 3,
+          "2026-02": 3,
+          "2026-03": 3,
+          "2026-04": 3
+        }
+      }
+    }
+  },
+  "tiles": {
+    "Notifications": 12
+  }
+}

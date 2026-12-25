@@ -1,0 +1,110 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+# Observations and risks, shared by the two models that report them. BASE is
+# where the lists are.
+  - id: risks
+    label: Risks
+    source: BASE/risks/*
+    key: title
+    fields:
+      title: { path: title, label: Risk }
+      status: { path: status, label: Status }
+      deadline: { path: deadline, label: Deadline, type: datetime }
+      statement: { path: statement, label: Statement }
+  - id: observations
+    label: Observations
+    source: BASE/observations/*
+    key: title
+    fields:
+      title: { path: title, label: Observation }
+      methods: { path: "methods/*", label: Methods, type: distinct }
+      collected: { path: collected, label: Collected, type: datetime }
+      description: { path: description, label: Description }
+  - id: findings
+    label: Findings
+    source: BASE/findings/*
+    key: title
+    fields:
+      title: { path: title, label: Finding }
+      target: { path: target/target-id, label: About }
+      state: { path: target/status/state, label: State }
+      description: { path: description, label: Description }
+=====
+  - id: findings
+    label: Findings
+    sections:
+      - id: findings-table
+        label: Findings
+        layout: table
+        dataset: findings
+        emptyText: This file lists no findings.
+        columns:
+          - { field: title, width: wide }
+          - { field: target }
+          - { field: state, format: badge, width: narrow, badges: { satisfied: success, not-satisfied: danger } }
+          - { field: description, width: wide }
+        filters: [ { field: state } ]
+        detail:
+          fields:
+            - { path: title, label: Finding }
+            - { path: target/target-id, label: About, format: code }
+            - { path: target/status/state, label: State }
+            - { path: target/status/reason, label: Reason }
+            - { path: description, label: Description, format: markdown }
+            - { path: "related-observations/*/observation-uuid", label: Observations, format: uuid-link }
+            - { path: "related-risks/*/risk-uuid", label: Risks, format: uuid-link }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: uuid, label: UUID, format: code }
+  - id: risks
+    label: Risks
+    sections:
+      - id: risks-table
+        label: Risks
+        layout: table
+        dataset: risks
+        emptyText: This file lists no risks.
+        columns:
+          - { field: title, width: wide }
+          - { field: status, width: narrow }
+          - { field: deadline, format: date, width: narrow }
+          - { field: statement, width: wide }
+        filters: [ { field: status } ]
+        detail:
+          fields:
+            - { path: title, label: Risk }
+            - { path: status, label: Status }
+            - { path: deadline, label: Deadline, format: datetime }
+            - { path: description, label: Description, format: markdown }
+            - { path: statement, label: Statement, format: markdown }
+            - { path: "remediations/*/title", label: Responses }
+            - { path: "remediations/*/description", label: Response details, format: markdown }
+            - { path: "mitigating-factors/*/description", label: Mitigating factors, format: markdown }
+            - { path: "related-observations/*/observation-uuid", label: Observations, format: uuid-link }
+            - { path: uuid, label: UUID, format: code }
+  - id: observations
+    label: Observations
+    sections:
+      - id: observations-table
+        label: Observations
+        layout: table
+        dataset: observations
+        emptyText: This file lists no observations.
+        columns:
+          - { field: title }
+          - { field: methods, width: narrow }
+          - { field: collected, format: date, width: narrow }
+          - { field: description, width: wide }
+        filters: [ { field: methods } ]
+        detail:
+          fields:
+            - { path: title, label: Observation }
+            - { path: description, label: Description, format: markdown }
+            - { path: "methods/*", label: Methods }
+            - { path: "types/*", label: Types }
+            - { path: collected, label: Collected, format: datetime }
+            - { path: expires, label: Expires, format: datetime }
+            - { path: "subjects/*/subject-uuid", label: Subjects, format: uuid-link }
+            - { path: "relevant-evidence/*/description", label: Evidence, format: markdown }
+            - { path: "relevant-evidence/*/href", label: Evidence files, format: file-link }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: uuid, label: UUID, format: code }

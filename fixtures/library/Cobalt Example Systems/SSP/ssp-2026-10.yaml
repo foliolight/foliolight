@@ -1,0 +1,388 @@
+system-security-plan:
+  uuid: 729120b9-66c4-441a-9bc7-0114497ab7d1
+  metadata:
+    title: Cobalt Example Systems System Security Plan (2026.10)
+    version: "2026.10"
+    oscal-version: 1.1.2
+    props:
+      - name: example-system-tier
+        ns: https://example.net/ns/oscal-ext
+        value: moderate
+    roles:
+      - id: system-owner
+        title: System Owner
+      - id: security-lead
+        title: Information System Security Lead
+    parties:
+      - uuid: 9e50e8df-600a-434a-ae25-3aa74c84e0ce
+        type: organization
+        name: Cobalt Example Systems
+        email-addresses:
+          - avery.example-chen@example.net
+        telephone-numbers:
+          - type: office
+            number: 202-555-0100
+        links:
+          - href: https://example.net
+            rel: homepage
+    responsible-parties:
+      - role-id: system-owner
+        party-uuids:
+          - 9e50e8df-600a-434a-ae25-3aa74c84e0ce
+    last-modified: 2026-10-14T13:00:00Z
+    published: 2026-10-14T13:00:00Z
+  import-profile:
+    href: ../Other/profile-moderate.yaml
+  system-characteristics:
+    system-ids:
+      - identifier-type: https://example.net/ns/sys-id
+        id: SYS-COB-001
+    system-name: Cobalt Example Systems Core Platform
+    system-name-short: COBALT-CORE
+    description: "Synthetic cloud platform operated by Cobalt Example Systems for automated viewer testing.\n\nPrimary ingress documentation IP: `203.0.113.149`."
+    security-sensitivity-level: moderate
+    system-information:
+      information-types:
+        - uuid: a9afe512-2a92-4d30-9446-fa6403c240f9
+          title: Synthetic Operational Telemetry
+          description: Non-sensitive synthetic records generated for viewer tests.
+          confidentiality-impact:
+            base: fips-199-moderate
+          integrity-impact:
+            base: fips-199-moderate
+          availability-impact:
+            base: fips-199-low
+    security-impact-level:
+      security-objective-confidentiality: fips-199-moderate
+      security-objective-integrity: fips-199-moderate
+      security-objective-availability: fips-199-low
+    status:
+      state: operational
+    authorization-boundary:
+      description: All compute and storage services within the Cobalt Example Systems synthetic enclave.
+      diagrams:
+        - uuid: 1d38e5c6-790e-47f0-a195-a6a50aaeb72a
+          description: System authorization boundary diagram
+          links:
+            - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+              rel: diagram
+          caption: Cobalt Example Systems Authorization Boundary
+  system-implementation:
+    users:
+      - uuid: db57aba2-c55f-45cf-b0bf-dd151d1b4a16
+        title: Platform Administrator
+        role-ids:
+          - security-lead
+        authorized-privileges:
+          - title: Configuration Management
+            functions-performed:
+              - Review baselines
+              - Approve changes
+    components:
+      - uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+        type: this-system
+        title: Cobalt Example Systems Application Plane
+        description: Primary workload services and management API.
+        status:
+          state: operational
+        responsible-roles:
+          - role-id: system-owner
+            party-uuids:
+              - 9e50e8df-600a-434a-ae25-3aa74c84e0ce
+  control-implementation:
+    description: Control implementation statements for Cobalt Example Systems (2026.10).
+    implemented-requirements:
+      - uuid: df3e7c3f-7d65-4ddc-89a6-83f08c77747d
+        control-id: ac-1
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Access Control Policy and Procedures
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: ac-1_smt.a
+            uuid: d2f64c4b-29be-4e03-8937-9c20ac36df63
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 72f1b753-a18b-4912-91d2-86fb8d8aade5
+                description: "Written access control policies are reviewed every 365 days by the security team.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: e5ecf940-7913-4500-9c83-de47d0cfa02a
+        control-id: ac-2
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Account Management
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: ac-2_smt.a
+            uuid: 33b0d41c-8765-424a-a09d-8e0dae7f089a
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 241dfc93-ea0e-43bf-89df-d5fdd7dfffb7
+                description: "Accounts are provisioned through automated identity federation with monthly privileged access reviews and 15-minute idle session timeouts.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: e9a9b47f-534a-4ee9-a477-db3826247720
+        control-id: ac-3
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Access Enforcement
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: ac-3_smt.a
+            uuid: 85a35272-78ef-4bcc-a472-90b1707ed7e4
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 19b01355-b646-45bf-a1dc-d2f796c4f326
+                description: "Role-based authorization policies enforce least privilege across every service endpoint.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: 320d6b45-6359-4480-93b3-1b9abaa0af32
+        control-id: au-2
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Event Logging
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: au-2_smt.a
+            uuid: 8ab5b0d8-f882-4d90-9716-0742b2b2e002
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: c106cf6b-0293-400f-8d3f-4c64fd62b151
+                description: "Authentication, authorization, and administrative changes emit structured audit events.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: 44baff9c-f931-4a34-b131-ab955c09ee38
+        control-id: au-6
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Audit Record Review
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: au-6_smt.a
+            uuid: 345b957b-e2a7-46b3-a65d-39dd4695a99d
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 9b1c624a-2031-46a0-9251-e49dab7b73a9
+                description: "Automated alerts correlate anomalous audit patterns and create incident tickets.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: 8b4ae13d-00d3-4adf-a92d-ed61aedd290a
+        control-id: cm-2
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Baseline Configuration
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: cm-2_smt.a
+            uuid: 6b9ac5ea-a7db-4726-a5b0-9db7b1fa063d
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 81e9960f-1ede-4af7-acaa-e15410e8988b
+                description: "Immutable infrastructure templates maintain versioned system baselines.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: 059a51da-81ab-4ed5-93ed-b24bb2691b77
+        control-id: cm-6
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Configuration Settings
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: cm-6_smt.a
+            uuid: 3314000e-0fe8-43fd-b91c-7d424f73c72e
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 36ad689e-66aa-4052-bfab-559b21c85549
+                description: "Hardening benchmarks are continuously verified and enforced across all nodes.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: 8f61d01a-03ad-451c-aba3-90fabc5a3aca
+        control-id: ia-2
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Identification and Authentication
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: ia-2_smt.a
+            uuid: dc315607-8d66-4669-8198-7e00a0414d3a
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 07f8eda5-8a9a-4a74-a8d0-e1953210ff7d
+                description: "Phishing-resistant multi-factor authentication is mandatory for all privileged access.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: dfff9af9-e93a-46ae-8da9-e573512c3ab1
+        control-id: ir-4
+        props:
+          - name: implementation-status
+            value: partial
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Incident Handling
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: ir-4_smt.a
+            uuid: 6d4fc0e4-de7d-400b-93f0-6ded53a0a3f3
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 9e2c11ca-61a2-4787-8812-fc85a3a77253
+                description: "Runbooks cover detection, containment, eradication, and post-incident review.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: partial
+      - uuid: 4ebb0ad9-cf00-4354-9277-e9348eb33924
+        control-id: ra-5
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Vulnerability Monitoring and Scanning
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: ra-5_smt.a
+            uuid: 509c7a94-315d-4f6d-a435-9b9c4dd0d865
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 4b735061-18d4-4fc5-94ff-ee45e024c6c5
+                description: "Container images and hosts are scanned continuously for known vulnerabilities.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: 1e0b1429-a230-456f-bbfb-95a328d3a424
+        control-id: sc-7
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Boundary Protection
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: sc-7_smt.a
+            uuid: c222c73f-b21e-4b43-bb81-5811ca48f597
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 7fbba4ec-ad28-4e55-973e-5bd996533abe
+                description: "Ingress and egress traffic passes through inspected gateway subnets with deny-by-default rules.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: 2d38ffa1-fc2d-48eb-a728-73f82fcc8361
+        control-id: sc-8
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Transmission Confidentiality
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: sc-8_smt.a
+            uuid: 784c50b6-4374-4a67-b476-9d40142e0dbe
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: 7fcb3182-8cd6-4382-86c0-014a401b0580
+                description: "All external and internal service connections require TLS 1.3 with managed certificates.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented
+      - uuid: f7b949fa-c696-4a01-8ac6-20befc2ca483
+        control-id: si-2
+        props:
+          - name: implementation-status
+            value: alternative
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: Flaw Remediation
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: si-2_smt.a
+            uuid: 1ee2e769-f80f-43ae-8474-dfe696698595
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: ceda38ab-cb20-48f8-9246-6a9d1df7c723
+                description: "Compensating runtime controls mitigate vulnerabilities pending scheduled patch windows.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: alternative
+      - uuid: 91a57df2-34dc-4057-bc22-10298e671c3f
+        control-id: si-4
+        props:
+          - name: implementation-status
+            value: implemented
+          - name: control-title
+            ns: https://example.net/ns/oscal-ext
+            value: System Monitoring
+        links:
+          - href: "#78d9dadd-5773-43fe-84b4-3c6075956f19"
+            rel: reference
+            text: Boundary diagram
+        statements:
+          - statement-id: si-4_smt.a
+            uuid: 24e339b9-f326-4bd7-89a6-c962bd6fe066
+            by-components:
+              - component-uuid: 94a5b52a-9666-47ab-bb65-864552fbfb1f
+                uuid: c54ffa1f-7738-4168-836d-f92531fafe38
+                description: "Continuous telemetry monitors endpoints, containers, and ingress traffic.\n\n- Verified by automated checks.\n- Reviewed in 2026.10."
+                implementation-status:
+                  state: implemented

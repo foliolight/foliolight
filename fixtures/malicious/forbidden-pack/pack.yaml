@@ -1,0 +1,5 @@
+apiVersion: foliolight/pack/v1
+id: example.hostile-pack
+version: 0.0.1
+views:
+  - ../outside-view.yaml

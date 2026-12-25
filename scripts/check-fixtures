@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+"""Scan fixtures for disallowed emails, IPs, domains, and phone numbers.
+
+Allowed data per docs/testing/test-strategy.md:
+  - Domains & emails: example.com, example.org, example.net (and subdomains)
+  - IPv4: 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 (RFC 5737)
+  - IPv6: 2001:db8::/32 (RFC 3849)
+  - Phone numbers: NANP reserved fictional range xxx-555-0100 through xxx-555-0199
+  - Schema/namespace identifiers only:
+      fedramp.gov/schemas, csrc.nist.gov/ns/oscal, cyclonedx.org/schema/bom,
+      w3.org, json-schema.org
+
+Exits 0 if clean, 1 if any disallowed item is found (printing file:line).
+"""
+
+from __future__ import annotations
+
+import ipaddress
+import re
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+ALLOWED_DOMAINS = ("example.com", "example.org", "example.net")
+
+ALLOWED_IPV4_NETS = (
+    ipaddress.ip_network("192.0.2.0/24"),
+    ipaddress.ip_network("198.51.100.0/24"),
+    ipaddress.ip_network("203.0.113.0/24"),
+)
+ALLOWED_IPV6_NETS = (ipaddress.ip_network("2001:db8::/32"),)
+
+# Allowed schema and namespace URI prefixes (identifiers only).
+ALLOWED_URI_PREFIXES = (
+    "https://fedramp.gov/schemas/",
+    "https://www.fedramp.gov/schemas/",
+    "http://csrc.nist.gov/ns/oscal/",
+    "https://csrc.nist.gov/ns/oscal/",
+    "http://cyclonedx.org/schema/bom/",
+    "http://www.w3.org/",
+    "https://www.w3.org/",
+    "https://json-schema.org/",
+    "http://json-schema.org/",
+)
+
+BINARY_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".pdf", ".docx", ".zip", ".gz", ".pyc"}
+
+EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)\b")
+URL_RE = re.compile(r"""(?:https?|ftp|smb|file)://([^\s"'<>\\,);]+)""", re.IGNORECASE)
+# Match raw \\host\share and JSON-escaped \\\\host\\share, excluding drive/relative paths like C:\\ or ..\\
+UNC_RE = re.compile(
+    r"""(?<![A-Za-z0-9_.:\\])(?:\\\\\\\\([A-Za-z0-9][A-Za-z0-9.-]*)\\\\|\\\\([A-Za-z0-9][A-Za-z0-9.-]*)\\)[^\s"'<>]+"""
+)
+
+# Standalone hostnames using common public/internal TLDs (avoids matching filenames like foo.json).
+DOMAIN_TLD_RE = re.compile(
+    r"""(?<![A-Za-z0-9@._/-])([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:"""
+    r"""com|org|net|gov|mil|edu|io|co|us|uk|de|fr|jp|ca|au|cloud|app|dev|info|biz|ai|local|internal|corp"""
+    r"""))(?![A-Za-z0-9-])""",
+    re.IGNORECASE,
+)
+
+IPV4_RE = re.compile(r"(?<![0-9.])(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(?![0-9.])")
+IPV6_RE = re.compile(
+    r"(?<![0-9A-Fa-f:])([0-9A-Fa-f]{0,4}:[0-9A-Fa-f]{0,4}:[0-9A-Fa-f:]+)(?![0-9A-Fa-f:])"
+)
+
+# North American / international-style 10-digit phone numbers.
+PHONE_RE = re.compile(
+    r"(?<![0-9A-Za-z-])(?:\+?1[-. ]?)?(?:\(([2-9]\d{2})\)|([2-9]\d{2}))[-. ](\d{3})[-. ](\d{4})(?![0-9A-Za-z-])"
+)
+
+
+def _is_allowed_domain(host: str) -> bool:
+    h = host.lower().rstrip(".")
+    return any(h == d or h.endswith("." + d) for d in ALLOWED_DOMAINS)
+
+
+def _is_allowed_uri(uri: str) -> bool:
+    lower = uri.lower()
+    if any(lower.startswith(prefix) for prefix in ALLOWED_URI_PREFIXES):
+        return True
+    # Extract host from scheme://host[:port]/path
+    rest = uri.split("://", 1)[1]
+    if rest.startswith("/") and lower.startswith("file://"):
+        # Local file path such as file:///etc/passwd or file:///C:/Windows/win.ini (no remote host)
+        # Check for UNC-style file:////host/share
+        if rest.startswith("//"):
+            host = rest[2:].split("/", 1)[0]
+            return _is_allowed_domain(host)
+        return True
+    host = rest.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+    if "@" in host:
+        host = host.rsplit("@", 1)[1]
+    if ":" in host and not host.startswith("["):
+        host = host.split(":", 1)[0]
+    return _is_allowed_domain(host)
+
+
+def _strip_allowed_identifiers(line: str) -> str:
+    """Remove explicitly allowed schema/namespace URIs before scanning standalone domains."""
+    out = line
+    for m in reversed(list(URL_RE.finditer(line))):
+        full = m.group(0)
+        if any(full.lower().startswith(p) for p in ALLOWED_URI_PREFIXES):
+            out = out[: m.start()] + " " + out[m.end() :]
+    return out
+
+
+def scan_line(rel: str, lineno: int, line: str) -> list[str]:
+    issues: list[str] = []
+
+    # 1. Emails
+    for m in EMAIL_RE.finditer(line):
+        domain = m.group(1)
+        if not _is_allowed_domain(domain):
+            issues.append(f"{rel}:{lineno}: disallowed email: {m.group(0)}")
+
+    # 2. URLs
+    for m in URL_RE.finditer(line):
+        full = m.group(0)
+        if not _is_allowed_uri(full):
+            issues.append(f"{rel}:{lineno}: disallowed URL/domain: {full}")
+
+    # 3. UNC hosts
+    for m in UNC_RE.finditer(line):
+        host = m.group(1) or m.group(2)
+        if not _is_allowed_domain(host):
+            issues.append(f"{rel}:{lineno}: disallowed UNC host: {m.group(0)}")
+
+    # 4. Standalone domains (excluding already-allowed schema/namespace identifier URIs)
+    cleaned = _strip_allowed_identifiers(line)
+    # Also remove URLs already checked above so we do not double-report or confuse paths.
+    cleaned = URL_RE.sub(" ", cleaned)
+    cleaned = EMAIL_RE.sub(" ", cleaned)
+    for m in DOMAIN_TLD_RE.finditer(cleaned):
+        host = m.group(1)
+        if not _is_allowed_domain(host):
+            issues.append(f"{rel}:{lineno}: disallowed domain: {host}")
+
+    # 5. IPv4 addresses
+    for m in IPV4_RE.finditer(line):
+        cand = m.group(1)
+        try:
+            addr = ipaddress.IPv4Address(cand)
+        except ValueError:
+            continue
+        if not any(addr in net for net in ALLOWED_IPV4_NETS):
+            issues.append(f"{rel}:{lineno}: disallowed IPv4 address: {cand}")
+
+    # 6. IPv6 addresses
+    for m in IPV6_RE.finditer(line):
+        cand = m.group(1)
+        if "::" not in cand and cand.count(":") < 3:
+            continue
+        try:
+            addr = ipaddress.IPv6Address(cand)
+        except ValueError:
+            continue
+        if not any(addr in net for net in ALLOWED_IPV6_NETS):
+            issues.append(f"{rel}:{lineno}: disallowed IPv6 address: {cand}")
+
+    # 7. Phone numbers (only 555-0100..555-0199 NANP fictional numbers allowed)
+    for m in PHONE_RE.finditer(line):
+        exchange = m.group(3)
+        subscriber = m.group(4)
+        if not (exchange == "555" and subscriber.startswith("01")):
+            issues.append(f"{rel}:{lineno}: disallowed phone number: {m.group(0)}")
+
+    return issues
+
+
+def scan_root(root: Path, base: Path) -> tuple[int, list[str]]:
+    scanned = 0
+    issues: list[str] = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        parts = path.relative_to(root).parts
+        if "generator" in parts or "__pycache__" in parts:
+            continue
+        if path.suffix.lower() in BINARY_EXTENSIONS:
+            continue
+        scanned += 1
+        rel = path.relative_to(base).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            issues.extend(scan_line(rel, lineno, line))
+    return scanned, issues
+
+
+def main(argv: list[str]) -> int:
+    target = Path(argv[1]).resolve() if len(argv) > 1 else (REPO_ROOT / "fixtures")
+    if not target.exists():
+        print(f"error: path does not exist: {target}", file=sys.stderr)
+        return 2
+    base = REPO_ROOT if str(target).startswith(str(REPO_ROOT)) else target
+    scanned, issues = scan_root(target, base)
+    if issues:
+        for issue in issues:
+            print(issue, file=sys.stderr)
+        print(
+            f"check-fixtures: FAILED ({len(issues)} issue(s) across {scanned} files)",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"check-fixtures: OK ({scanned} files scanned, 0 issues)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

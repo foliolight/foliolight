@@ -1,0 +1,301 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+# Written by tools/make-oscal-views.py. Do not edit by hand.
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: builtin:oscal/poam-xml
+  name: OSCAL Plan of Action and Milestones (XML)
+  version: 1.0.0
+  description: Open items, and the risks, observations and findings behind them.
+  license: Apache-2.0
+match:
+  formats: [xml]
+  all:
+    - oscal: { model: plan-of-action-and-milestones, versions: ">=1.0.0, <2.0.0" }
+display:
+  title: /plan-of-action-and-milestones/metadata/title
+  summary:
+    - { path: "/plan-of-action-and-milestones/import-ssp/@href", label: System security plan, format: file-link }
+    - { path: "/plan-of-action-and-milestones/metadata/version", label: Version }
+    - { path: "/plan-of-action-and-milestones/metadata/last-modified", label: Last changed, format: datetime }
+datasets:
+  - id: items
+    label: Items
+    source: "/plan-of-action-and-milestones/poam-item"
+    key: title
+    fields:
+      title: { path: "title", label: Item }
+      item: { path: "prop[@name=poam-id]/@value", label: Item ID }
+      control: { path: "prop[@name=control-id]/@value", label: Control }
+      status: { path: "prop[@name=status]/@value", label: Status property }
+      risks: { path: "associated-risk", label: Risks, type: count }
+      description: { path: "description", label: Description }
+  - id: risks
+    label: Risks
+    source: "/plan-of-action-and-milestones/risk"
+    key: title
+    fields:
+      title: { path: "title", label: Risk }
+      status: { path: "status", label: Status }
+      deadline: { path: "deadline", label: Deadline, type: datetime }
+      statement: { path: "statement", label: Statement }
+  - id: observations
+    label: Observations
+    source: "/plan-of-action-and-milestones/observation"
+    key: title
+    fields:
+      title: { path: "title", label: Observation }
+      methods: { path: "method", label: Methods, type: distinct }
+      collected: { path: "collected", label: Collected, type: datetime }
+      description: { path: "description", label: Description }
+  - id: findings
+    label: Findings
+    source: "/plan-of-action-and-milestones/finding"
+    key: title
+    fields:
+      title: { path: "title", label: Finding }
+      target: { path: "target/@target-id", label: About }
+      state: { path: "target/status/@state", label: State }
+      description: { path: "description", label: Description }
+  - id: resources
+    label: Attachments
+    source: "/plan-of-action-and-milestones/back-matter/resource"
+    key: title
+    fields:
+      title: { path: "title", label: Title }
+      embedded: { path: "base64/@filename", label: Embedded file }
+      links: { path: "rlink", label: Linked files, type: count }
+      description: { path: "description", label: Description }
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: items-summary
+        label: Items
+        layout: dashboard
+        dataset: items
+        columns: 3
+        widgets:
+          - { type: tile, label: Items }
+          - { type: bar, label: Status property, note: A property some tools add to each item., groupBy: status, span: 2 }
+      - id: risks-summary
+        label: Risks
+        layout: dashboard
+        dataset: risks
+        columns: 3
+        widgets:
+          - { type: tile, label: Risks }
+          - { type: bar, label: Risk status, note: As stated in the file., groupBy: status, span: 2 }
+  - id: items
+    label: Items
+    sections:
+      - id: items-table
+        label: Items
+        layout: table
+        dataset: items
+        emptyText: This file lists no items.
+        columns:
+          - { field: item, width: narrow }
+          - { field: title, width: wide }
+          - { field: control, format: control-id, width: narrow }
+          - { field: status, width: narrow }
+          - { field: risks, format: number, width: narrow }
+          - { field: description, width: wide }
+        filters: [ { field: status }, { field: control } ]
+        detail:
+          fields:
+            - { path: "title", label: Item }
+            - { path: "prop[@name=poam-id]/@value", label: Item ID }
+            - { path: "prop[@name=control-id]/@value", label: Control, format: control-id }
+            - { path: "prop[@name=status]/@value", label: Status property }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "related-finding/@finding-uuid", label: Findings, format: uuid-link }
+            - { path: "associated-risk/@risk-uuid", label: Risks, format: uuid-link }
+            - { path: "related-observation/@observation-uuid", label: Observations, format: uuid-link }
+            - { path: "link/@href", label: Links, format: file-link }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: findings
+    label: Findings
+    sections:
+      - id: findings-table
+        label: Findings
+        layout: table
+        dataset: findings
+        emptyText: This file lists no findings.
+        columns:
+          - { field: title, width: wide }
+          - { field: target }
+          - { field: state, format: badge, width: narrow, badges: { satisfied: success, not-satisfied: danger } }
+          - { field: description, width: wide }
+        filters: [ { field: state } ]
+        detail:
+          fields:
+            - { path: "title", label: Finding }
+            - { path: "target/@target-id", label: About, format: code }
+            - { path: "target/status/@state", label: State }
+            - { path: "target/status/@reason", label: Reason }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "related-observation/@observation-uuid", label: Observations, format: uuid-link }
+            - { path: "associated-risk/@risk-uuid", label: Risks, format: uuid-link }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: risks
+    label: Risks
+    sections:
+      - id: risks-table
+        label: Risks
+        layout: table
+        dataset: risks
+        emptyText: This file lists no risks.
+        columns:
+          - { field: title, width: wide }
+          - { field: status, width: narrow }
+          - { field: deadline, format: date, width: narrow }
+          - { field: statement, width: wide }
+        filters: [ { field: status } ]
+        detail:
+          fields:
+            - { path: "title", label: Risk }
+            - { path: "status", label: Status }
+            - { path: "deadline", label: Deadline, format: datetime }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "statement", label: Statement, format: markdown }
+            - { path: "response/title", label: Responses }
+            - { path: "response/description", label: Response details, format: markdown }
+            - { path: "mitigating-factor/description", label: Mitigating factors, format: markdown }
+            - { path: "related-observation/@observation-uuid", label: Observations, format: uuid-link }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: observations
+    label: Observations
+    sections:
+      - id: observations-table
+        label: Observations
+        layout: table
+        dataset: observations
+        emptyText: This file lists no observations.
+        columns:
+          - { field: title }
+          - { field: methods, width: narrow }
+          - { field: collected, format: date, width: narrow }
+          - { field: description, width: wide }
+        filters: [ { field: methods } ]
+        detail:
+          fields:
+            - { path: "title", label: Observation }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "method", label: Methods }
+            - { path: "type", label: Types }
+            - { path: "collected", label: Collected, format: datetime }
+            - { path: "expires", label: Expires, format: datetime }
+            - { path: "subject/@subject-uuid", label: Subjects, format: uuid-link }
+            - { path: "relevant-evidence/description", label: Evidence, format: markdown }
+            - { path: "relevant-evidence/@href", label: Evidence files, format: file-link }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: people
+    label: People
+    sections:
+      - id: responsible
+        label: Responsible parties
+        source: "/plan-of-action-and-milestones/metadata/responsible-party"
+        layout: cards
+        emptyText: This file names no responsible parties.
+        fields:
+          - { path: "@role-id", label: Role, format: uuid-link }
+          - { path: "party-uuid", label: Party, format: uuid-link }
+      - id: parties
+        label: Parties
+        source: "/plan-of-action-and-milestones/metadata/party"
+        layout: cards
+        emptyText: This file names no parties.
+        fields:
+          - { path: "name", label: Name }
+          - { path: "@type", label: Type }
+          - { path: "email-address", label: Email }
+          - { path: "telephone-number", label: Phone }
+          - { path: "link/@href", label: Links, format: file-link }
+      - id: roles
+        label: Roles
+        source: "/plan-of-action-and-milestones/metadata/role"
+        layout: cards
+        collapsed: true
+        emptyText: This file names no roles.
+        fields:
+          - { path: "title", label: Role }
+          - { path: "@id", label: ID, format: code }
+          - { path: "description", label: Description, format: markdown }
+  - id: resources
+    label: Attachments
+    sections:
+      - id: resources-table
+        label: Attachments
+        layout: table
+        dataset: resources
+        emptyText: This file has no attachments.
+        columns:
+          - { field: title, width: wide }
+          - { field: embedded, label: Embedded file }
+          - { field: links, label: Linked files, format: number, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: "title", label: Title }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "base64", label: Embedded file, format: image }
+            - { path: "rlink/@href", label: Linked files, format: file-link }
+            - { path: "document-id", label: Document IDs }
+            - { path: "citation/text", label: Citation, format: markdown }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: document
+    label: About this file
+    sections:
+      - id: about
+        label: About this file
+        source: "/plan-of-action-and-milestones/metadata"
+        layout: fields
+        fields:
+          - { path: "title", label: Title }
+          - { path: "version", label: Version }
+          - { path: "oscal-version", label: OSCAL version }
+          - { path: "last-modified", label: Last changed, format: datetime }
+          - { path: "published", label: Published, format: datetime }
+          - { path: "document-id", label: Document IDs }
+          - { path: "remarks", label: Remarks, format: markdown }
+      - id: properties
+        label: Properties
+        source: "/plan-of-action-and-milestones/metadata/prop"
+        layout: cards
+        emptyText: This file states no properties of its own.
+        fields:
+          - { path: "@name", label: Name }
+          - { path: "@value", label: Value }
+          - { path: "@ns", label: Defined by, format: url }
+      - id: revisions
+        label: Revisions
+        source: "/plan-of-action-and-milestones/metadata/revision"
+        layout: cards
+        emptyText: This file lists no earlier revisions.
+        fields:
+          - { path: "version", label: Version }
+          - { path: "title", label: Title }
+          - { path: "last-modified", label: Changed, format: datetime }
+          - { path: "remarks", label: Remarks, format: markdown }
+fit:
+  required:
+    - { path: /plan-of-action-and-milestones/metadata }
+    - { path: /plan-of-action-and-milestones/poam-item }
+  expected: []
+links:
+  crossDocument:
+    - id: control-in-ssp
+      label: Open in the system security plan
+      field: "prop[@name=control-id]/@value"
+      target: { documentType: SSP, version: current, idKind: oscal-control-id }

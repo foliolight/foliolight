@@ -1,0 +1,14 @@
+The files this identifier covers are unmodified copies of JSON schemas that
+FedRAMP publishes for industry use.
+
+Source:  https://github.com/FedRAMP/schemas
+Also at: https://www.fedramp.gov/schemas/
+
+As of the retrieval date recorded in PROVENANCE.yaml, the source repository
+declares no license and the website states no terms. This text is therefore a
+record of origin, not a license grant. The Foliolight project does not claim
+copyright in these files and does not license them. If the publisher states a
+license, it will be recorded here and followed.
+
+Foliolight is not affiliated with or endorsed by FedRAMP, GSA, or any
+government agency.

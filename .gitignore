@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+.DS_Store
+/target/
+node_modules/
+/app/dist/
+/app/dist-bridge/
+/app/src-tauri/gen/
+/fixtures/generated/
+test-results/
+playwright-report/
+__pycache__/
+/fuzz/artifacts/
+/fuzz/corpus/
+/fuzz/coverage/
+/fuzz/target/

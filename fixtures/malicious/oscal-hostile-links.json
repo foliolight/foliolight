@@ -1,0 +1,87 @@
+{
+  "system-security-plan": {
+    "uuid": "44444444-4444-4444-8444-444444444444",
+    "metadata": {
+      "title": "Hostile Launcher Links Fixture",
+      "last-modified": "2026-10-01T00:00:00Z",
+      "version": "1.0",
+      "oscal-version": "1.1.2"
+    },
+    "back-matter": {
+      "resources": [
+        {
+          "uuid": "44444444-4444-4444-8444-000000000001",
+          "title": "Blocked link 1",
+          "rlinks": [
+            {
+              "href": "..\\..\\..\\Windows\\System32\\calc.exe"
+            }
+          ]
+        },
+        {
+          "uuid": "44444444-4444-4444-8444-000000000002",
+          "title": "Blocked link 2",
+          "rlinks": [
+            {
+              "href": "\\\\attacker.example.com\\share\\x.pdf"
+            }
+          ]
+        },
+        {
+          "uuid": "44444444-4444-4444-8444-000000000003",
+          "title": "Blocked link 3",
+          "rlinks": [
+            {
+              "href": "file://attacker.example.com/x"
+            }
+          ]
+        },
+        {
+          "uuid": "44444444-4444-4444-8444-000000000004",
+          "title": "Blocked link 4",
+          "rlinks": [
+            {
+              "href": "C:\\Windows\\notepad.exe"
+            }
+          ]
+        },
+        {
+          "uuid": "44444444-4444-4444-8444-000000000005",
+          "title": "Blocked link 5",
+          "rlinks": [
+            {
+              "href": "CON"
+            }
+          ]
+        },
+        {
+          "uuid": "44444444-4444-4444-8444-000000000006",
+          "title": "Blocked link 6",
+          "rlinks": [
+            {
+              "href": "file.txt:secret"
+            }
+          ]
+        },
+        {
+          "uuid": "44444444-4444-4444-8444-000000000007",
+          "title": "Blocked link 7",
+          "rlinks": [
+            {
+              "href": "report.pdf."
+            }
+          ]
+        },
+        {
+          "uuid": "44444444-4444-4444-8444-000000000008",
+          "title": "Blocked link 8",
+          "rlinks": [
+            {
+              "href": "report.pdf.exe"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

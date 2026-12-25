@@ -1,0 +1,5 @@
+version: 1
+base: &b "repeated"
+comments:
+  - id: c1
+    body: *b

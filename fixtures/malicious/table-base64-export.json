@@ -1,0 +1,14 @@
+{
+  "rows": [
+    {
+      "id": "ROW-1",
+      "diagram": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEUlEQVR42mP4Oo8bjhiI4wAAr7IZ4fo+NnsAAAAASUVORK5CYII=",
+      "attachment": {
+        "filename": "evidence.bin",
+        "media-type": "application/octet-stream",
+        "base64": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEUlEQVR42mP4Oo8bjhiI4wAAr7IZ4fo+NnsAAAAASUVORK5CYII="
+      },
+      "notes": "Plain note cell"
+    }
+  ]
+}

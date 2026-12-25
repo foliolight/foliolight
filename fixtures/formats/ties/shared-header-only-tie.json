@@ -1,0 +1,7 @@
+{
+  "certificationPackageOverviewUri": "https://example.com/packages/aster/certification-package-overview.json",
+  "reportPeriod": {
+    "from": "2026-09-01T00:00:00Z",
+    "to": "2026-09-30T23:59:59Z"
+  }
+}

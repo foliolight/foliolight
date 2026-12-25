@@ -1,0 +1,324 @@
+{
+  "plan-of-action-and-milestones": {
+    "uuid": "bd15f2e5-67be-42d4-a4b9-fab8156ac9fc",
+    "metadata": {
+      "title": "Aster Example Cloud Plan of Action and Milestones (2026.10)",
+      "version": "2026.10",
+      "oscal-version": "1.1.2",
+      "props": [
+        {
+          "name": "example-system-tier",
+          "ns": "https://example.com/ns/oscal-ext",
+          "value": "moderate"
+        }
+      ],
+      "roles": [
+        {
+          "id": "system-owner",
+          "title": "System Owner"
+        },
+        {
+          "id": "security-lead",
+          "title": "Information System Security Lead"
+        }
+      ],
+      "parties": [
+        {
+          "uuid": "68de2955-d949-477f-8296-e69c2b65c193",
+          "type": "organization",
+          "name": "Aster Example Cloud",
+          "email-addresses": [
+            "avery.example-chen@example.com"
+          ],
+          "telephone-numbers": [
+            {
+              "type": "office",
+              "number": "202-555-0100"
+            }
+          ],
+          "links": [
+            {
+              "href": "https://example.com",
+              "rel": "homepage"
+            }
+          ]
+        }
+      ],
+      "responsible-parties": [
+        {
+          "role-id": "system-owner",
+          "party-uuids": [
+            "68de2955-d949-477f-8296-e69c2b65c193"
+          ]
+        }
+      ],
+      "last-modified": "2026-10-15T16:00:00Z",
+      "published": "2026-10-15T16:00:00Z"
+    },
+    "import-ssp": {
+      "href": "../SSP/ssp-2026-10.json"
+    },
+    "poam-items": [
+      {
+        "uuid": "52b74f53-b577-45c2-b09b-9388b41095c4",
+        "title": "POAM-001: Automate stale account disablement checks",
+        "description": "Tracking remediation for control AC-2 (open).",
+        "props": [
+          {
+            "name": "poam-id",
+            "value": "POAM-001"
+          },
+          {
+            "name": "control-id",
+            "value": "ac-2"
+          },
+          {
+            "name": "status",
+            "value": "open"
+          }
+        ],
+        "links": [
+          {
+            "href": "../SSP/ssp-2026-10.json#ac-2",
+            "rel": "related",
+            "text": "Control AC-2"
+          }
+        ]
+      },
+      {
+        "uuid": "bc9ad8c8-33cf-4f08-b2d1-6751c70048b4",
+        "title": "POAM-002: Expand log correlation rule set for API gateways",
+        "description": "Tracking remediation for control AU-6 (open).",
+        "props": [
+          {
+            "name": "poam-id",
+            "value": "POAM-002"
+          },
+          {
+            "name": "control-id",
+            "value": "au-6"
+          },
+          {
+            "name": "status",
+            "value": "open"
+          }
+        ],
+        "links": [
+          {
+            "href": "../SSP/ssp-2026-10.json#au-6",
+            "rel": "related",
+            "text": "Control AU-6"
+          }
+        ]
+      },
+      {
+        "uuid": "fa6aa8f4-8779-4bf8-8e29-64b5e1b29893",
+        "title": "POAM-003: Enforce baseline CIS checks on batch workers",
+        "description": "Tracking remediation for control CM-6 (open).",
+        "props": [
+          {
+            "name": "poam-id",
+            "value": "POAM-003"
+          },
+          {
+            "name": "control-id",
+            "value": "cm-6"
+          },
+          {
+            "name": "status",
+            "value": "open"
+          }
+        ],
+        "links": [
+          {
+            "href": "../SSP/ssp-2026-10.json#cm-6",
+            "rel": "related",
+            "text": "Control CM-6"
+          }
+        ]
+      },
+      {
+        "uuid": "716f8a7a-b9b4-4281-b91f-a828d132fc80",
+        "title": "POAM-004: Migrate legacy service token rotation to short-lived keys",
+        "description": "Tracking remediation for control IA-2 (open).",
+        "props": [
+          {
+            "name": "poam-id",
+            "value": "POAM-004"
+          },
+          {
+            "name": "control-id",
+            "value": "ia-2"
+          },
+          {
+            "name": "status",
+            "value": "open"
+          }
+        ],
+        "links": [
+          {
+            "href": "../SSP/ssp-2026-10.json#ia-2",
+            "rel": "related",
+            "text": "Control IA-2"
+          }
+        ]
+      },
+      {
+        "uuid": "9600f14b-76c0-4c14-9526-16bf42aece00",
+        "title": "POAM-005: Conduct tabletop exercise for regional failover",
+        "description": "Tracking remediation for control IR-4 (open).",
+        "props": [
+          {
+            "name": "poam-id",
+            "value": "POAM-005"
+          },
+          {
+            "name": "control-id",
+            "value": "ir-4"
+          },
+          {
+            "name": "status",
+            "value": "open"
+          }
+        ],
+        "links": [
+          {
+            "href": "../SSP/ssp-2026-10.json#ir-4",
+            "rel": "related",
+            "text": "Control IR-4"
+          }
+        ]
+      },
+      {
+        "uuid": "3b942d8a-6cac-4569-aaf1-763907653e3b",
+        "title": "POAM-006: Upgrade container base images to patched runtime",
+        "description": "Tracking remediation for control RA-5 (open).",
+        "props": [
+          {
+            "name": "poam-id",
+            "value": "POAM-006"
+          },
+          {
+            "name": "control-id",
+            "value": "ra-5"
+          },
+          {
+            "name": "status",
+            "value": "open"
+          }
+        ],
+        "links": [
+          {
+            "href": "../SSP/ssp-2026-10.json#ra-5",
+            "rel": "related",
+            "text": "Control RA-5"
+          }
+        ]
+      },
+      {
+        "uuid": "1747a4f4-2d07-4276-8803-cc37bb43949c",
+        "title": "POAM-007: Tighten egress allowlist on reporting subnet",
+        "description": "Tracking remediation for control SC-7 (open).",
+        "props": [
+          {
+            "name": "poam-id",
+            "value": "POAM-007"
+          },
+          {
+            "name": "control-id",
+            "value": "sc-7"
+          },
+          {
+            "name": "status",
+            "value": "open"
+          }
+        ],
+        "links": [
+          {
+            "href": "../SSP/ssp-2026-10.json#sc-7",
+            "rel": "related",
+            "text": "Control SC-7"
+          }
+        ]
+      },
+      {
+        "uuid": "2e81ba49-f8d6-478f-81db-2a74e05d0457",
+        "title": "POAM-008: Disable deprecated cipher suites on internal proxy",
+        "description": "Tracking remediation for control SC-8 (closed).",
+        "props": [
+          {
+            "name": "poam-id",
+            "value": "POAM-008"
+          },
+          {
+            "name": "control-id",
+            "value": "sc-8"
+          },
+          {
+            "name": "status",
+            "value": "closed"
+          }
+        ],
+        "links": [
+          {
+            "href": "../SSP/ssp-2026-10.json#sc-8",
+            "rel": "related",
+            "text": "Control SC-8"
+          }
+        ]
+      },
+      {
+        "uuid": "3799e11f-e02c-4af7-96e8-0a845db554d1",
+        "title": "POAM-009: Reduce median patch deployment window for worker nodes",
+        "description": "Tracking remediation for control SI-2 (open).",
+        "props": [
+          {
+            "name": "poam-id",
+            "value": "POAM-009"
+          },
+          {
+            "name": "control-id",
+            "value": "si-2"
+          },
+          {
+            "name": "status",
+            "value": "open"
+          }
+        ],
+        "links": [
+          {
+            "href": "../SSP/ssp-2026-10.json#si-2",
+            "rel": "related",
+            "text": "Control SI-2"
+          }
+        ]
+      },
+      {
+        "uuid": "5b422af7-eb50-4963-84f3-69aad49e5f0e",
+        "title": "POAM-010: Remediate unmapped control reference (missing control test)",
+        "description": "Tracking remediation for control ZZ-99 (open).",
+        "props": [
+          {
+            "name": "poam-id",
+            "value": "POAM-010"
+          },
+          {
+            "name": "control-id",
+            "value": "zz-99"
+          },
+          {
+            "name": "status",
+            "value": "open"
+          }
+        ],
+        "links": [
+          {
+            "href": "../SSP/ssp-2026-10.json#zz-99",
+            "rel": "related",
+            "text": "Control ZZ-99"
+          }
+        ]
+      }
+    ]
+  }
+}

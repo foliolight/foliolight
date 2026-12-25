@@ -1,0 +1,308 @@
+{
+  "source": "formats/historical-ver-activity/valid.json",
+  "format": "historical-ver-activity",
+  "totalActiveRecords": 50,
+  "totalAcceptedRecords": 20,
+  "totalRecords": 70,
+  "activeFields": {
+    "currentRating": {
+      "present": 45,
+      "missing": 5,
+      "byValue": {
+        "0": 7,
+        "1": 9,
+        "2": 9,
+        "3": 3,
+        "4": 7,
+        "5": 10
+      }
+    },
+    "isInternetReachable": {
+      "present": 45,
+      "missing": 5,
+      "byValue": {
+        "false": 21,
+        "true": 24
+      }
+    },
+    "isLikelyExploitable": {
+      "present": 45,
+      "missing": 5,
+      "byValue": {
+        "false": 25,
+        "true": 20
+      }
+    },
+    "exposureClass": {
+      "present": 41,
+      "missing": 9,
+      "byValue": {
+        "IRV+LEV": 15,
+        "IRV+NLEV": 6,
+        "NIRV+LEV": 4,
+        "NIRV+NLEV": 16
+      }
+    },
+    "overdue": {
+      "present": 43,
+      "missing": 7,
+      "byValue": {
+        "false": 35,
+        "true": 8
+      }
+    },
+    "finalDisposition": {
+      "present": 26,
+      "missing": 24,
+      "byValue": {
+        "False Positive": 6,
+        "Fully Mitigated": 7,
+        "Partially Mitigated": 7,
+        "Remediated": 6
+      }
+    },
+    "detectionSource": {
+      "present": 50,
+      "missing": 0,
+      "byValue": {
+        "Bug Bounty": 8,
+        "Container Image Scanner": 9,
+        "Dependency Audit": 8,
+        "Dynamic Application Scanner": 8,
+        "Host Vulnerability Scanner": 9,
+        "Penetration Test": 8
+      }
+    },
+    "detectedMonth": {
+      "present": 50,
+      "missing": 0,
+      "byValue": {
+        "2026-07": 6,
+        "2026-08": 15,
+        "2026-09": 20,
+        "2026-10": 9
+      }
+    },
+    "evaluationCompletedAt": {
+      "present": 41,
+      "missing": 9,
+      "byValue": {
+        "present": 41
+      }
+    },
+    "projectedNextReduction": {
+      "present": 16,
+      "missing": 34,
+      "byValue": {
+        "present": 16
+      }
+    },
+    "supplementaryRiskInformation": {
+      "present": 17,
+      "missing": 33,
+      "byValue": {
+        "present": 17
+      }
+    }
+  },
+  "acceptedFields": {
+    "currentRating": {
+      "present": 19,
+      "missing": 1,
+      "byValue": {
+        "0": 1,
+        "1": 3,
+        "2": 1,
+        "3": 4,
+        "4": 3,
+        "5": 7
+      }
+    },
+    "isInternetReachable": {
+      "present": 18,
+      "missing": 2,
+      "byValue": {
+        "false": 8,
+        "true": 10
+      }
+    },
+    "isLikelyExploitable": {
+      "present": 18,
+      "missing": 2,
+      "byValue": {
+        "false": 10,
+        "true": 8
+      }
+    },
+    "exposureClass": {
+      "present": 17,
+      "missing": 3,
+      "byValue": {
+        "IRV+LEV": 8,
+        "IRV+NLEV": 1,
+        "NIRV+NLEV": 8
+      }
+    },
+    "overdue": {
+      "present": 17,
+      "missing": 3,
+      "byValue": {
+        "false": 14,
+        "true": 3
+      }
+    },
+    "finalDisposition": {
+      "present": 8,
+      "missing": 12,
+      "byValue": {
+        "False Positive": 2,
+        "Fully Mitigated": 2,
+        "Partially Mitigated": 2,
+        "Remediated": 2
+      }
+    },
+    "detectionSource": {
+      "present": 20,
+      "missing": 0,
+      "byValue": {
+        "Bug Bounty": 4,
+        "Container Image Scanner": 3,
+        "Dependency Audit": 3,
+        "Dynamic Application Scanner": 3,
+        "Host Vulnerability Scanner": 3,
+        "Penetration Test": 4
+      }
+    },
+    "detectedMonth": {
+      "present": 20,
+      "missing": 0,
+      "byValue": {
+        "2026-07": 5,
+        "2026-08": 11,
+        "2026-09": 4
+      }
+    },
+    "evaluationCompletedAt": {
+      "present": 17,
+      "missing": 3,
+      "byValue": {
+        "present": 17
+      }
+    },
+    "projectedNextReduction": {
+      "present": 8,
+      "missing": 12,
+      "byValue": {
+        "present": 8
+      }
+    },
+    "supplementaryRiskInformation": {
+      "present": 6,
+      "missing": 14,
+      "byValue": {
+        "present": 6
+      }
+    }
+  },
+  "fields": {
+    "currentRating": {
+      "present": 64,
+      "missing": 6,
+      "byValue": {
+        "0": 8,
+        "1": 12,
+        "2": 10,
+        "3": 7,
+        "4": 10,
+        "5": 17
+      }
+    },
+    "isInternetReachable": {
+      "present": 63,
+      "missing": 7,
+      "byValue": {
+        "false": 29,
+        "true": 34
+      }
+    },
+    "isLikelyExploitable": {
+      "present": 63,
+      "missing": 7,
+      "byValue": {
+        "false": 35,
+        "true": 28
+      }
+    },
+    "exposureClass": {
+      "present": 58,
+      "missing": 12,
+      "byValue": {
+        "IRV+LEV": 23,
+        "IRV+NLEV": 7,
+        "NIRV+LEV": 4,
+        "NIRV+NLEV": 24
+      }
+    },
+    "overdue": {
+      "present": 60,
+      "missing": 10,
+      "byValue": {
+        "false": 49,
+        "true": 11
+      }
+    },
+    "finalDisposition": {
+      "present": 34,
+      "missing": 36,
+      "byValue": {
+        "False Positive": 8,
+        "Fully Mitigated": 9,
+        "Partially Mitigated": 9,
+        "Remediated": 8
+      }
+    },
+    "detectionSource": {
+      "present": 70,
+      "missing": 0,
+      "byValue": {
+        "Bug Bounty": 12,
+        "Container Image Scanner": 12,
+        "Dependency Audit": 11,
+        "Dynamic Application Scanner": 11,
+        "Host Vulnerability Scanner": 12,
+        "Penetration Test": 12
+      }
+    },
+    "detectedMonth": {
+      "present": 70,
+      "missing": 0,
+      "byValue": {
+        "2026-07": 11,
+        "2026-08": 26,
+        "2026-09": 24,
+        "2026-10": 9
+      }
+    },
+    "evaluationCompletedAt": {
+      "present": 58,
+      "missing": 12,
+      "byValue": {
+        "present": 58
+      }
+    },
+    "projectedNextReduction": {
+      "present": 24,
+      "missing": 46,
+      "byValue": {
+        "present": 24
+      }
+    },
+    "supplementaryRiskInformation": {
+      "present": 23,
+      "missing": 47,
+      "byValue": {
+        "present": 23
+      }
+    }
+  }
+}

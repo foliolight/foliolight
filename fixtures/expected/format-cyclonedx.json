@@ -1,0 +1,64 @@
+{
+  "source": "formats/cyclonedx/valid.json",
+  "components": {
+    "total": 36,
+    "fields": {
+      "type": {
+        "present": 36,
+        "missing": 0,
+        "byValue": {
+          "application": 3,
+          "library": 33
+        }
+      },
+      "scope": {
+        "present": 36,
+        "missing": 0,
+        "byValue": {
+          "optional": 8,
+          "required": 28
+        }
+      },
+      "license": {
+        "present": 23,
+        "missing": 13,
+        "byValue": {
+          "Apache-2.0": 6,
+          "BSD-3-Clause": 8,
+          "MIT": 2,
+          "MPL-2.0": 7
+        }
+      }
+    }
+  },
+  "vulnerabilities": {
+    "total": 14,
+    "fields": {
+      "severity": {
+        "present": 14,
+        "missing": 0,
+        "byValue": {
+          "critical": 6,
+          "high": 2,
+          "low": 1,
+          "medium": 5
+        }
+      },
+      "state": {
+        "present": 14,
+        "missing": 0,
+        "byValue": {
+          "exploitable": 5,
+          "in_triage": 4,
+          "not_affected": 2,
+          "resolved": 3
+        }
+      }
+    }
+  },
+  "tiles": {
+    "Components": 36,
+    "No license stated": 4,
+    "Vulnerabilities": 14
+  }
+}

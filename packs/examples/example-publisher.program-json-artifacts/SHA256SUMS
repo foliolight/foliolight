@@ -1,0 +1,5 @@
+86fa8f3e4db910e366abd32e71eef9927694f45805c1ffb971eecfeb159e592c  docs/README.md
+e47b9c7f8ecd1d776784cb9506b5e8f7d50b5aa5c094b97da28908e75c7529f9  docs/sample-notice.json
+0ea356b89d4ebeb55c6dcb3ab8a250b2a824d1aa10b3d065f34b372385d495d7  pack.yaml
+2676597ff12ae11d90dbbf9ce09bbf35a5644372a3e0eb2e5f113ccc2fa220da  schemas/change-notice.view.yaml
+9bae0510508fdeb941fa2013989e0af209ac17a02e312c395c5a0d6923edff71  structure/change-notice-1.0.schema.json

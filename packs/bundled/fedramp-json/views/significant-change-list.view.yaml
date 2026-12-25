@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/significant-change-list
+  name: Significant Change Notifications (list)
+  version: 1.0.0
+  description: Several notifications in one file, each with what is changing, why, and when.
+  license: Apache-2.0
+# The published schema describes one notification. This is for files that hold
+# a list of them, each with the fields of that schema.
+match:
+  formats: [json, yaml]
+  all:
+    - rootKey: notifications
+    - exists: "/notifications/*/changeType"
+    - exists: "/notifications/*/changeDescription"
+datasets:
+  - id: changes
+    label: Changes
+    source: "/notifications/*"
+    key: description
+    fields:
+      description: { path: changeDescription, label: Description }
+      type: { path: changeType, label: Type of change }
+      start: { path: planAndTimeline/plannedStart, label: Planned start, type: date }
+      completion: { path: planAndTimeline/plannedCompletion, label: Planned completion, type: date }
+      controls: { path: "impactedControls/*", label: Controls affected, type: distinct }
+      assessor: { path: assessorName, label: Assessor }
+sections:
+  - id: summary
+    label: Changes
+    layout: dashboard
+    dataset: changes
+    columns: 3
+    widgets:
+      - { type: tile, label: Notifications }
+      - { type: bar, label: Type of change, note: As stated in the file., groupBy: type }
+      - { type: timeline, label: Planned start, dateField: start, bucket: month }
+  - id: changes-table
+    label: Notifications
+    layout: table
+    dataset: changes
+    emptyText: This file lists no notifications.
+    columns:
+      - { field: description, width: wide }
+      - { field: type, width: narrow }
+      - { field: start, format: date, width: narrow }
+      - { field: completion, format: date, width: narrow }
+      - { field: controls }
+    filters:
+      - { field: type }
+    detail:
+      fields:
+        - { path: changeDescription, label: Description }
+        - { path: changeType, label: Type of change }
+        - { path: changeTypeExplanation, label: Why it is this type }
+        - { path: reason, label: Reason }
+        - { path: customerImpact, label: Effect on customers }
+        - { path: impactAnalysis, label: Impact analysis }
+        - { path: "impactedControls/*", label: Controls affected, format: list }
+        - { path: planAndTimeline/summary, label: Plan, format: markdown }
+        - { path: planAndTimeline/plannedStart, label: Planned start, format: date }
+        - { path: planAndTimeline/plannedCompletion, label: Planned completion, format: date }
+        - { path: "planAndTimeline/milestones/*", label: Milestones }
+        - { path: assessorName, label: Assessor }
+        - { path: relatedVulnerability, label: Related vulnerability }
+        - { path: certificationPackageOverviewUri, label: Package overview, format: url }
+fit:
+  required:
+    - { path: /notifications, kind: array }
+  expected: []
+  newFields:
+    watch: "/notifications/*"

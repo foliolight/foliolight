@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/advisor-information
+  name: Advisor Information
+  version: 1.0.0
+  description: An advisory service, its contact and what it offers.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - structure: advisor-information
+display:
+  title: /advisorName
+sections:
+  - id: advisor
+    label: Advisor
+    source: /
+    layout: fields
+    fields:
+      - { path: "advisorName", label: "Name" }
+      - { path: "serviceDescription", label: "Description" }
+      - { path: "a2laId", label: "A2LA ID" }
+      - { path: "logo", label: "Logo", format: url }
+  - id: contact
+    label: Contact
+    source: /contactInformation
+    layout: fields
+    fields:
+      - { path: "pointOfContactName", label: "Name" }
+      - { path: "jobTitle", label: "Job title" }
+      - { path: "email", label: "Email" }
+      - { path: "phone", label: "Phone" }
+      - { path: "companyWebsite", label: "Website", format: url }
+  - id: services
+    label: Services offered
+    source: /servicesOffered/*
+    layout: cards
+    fields:
+      - { path: "serviceName", label: "Service" }
+      - { path: "serviceDescription", label: "Description" }

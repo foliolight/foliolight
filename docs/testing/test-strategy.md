@@ -15,7 +15,7 @@ Status: Draft v0.1.
 | --- | --- | --- |
 | Unit | `cargo test` | Parsers, FPath, detection, mapping rules, version strategies, anchors, fingerprints, launcher validation, config and policy precedence |
 | Property-based | `proptest` | Parser round trips, FPath evaluation invariants, canonicalization stability, path validation (generated hostile paths) |
-| Fuzzing | `cargo-fuzz` (libFuzzer) | One target per parser, FPath parser, schema and pack validators, sidecar loader. Short runs on every pull request, longer nightly runs; corpus committed. OSS-Fuzz application after 1.0 if accepted. |
+| Fuzzing | `cargo-fuzz` (libFuzzer), run with `scripts/fuzz` | One target per parser, and for FPath, views, packs, comments, archives, and links and dates. The targets in `fuzz/src/lib.rs` also check agreement: JSON with a second reader, pages before and after indexing, and a drafted view with the file it came from. Started from the fixtures. Every finding becomes an ordinary test. OSS-Fuzz application after 1.0 if eligible |
 | CLI golden tests | Snapshot tests on `--json` output | Every command and exit code |
 | UI component | Vitest and Testing Library, with axe-core | Components and states, including empty, loading, error, read-only |
 | End-to-end | WebdriverIO with `tauri-driver` on Windows | Core user journeys on the built app |
@@ -68,10 +68,9 @@ Each CSP includes all six OSCAL model families where it makes sense (SSP, SAP, S
 
 ### Example schema packs
 
-- `packs/examples/example-publisher.oscal-ssp-compact`: signed with a test key.
 - `packs/examples/example-publisher.vuln-report-dashboard`: dashboard pages for the synthetic vulnerability reports.
 - `packs/examples/example-publisher.program-json-artifacts`: views matched by `$schema` for non-OSCAL program JSON artifacts, with a copy of the published schema for the structure check.
-- A tampered copy (one byte changed), an unsigned copy, and a copy containing a forbidden file type, used for negative tests.
+- Signed, tampered (one byte changed), unsigned and forbidden-file-type copies are made inside the tests, with keys that exist only while they run. No signed pack and no key is committed.
 
 ## 4. Hostile-input corpus
 
@@ -105,11 +104,11 @@ Committed under `fixtures/malicious/`, each with an expected outcome (reject wit
 | CSV input with 100,000 columns, a 50 MB single cell, unbalanced quotes, mixed delimiters, NUL bytes | Rejected or flagged per limits with a clear message; no hang |
 | Export file name suggestions from source names containing `<>:"/\|?*`, control characters, trailing dots, `CON`, `aux.json`, and 300-character names | Valid Windows names, under the length limits, readable document type and page kept |
 | XLSX export of the same values | Written as text cells; no formulas in the output package (checked by unzipping and scanning the sheet XML) |
-| Table rows with base64 images and attachments, exported | Cells read `[image omitted]` or `[attachment omitted: name]`; no base64 in the output |
+| Table rows with base64 images and attachments, exported | Cells read `[image omitted]` or `[attachment omitted]`; no base64 in the output |
 | Structure-check schema with remote and `file:` `$ref` values | Not followed; check reported as partial; no network or file access |
 | Cross-document link identifiers containing `..\`, UNC paths, or another CSP's name | Treated as plain identifiers; no path built from them; nothing outside the CSP opened |
 | Pasted hash with extra text, wrong length, or MD5 length | Clear "doesn't look like a hash" or "too weak" message; never a false Match |
-| Archive cases (Phase 7): zip bomb, nested zip, `..` entries, absolute paths, huge entry counts | Rejected per limits |
+| Archives: zip bomb, nested zip, `..` entries, absolute paths, huge or false entry counts | Unsafe entries left out and counted, nested archives not opened, the rest refused per limits |
 
 ## 5. Key user journeys (end-to-end)
 

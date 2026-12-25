@@ -1,0 +1,93 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+model: component-definition
+name: Component Definition
+description: Reusable components and the controls they help meet.
+summary:
+fit:
+datasets:
+  - id: components
+    label: Components
+    source: /ROOT/components/*
+    key: title
+    fields:
+      title: { path: title, label: Component }
+      type: { path: type, label: Type }
+      controls: { path: "control-implementations/*/implemented-requirements/*", label: Controls, type: count }
+      description: { path: description, label: Description }
+  - id: requirements
+    label: Controls
+    source: /ROOT/components/*/control-implementations/*/implemented-requirements/*
+    key: control
+    fields:
+      control: { path: control-id, label: Control }
+      family: { path: control-id, label: Family, type: family }
+      description: { path: description, label: Implementation }
+pages:
+  - id: components
+    label: Components
+    sections:
+      - id: summary
+        label: Summary
+        layout: dashboard
+        dataset: components
+        columns: 3
+        widgets:
+          - { type: tile, label: Components }
+          - { type: bar, label: Type, groupBy: type, span: 2 }
+      - id: components-table
+        label: Components
+        layout: table
+        dataset: components
+        emptyText: This file lists no components.
+        columns:
+          - { field: title }
+          - { field: type, width: narrow }
+          - { field: controls, format: number, width: narrow }
+          - { field: description, width: wide }
+        filters: [ { field: type } ]
+        detail:
+          fields:
+            - { path: title, label: Component }
+            - { path: type, label: Type }
+            - { path: description, label: Description, format: markdown }
+            - { path: purpose, label: Purpose, format: markdown }
+            - { path: "control-implementations/*/source", label: Controls come from, format: file-link }
+            - { path: "control-implementations/*/implemented-requirements/*/control-id", label: Controls, format: control-id }
+            - { path: "responsible-roles/*/role-id", label: Responsible roles, format: uuid-link }
+            - { path: "links/*/href", label: Links, format: file-link }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: uuid, label: UUID, format: code }
+  - id: requirements
+    label: Controls
+    sections:
+      - id: requirements-table
+        label: Controls
+        layout: table
+        dataset: requirements
+        emptyText: This file links no controls to its components.
+        columns:
+          - { field: control, format: control-id, width: narrow }
+          - { field: description, width: wide }
+        defaultSort: { field: control }
+        groupBy: family
+        filters: [ { field: family } ]
+        detail:
+          fields:
+            - { path: control-id, label: Control, format: control-id }
+            - { path: description, label: Implementation, format: markdown }
+            - { path: "statements/*/description", label: Statements, format: markdown }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: uuid, label: UUID, format: code }
+  - id: capabilities
+    label: Capabilities
+    sections:
+      - id: capabilities-list
+        label: Capabilities
+        source: /ROOT/capabilities/*
+        layout: cards
+        emptyText: This file lists no capabilities.
+        fields:
+          - { path: name, label: Capability }
+          - { path: description, label: Description, format: markdown }
+          - { path: "incorporates-components/*/component-uuid", label: Components, format: uuid-link }

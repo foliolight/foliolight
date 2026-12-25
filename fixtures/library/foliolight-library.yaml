@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/library/v1
+kind: Library
+metadata:
+  name: Foliolight Synthetic Sample Library
+cspFolders:
+  depth: 1
+  exclude: ["_archive", "Templates"]
+documentTypes:
+  - type: SSP
+    match:
+      names: ["01 - System Security Plan", "SSP", "System Security Plan"]
+  - type: SAP
+    match:
+      glob: ["Assessment/*/Plan", "SAP"]
+  - type: SAR
+    match:
+      glob: ["Assessment/*/Results", "SAR"]
+  - type: POAM
+    match:
+      regex: "^(poa&?m|poa and m|plan of action).*$"
+  - type: VulnReports
+    label: Vulnerability Reports
+    match:
+      names: ["VulnReports", "Vulnerability Reports"]
+  - type: Other
+    match:
+      names: ["Other", "Misc", "Supporting"]
+primaryFiles:
+  include: ["*.json", "*.xml", "*.yaml", "*.yml", "*.csv"]
+  exclude: ["*-schema.json"]
+versioning:
+  strategy: auto
+  compare: date
+  fallback: mtime

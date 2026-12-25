@@ -2,6 +2,8 @@
 
 Status: Draft v0.1. Responds to [issue #6](https://github.com/foliolight/foliolight/issues/6) and owner direction of 2026-11-20.
 
+Built so far: matching and suggestions, views saved for a folder, the fit check and its notices, and the structure check. **Review files** (3A) and the ways into the view builder are built too.
+
 ## 1. Goals
 
 - A reviewer who does not know what a schema or a machine-readable format is can still open any file and get to a useful screen.
@@ -27,7 +29,7 @@ flowchart TD
   Bound -->|No| Suggest{"Does an installed view match?"}
   Suggest -->|"One or more"| Offer["Suggest the best match"]
   Offer -->|"Reviewer accepts"| ShowView
-  Offer -->|"Reviewer declines or skips"| Builder["Open the view builder with a draft"]
+  Offer -->|"Reviewer declines or skips"| Builder["Outline, with a quiet offer to build a view"]
   Suggest -->|None| Builder
   ShowView --> Structure["Structure check runs in the background"]
   Diff --> Structure
@@ -39,7 +41,7 @@ At every point, **Outline** and **Source** remain one click away, so the reviewe
 
 When a file is opened in a document-type folder that has no view yet:
 
-1. **Match.** Compare the file against every installed view (built-in, packs, the user's own) using each view's `match` rules: format, OSCAL model and version, `$schema` value, root key, and the paths the view requires. Matching reads only what detection already read (the first 64 KB) plus the top of the structural index, so it takes milliseconds.
+1. **Match.** Compare the file against every installed view (built-in, packs, the user's own) using each view's `match` rules: format, OSCAL model and version, `$schema` value, root key, and the paths the view requires. Matching reads the top-level fields in one capped pass over the file, because a deciding field can come late in it.
 2. **Suggest.** If one or more views match, show the best one first:
 
    ```
@@ -49,15 +51,37 @@ When a file is opened in a document-type folder that has no view yet:
    ```
 
    "Use this view for this folder" saves a binding for the folder (Section 6) so every file in it opens the same way.
-3. **Build.** If nothing matches, or the reviewer chooses "Build my own view" or closes the suggestion without choosing, the [view builder](ui.md#5-schema-builder) opens with a draft inferred from the file, already showing a preview. The reviewer can save it for this folder, or skip and just look at the Outline.
+3. **Build.** If nothing matches, the file opens in Outline with a quiet notice that offers **Build a view**. The builder never opens by itself, because most people who open a file want to read it. "Build a view", or "Build my own view" in a suggestion, opens the [view builder](ui.md#5-schema-builder) with a draft inferred from the file, already showing a preview. The reviewer can save it for this folder.
+
+When the package ships views of its own ([packs that come with a package](schema-pack.md#5a-packs-that-come-with-a-package)), a notice also offers those made for the file, above the other suggestion: **Suggested by the provider**, with what the pack calls itself and its publisher, whether anything vouches for that, and **Use this view**. Nothing changes until it is chosen. A pack that cannot be offered is named with the reason.
+
+## 3A. Reviewing a new system's files
+
+When a system folder is seen for the first time, Foliolight checks its files against the formats it knows and offers one screen, **Review files**. The first library added does this for each system in it.
+
+- Files are grouped into rows: those in the same folder with the same result make one row. A view whose own rules fit, with no published format to compare against (an XML document, or a reviewer's own view), is listed as **Looks like**, so it is never accepted by the Confirm button.
+- Each row shows the format it matched and a status, with an icon and words:
+  - **Matches** (green): exactly one known format, every required top-level field present with the right type, and no differences in the sampled structure check.
+  - **Looks like** (amber), with the differences listed: the best match has something missing or different, or two formats tie.
+  - **Not recognized** (grey): offers the outline or the view builder.
+- One **Confirm** button accepts every green row. Amber and grey rows are decided one at a time, or skipped. Skipping is always allowed, and nothing here stops anyone reading files.
+- Confirming saves the choice of view for that folder in the app config (Section 6). Nothing is written in the library. The choice covers the whole folder only when nothing else there would be shown differently. Otherwise, and always for files directly in the system folder, it covers a file name pattern (digits become `*`, so next month's file is covered), or the exact names when a pattern would reach a file of another row.
+- A folder is reviewed once every row in it has been decided or skipped. The app records that in `reviewed` in the config. At most 2,000 files are checked at a time; any others are checked when opened.
+- The check runs in the background, shows progress, can be cancelled, and skips cloud-only files.
+- A system folder that appears later, seen on refresh, gets a quiet notice, "New system found. Review its files", which opens the same screen. A new document-type folder in a known system is treated the same way.
+- Files added later to a folder already set up are checked when they are opened (Section 5).
+
+"Matches" is a statement about structure. It never means compliant, valid for submission, or accepted.
 
 ## 4. Informational structure check
 
 When the file declares or is known to follow a published schema, and that schema is available locally, Foliolight checks the file against it in the background.
 
+- **Which files:** JSON and YAML against a JSON Schema, and OSCAL XML against NIST's XML Schema (XSD). A JSON Schema cannot describe XML or CSV, so those are never compared with one and are not called "Looks like" one. An XML file is matched to its XSD by the name and namespace of its first element.
+- **XML Schema support:** Foliolight reads the XSDs with its own reader, which covers what the OSCAL schemas are written in: elements, sequences, choices, groups, attributes, extensions, patterns and lists of values. Anything else is left unchecked, and the result says the check was partial. The file is read once from start to end.
 - **Where the schema comes from:** bundled with the app (OSCAL JSON schemas, and the JSON schemas FedRAMP publishes, see [bundled-program-schemas](bundled-program-schemas.md)) or shipped in a pack (`structureSchema`, see [view-schema](view-schema.md#15-structure-schema-informational-check)). Schemas are never downloaded. A schema reference (`$ref`) that points outside the local schema files is not followed, and the result says the check was partial.
-- **When:** after the first page appears, on a background thread. It never delays opening.
-- **Result:** a status bar item and a panel:
+- **When:** after the file has been read, on a background thread. It never delays opening. It can be switched off in Settings, and is then run from its button.
+- **Result:** a button beside the view chooser that gives the number of differences, and a panel:
 
   ```
   Structure check (informational): 3 issues
@@ -70,7 +94,7 @@ When the file declares or is known to follow a published schema, and that schema
 
 - **Limits:** stops after 200 issues and a 10-second budget for very large files, and says so. Results are kept for the session only.
 - **Wording for program schemas:** the result names the schema and its date, says a file that differs may still be acceptable, and never says "valid for submission" or "compliant." The check can be switched off per bundled pack.
-- **Phasing:** OSCAL JSON and the bundled FedRAMP schema files in Phase 2. Pack-supplied schemas and the bundled pack's views in Phase 4. OSCAL XML (XSD) in Phase 7.
+- **Phasing:** OSCAL JSON and the bundled FedRAMP schema files in Phase 2. Pack-supplied JSON Schemas and the bundled pack's views in Phase 4. OSCAL XML (XSD) in Phase 7.
 
 ## 5. Opening a file in a folder that already has a view
 
@@ -127,9 +151,11 @@ Is this file in the wrong folder?  [Show in File Explorer]  [Treat files like th
 Foliolight couldn't read this file.
 It looks damaged or incomplete: the data ends unexpectedly about 92% of the way through.
 
-[Show the readable part as text]  [Copy technical details]
+[Copy technical details]
 Technical details (for your IT team or the provider): JSON parse error at line 48,201, column 17: unexpected end of input.
 ```
+
+What could be read before the damage is shown in the Outline and Source tabs under this panel.
 
 Each refusal reason has its own plain-language sentence, for example:
 
@@ -140,7 +166,7 @@ Each refusal reason has its own plain-language sentence, for example:
 ## 6. Folder views (bindings)
 
 - A binding links a view to a document-type folder for one CSP, or to a file name pattern inside it. Bindings are stored in the app config (`schemaBindings`), not in the library, so nothing is written next to package files.
-- The status bar and the view chooser always show which view is in use and why ("chosen for this folder").
+- The view chooser shows which view is in use, and offers to stop using it when it was chosen for this folder.
 - Changing the folder's view later, or clearing it, is available from the view chooser and from the folder's context menu.
 
 ## 7. Accessibility

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/change-notice-1.0.json",
+  "title": "Example change notice",
+  "type": "object",
+  "required": ["noticeId", "plannedOn", "summary", "services"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "noticeId": {"type": "string"},
+    "plannedOn": {"type": "string", "format": "date"},
+    "summary": {"type": "string"},
+    "reason": {"type": "string"},
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "effect"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string"},
+          "effect": {"enum": ["none", "slower", "unavailable"]}
+        }
+      }
+    }
+  }
+}

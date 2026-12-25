@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+[package]
+name = "foliolight-bridge"
+description = "Test only: the Foliolight service for a normal browser, on this computer."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+foliolight-service = { path = "../foliolight-service" }
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

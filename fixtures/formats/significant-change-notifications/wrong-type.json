@@ -1,0 +1,31 @@
+{
+  "certificationPackageOverviewUri": 99999,
+  "assessorName": "Northwind Example Assessment Services",
+  "relatedVulnerability": "EX-VDR-0012",
+  "changeType": "Adaptive",
+  "changeTypeExplanation": "Replaces internal queue transport while preserving boundary and data flow guarantees.",
+  "changeDescription": "Upgrade message broker cluster to TLS 1.3 mutual authentication.",
+  "reason": "Retire legacy broker release and simplify certificate rotation.",
+  "customerImpact": "No agency configuration changes required; brief 5-minute maintenance window.",
+  "planAndTimeline": {
+    "summary": "Staged rollout across staging and production clusters over three weeks.",
+    "plannedStart": "2026-11-01",
+    "plannedCompletion": "2026-11-21",
+    "milestones": [
+      {
+        "milestoneDescription": "Complete staging validation and load tests",
+        "targetDate": "2026-11-07"
+      },
+      {
+        "milestoneDescription": "Cut over production broker nodes",
+        "targetDate": "2026-11-18"
+      }
+    ]
+  },
+  "impactedControls": [
+    "SC-8",
+    "CM-3",
+    "AU-2"
+  ],
+  "impactAnalysis": "Low operational risk; full rollback image retained for 14 days."
+}

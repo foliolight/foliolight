@@ -1,0 +1,42 @@
+component-definition:
+  uuid: e9eccd02-5068-4c78-9f07-d8629eb86b15
+  metadata:
+    title: Cobalt Example Systems Reusable Component Definition
+    version: "1.0"
+    oscal-version: 1.1.2
+    props:
+      - name: example-system-tier
+        ns: https://example.net/ns/oscal-ext
+        value: moderate
+    roles:
+      - id: system-owner
+        title: System Owner
+      - id: security-lead
+        title: Information System Security Lead
+    parties:
+      - uuid: 8db8297e-2382-4d33-9dab-e758d8869631
+        type: organization
+        name: Cobalt Example Systems
+        email-addresses:
+          - avery.example-chen@example.net
+        telephone-numbers:
+          - type: office
+            number: 202-555-0100
+        links:
+          - href: https://example.net
+            rel: homepage
+    responsible-parties:
+      - role-id: system-owner
+        party-uuids:
+          - 8db8297e-2382-4d33-9dab-e758d8869631
+    last-modified: 2026-03-01T08:00:00Z
+    published: 2026-03-01T08:00:00Z
+  components:
+    - uuid: f138aec3-c525-4043-abf0-52015584cf95
+      type: software
+      title: Cobalt Example Systems Identity Broker
+      description: Centralized synthetic identity and policy enforcement component.
+      props:
+        - name: component-tier
+          ns: https://example.net/ns/oscal-ext
+          value: core

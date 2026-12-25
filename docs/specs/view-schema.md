@@ -2,6 +2,8 @@
 
 Status: Draft v0.1. Spec ID: `foliolight/view-schema/v1`.
 
+Read but not acted on yet: a section's `anchor` (comments, Phase 5) and `charts` (view builder, Phase 3), a column's `sort`, the `links` and `attachments` blocks (the app's own safety rules always apply).
+
 ## 1. Purpose
 
 A view schema describes how a structured file should be displayed: which sections to show, which fields become table columns, how values are labeled and formatted, what is hidden, and how links and attachments behave. View schemas are plain files that people can read, diff, review, and share. They are **data, not code**.
@@ -64,13 +66,14 @@ Available conditions:
 | Condition | Meaning |
 | --- | --- |
 | `formats` | Detected format must be one of these. |
+| `structure` | The file was recognized as this known format from its top-level fields (see [bundled-program-schemas](bundled-program-schemas.md#4-detection-and-version-choice)). The value is a format ID from the pack. |
 | `oscal` | OSCAL model and optional version range. |
 | `rootKey` | JSON or YAML root key equals this value. |
 | `rootElement` | XML root element, with optional `namespace`. |
 | `jsonSchemaId` | The file's `$schema` value equals this string, or matches it as a glob (for example `https://example.org/schemas/*/vuln-report*.json`), so one view can cover several published versions. The value is only compared as text; it is never fetched. |
 | `csvHeaders` | CSV only: `{ includes: [...] }` or `{ equals: [...] }`, compared case-insensitively with the header row. This is usually the only match rule a CSV view needs. |
-| `exists` | An FPath resolves to at least one node. Evaluated on the first 64 KB only, to keep matching cheap. |
-| `equals` | `{ path, value }`: an FPath resolves to this scalar. Same 64 KB rule. |
+| `exists` | An FPath resolves to at least one node. At most 200 candidates are looked at, to keep matching cheap. |
+| `equals` | `{ path, value }`: an FPath resolves to this scalar. Same limit. |
 | `fileGlob` | File name glob. |
 | `documentTypes` | Library document type. |
 
@@ -88,6 +91,8 @@ FPath is a deliberately small, bounded path language that works the same on JSON
 | `[key=value]` | Child objects whose `key` equals `value` | `props[name=implementation-status]` |
 | `@name` | XML attribute; for JSON and YAML, same as a key | `@uuid` |
 | `#text` | XML element text content | `title/#text` |
+
+A name written without a prefix matches an XML element with any prefix, because the prefix a file gives a namespace is the file's own choice.
 
 FPath evaluates over the node model, so JSON `props[name=x]/value` and XML `prop[@name=x]/@value` are both supported. Built-in OSCAL schemas use format-specific paths where the two formats differ, selected with a `formats` list on a section.
 
@@ -182,7 +187,7 @@ datasets:
 
 Condition operators (fixed list, no expressions): `equals`, `notEquals`, `in`, `notIn`, `exists`, `missing`, `before`, `after`, `between` (dates and numbers), `contains` (text, case-insensitive), combined with `all`, `any`, and `not`. Nesting depth is limited to 4. `today` is the only built-in relative value, plus offsets such as `today-30d`.
 
-Field `type` values: `text` (default), `number`, `boolean`, `date`, `datetime`. Values that do not convert are counted as "Unparseable" instead of being dropped silently.
+Field `type` values: `text` (default), `number`, `boolean`, `date`, `datetime`, `count` (how many nodes the path selects), `distinct` (each different value the path selects, once, joined with commas), and `family` (the letters an identifier starts with, such as AC for AC-2.1). Values that do not convert are counted as "Unparseable" instead of being dropped silently.
 
 Mainly for CSV, a field can use `column: <header>` instead of `path`. Type conversion can be told how the file writes values: `formats` for dates (for example `["MM/DD/YYYY", "YYYY-MM-DD"]`, tried in order) and `true` and `false` lists for booleans (for example `true: [Yes, Y, TRUE]`). See [parsers-and-formats Section 9A](parsers-and-formats.md#9a-csv-as-a-machine-readable-input).
 
@@ -249,10 +254,12 @@ Schemas are bound to document types through `schemaBindings` in the app config (
 | --- | --- |
 | `tile` | A single number, with an optional comparison such as "of total" |
 | `bar`, `stacked-bar` | Counts or sums per category, optionally stacked by a second category |
-| `donut` | Share of a total. Limited to 6 slices; the rest are grouped as "Other" |
+| `donut` | Share of a total. At most 6 slices; later values are put together as "N other values", while "Not stated" keeps its own slice |
 | `matrix` | Cross-tab of two categories, shown as a table with shaded cells |
 | `timeline` | Counts per day, week, month, or quarter from a date field |
 | `table` | Top N rows, for example the 10 oldest open findings |
+
+A widget may also have a `note` (one line under its label), `ofTotal: true` on a tile (show the share of all records), `labels` and `stackLabels` (words to show for stored values), `stackOrder`, and `span` (how many grid columns it takes, 1 to 4).
 
 Measures: `count`, `countDistinct: <field>`, `sum`, `min`, `max`, `average` (on numeric fields). Each widget may add its own `filter`, `groupBy`, `stackBy`, `order`, `limit`, and `buckets` (for numeric or date ranges).
 
@@ -260,9 +267,10 @@ Behavior:
 
 - Charts are computed by the core over **every** record in the dataset, never only the rows on screen. Section 11 of the [parsers spec](parsers-and-formats.md#11-document-sessions-and-memory-model) explains how.
 - Selecting a bar, slice, tile, or matrix cell opens the matching rows as a filtered table. The filter is shown as removable chips.
+- A view with a dashboard but no table of the same records is given a plain table, "Records", with a column for every field, so every number still opens what it counts.
 - Every chart has a "Show as table" toggle with the same numbers. Colors come from a fixed palette that is safe for color-vision deficiencies, and categories are also labeled directly.
-- A document that lacks some fields still renders. Widgets whose fields are missing show "No data for this chart in this file" rather than failing the page.
-- **Ad hoc charts**: any table column has "Chart this column," which builds a bar chart for the current filter without editing a schema. "Save to view" adds it to the user's copy of the schema.
+- A document that lacks some fields still renders. A chart whose field the file does not have says "Not stated in any of N records" rather than failing the page.
+- **Ad hoc charts**: any table has "Chart this column," which counts the records the table shows by one of its columns, without editing a schema. To keep such a chart, add it to a view in the view builder.
 - Charts count and group what is in the file. They do not compute scores, risk ratings, or compliance results.
 - Export: copy the chart's numbers as CSV or Markdown. Exporting chart images is not planned for v1.
 
@@ -288,14 +296,14 @@ Formatters come from a fixed list. Schemas cannot define new ones.
 | `enum-label` | Map raw values to labels via `enumLabels` |
 | `badge` | Text plus an icon from a fixed palette (`success`, `warning`, `danger`, `info`, `neutral`). Never color alone. |
 | `control-id` | Uppercase display and natural sort (AC-2 before AC-10) |
-| `control-family` | Derives a family from a control ID (AC-2.1 becomes AC) |
-| `uuid-link` | Resolves a UUID in the same document and links to it |
-| `file-link` | Relative path shown as a safe launch link |
+| `control-family` | The letters a control ID starts with (AC-2.1 becomes AC) |
+| `uuid-link` | Shows the title of the item in the same document that has this `uuid` or `id`, and opens it in the outline. Files over 20 MB are searched only when asked. |
+| `file-link` | A file in the library opens in Foliolight or as an attachment. A web address is shown to copy. `#id` works like `uuid-link`. |
 | `url` | Shown as text with a copy action, per link policy |
 | `count` | Number of matched nodes |
 | `list` | Joins multiple matched values |
 | `code` | Monospace, no interpretation |
-| `image` | Inline image from base64 or a library-local file, within limits |
+| `image` | A picture from base64 kept in the document, within limits. Other embedded files are named with their type and size. |
 
 ## 8. Links and attachments
 
@@ -318,22 +326,24 @@ Review work crosses files: a POA&M item points at a control in the SSP, and an a
 ```yaml
 links:
   crossDocument:
-    - id: poam-to-ssp-control
-      label: Open control in SSP
-      field: "related-controls/*/control-id"     # FPath relative to the row or section
+    - id: control-in-ssp
+      label: Open in the system security plan
+      field: "props[name=control-id]/value"       # a field shown in details, cards or fields
       target:
         documentType: SSP                        # same CSP, resolved through the library mapping
         version: current                         # current | same-period (closest version by date)
-        idKind: oscal-control-id                 # oscal-control-id | oscal-uuid | schema-key | json-pointer
-        schema: builtin:oscal/ssp                # optional: view to open the target with
+        idKind: oscal-control-id                 # oscal-control-id | oscal-uuid | record-key | json-pointer
+        schema: builtin:oscal/ssp                # optional, for record-key: the view whose keys name the records
 ```
 
-Resolution:
+`field` is the path of a field that the view shows in the details of a row, on cards, or in a list of fields. A table without a list of details shows its columns there, so those count too. Its values become links. A link whose field is shown nowhere gets a warning, and two links cannot have the same `id`.
 
-1. Find the target document type in the same CSP folder. Use its current version unless `same-period` is set, in which case use the version whose date is closest to (and not after) the source file's date.
-2. If that file already has a session, look up the identifier in its ID index.
-3. Otherwise, read the target file once to build its ID index. This happens only when the user selects the link, never while listing or rendering. It shows progress if it takes longer than half a second.
-4. Open the target in a new tab, scrolled to and highlighting the match. If it is not found, say so plainly ("AC-2(4) is not in the current SSP, ssp-2026-10.json") and offer to open the file anyway.
+Resolution, which starts only when someone selects a value, never while listing or rendering:
+
+1. Find the documents of the target type in the same CSP folder, through the library's rules. Links in the file system that lead out of that folder are left out. The current version is used, or the one a reviewer chose as current. As in the library panel, each folder and each view has its own current file, and the newest of those is opened. With `same-period` it is the version whose date is closest to the source file's date and not after it. If there is none, the app says so and stays where it is.
+2. Open that file in place of this one, like any other file. **Back** returns to the same page, filters and record.
+3. Search it for the item that gives itself this identifier. The search shows that it is running. Control IDs are compared in one form, so `AC-02(4)` finds `ac-2.4`. An item that says which control it is about comes before a control's own entry, and other items with the same `id` do not count. For `record-key` the named view is used, or else the one the folder uses, or else the first that fits. If there is none, or it names no records, the app says so.
+4. Show the item in the outline and select it. If it is not there, say so plainly ("ZZ-99 is not in this file") and offer to go back or to stay.
 
 Known limits, stated deliberately:
 
@@ -389,14 +399,17 @@ The UI always shows which schema is in use and offers a **View as** chooser list
 
 Inference produces a draft that is useful immediately and easy to edit.
 
-1. Parse up to the first 50,000 nodes of the sample (bounded).
-2. Objects become `fields` sections, in document order.
-3. Arrays of objects become `table` sections. Columns are scalar keys present in at least 30 percent of sampled items, ordered by frequency and then document order. Maximum 8 columns by default; the rest go to the detail pane.
-4. Keys are humanized for labels (`implementation-status` becomes "Implementation status").
-5. Fields named `uuid`, `id`, or ending in `-id` become `rowKey` and `anchor` candidates.
-6. Value sniffing assigns formatters: ISO 8601 dates, URLs, UUIDs, long strings (collapsed `text` or `markdown`), base64 with a media type (`image` when it is an image type).
-7. If the file is a recognized OSCAL model, the built-in schema is offered as the starting point instead.
-8. The output YAML includes comments explaining each inferred choice.
+1. Look at up to 50,000 values of the sample, and at up to 500 records of each list. A draft that leaves parts out says so.
+2. Objects become `fields` sections, in document order. In XML, attributes come before elements.
+3. Arrays of objects, repeated XML elements that hold fields, and the rows of a CSV file become `table` sections with a dataset each. Columns are values present in at least 30 percent of the records looked at: the key first, then simple values, then lists, each by how many records have them and then by document order. There are at most 8 columns. Every field, with or without a column, is in the details of a row.
+4. Lists of simple values are shown as lists. Lists of objects inside a record are counted in a column. Lists whose items are not alike become a `tree` section.
+5. Keys are humanized for labels (`implementation-status` becomes "Implementation status").
+6. A field named `id`, `uuid`, or ending in `-id`, `_id` or `Id` becomes the `key` when every record has a different value for it.
+7. The values decide the type and the format: ISO 8601 dates, numbers, true and false, web addresses, UUIDs, long text, and embedded images. In CSV, `Yes` and `No` are true and false, and a date such as 10/31/2026 is a date only when some value shows whether the month or the day comes first. Numbers with leading zeros and numbers that identify something stay text.
+8. Columns with few different values that repeat become filters.
+9. The `match` rules use the file's own `$schema`, its root element, its column headings, or the names of its large parts. The `fit` block names the longest list as needed, and watches it for new fields.
+10. If the file is a recognized OSCAL model or a known format, the view that exists is offered as the starting point.
+11. The YAML that `schema infer` writes has comments that explain the choices.
 
 ## 12. Versioning
 
@@ -428,7 +441,7 @@ fit:
   sample: 500                                   # records sampled for the quick check
 ```
 
-Defaults when `fit` is omitted: every dataset `source` and `key` path is required, every column and field path is expected, and new fields are watched under each dataset `source`. The schema builder writes an explicit `fit` block so reviewers can see and adjust it.
+Defaults when `fit` is omitted: every dataset `source` and `key` path is required, every column and field path is expected, and new fields are watched under each dataset `source`. A list counts as shown when a path picks some of its items, such as `parts[name=statement]`. `expected: []` means no field is missed when absent, which suits formats where nearly everything is optional. The schema builder writes an explicit `fit` block so reviewers can see and adjust it.
 
 ## 15. Structure schema (informational check)
 
@@ -436,9 +449,11 @@ A view may name the published schema the file is supposed to follow, so Foliolig
 
 ```yaml
 structureSchema:
-  kind: json-schema                       # json-schema | xsd (OSCAL XML, Phase 7)
+  kind: json-schema                       # json-schema | xsd
   file: schemas/vuln-report-1.2.schema.json   # shipped inside the app or the pack, never downloaded
   appliesWhen: { jsonSchemaId: "https://example.org/schemas/*/vuln-report*.json" }
 ```
+
+This version accepts the field and does not act on it. The check compares a file with the structure of the [format a pack describes](schema-pack.md#3-manifest) that the file is recognized as; for XML, the format whose XML Schema the first element belongs to.
 
 Built-in OSCAL views reference bundled OSCAL schemas. The bundled FedRAMP pack's views reference the bundled copies of the published FedRAMP JSON schemas, including their Common Definitions file for `$ref` resolution. Pack views may ship their own schema files; JSON Schema files are an allowed pack file type (see [schema-pack](schema-pack.md#allowed-file-types)).

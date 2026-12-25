@@ -1,0 +1,71 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+model: profile
+name: Profile
+description: Which controls a baseline selects, and what it changes.
+summary:
+    - { path: "/ROOT/imports/*/href", label: Selects from, format: file-link }
+fit: /ROOT/imports
+datasets:
+  - id: selected
+    label: Selected controls
+    source: /ROOT/imports/*/include-controls/*/with-ids/*
+    key: control
+    fields:
+      control: { path: ".", label: Control }
+      family: { path: ".", label: Family, type: family }
+  - id: parameters
+    label: Parameters
+    source: /ROOT/modify/set-parameters/*
+    key: parameter
+    fields:
+      parameter: { path: param-id, label: Parameter }
+      label: { path: label, label: Meaning }
+      values: { path: "values/*", label: Values }
+      constraints: { path: "constraints/*/description", label: Constraints }
+pages:
+  - id: selected
+    label: Controls
+    sections:
+      - id: summary
+        label: Summary
+        layout: dashboard
+        dataset: selected
+        columns: 3
+        widgets:
+          - { type: tile, label: Controls selected, note: Only controls named one by one. }
+          - { type: bar, label: Controls in each family, groupBy: family, span: 2 }
+      - id: selected-table
+        label: Controls
+        layout: table
+        dataset: selected
+        emptyText: This file does not name controls one by one.
+        columns:
+          - { field: control, format: control-id }
+          - { field: family }
+        defaultSort: { field: control }
+        filters: [ { field: family } ]
+  - id: changes
+    label: Changes
+    sections:
+      - id: parameters-table
+        label: Parameters
+        layout: table
+        dataset: parameters
+        emptyText: This file sets no parameters.
+        columns:
+          - { field: parameter, format: code }
+          - { field: label }
+          - { field: values, width: wide }
+          - { field: constraints, width: wide }
+        defaultSort: { field: parameter }
+      - id: alters
+        label: Changed controls
+        source: /ROOT/modify/alters/*
+        layout: cards
+        emptyText: This file changes no controls.
+        fields:
+          - { path: control-id, label: Control, format: control-id }
+          - { path: "adds/*/parts/*/prose", label: Added text, format: markdown }
+          - { path: "adds/*/props/*/value", label: Added properties }
+          - { path: "removes/*/by-id", label: Removed }

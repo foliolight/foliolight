@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assessment-plan xmlns="http://csrc.nist.gov/ns/oscal/1.0" uuid="c5c82a54-0427-4c81-9131-fb78f74a258d">
+  <metadata>
+    <title>Brightwater Example Hosting Security Assessment Plan (v1)</title>
+    <published>2026-02-10T09:00:00Z</published>
+    <last-modified>2026-02-10T09:00:00Z</last-modified>
+    <version>v1</version>
+    <oscal-version>1.1.2</oscal-version>
+    <prop name="example-system-tier" ns="https://example.org/ns/oscal-ext" value="moderate"/>
+    <role id="system-owner">
+      <title>System Owner</title>
+    </role>
+    <role id="security-lead">
+      <title>Information System Security Lead</title>
+    </role>
+    <party uuid="01e96326-3c3f-436c-94bd-d2bb986789c6" type="organization">
+      <name>Brightwater Example Hosting</name>
+      <email-address>avery.example-chen@example.org</email-address>
+      <telephone-number type="office">202-555-0100</telephone-number>
+    </party>
+    <responsible-party role-id="system-owner">
+      <party-uuid>01e96326-3c3f-436c-94bd-d2bb986789c6</party-uuid>
+    </responsible-party>
+  </metadata>
+  <import-ssp href="../../../01 - System Security Plan/ssp_v4.xml"/>
+  <reviewed-controls>
+    <description><p>Controls selected for annual independent verification.</p></description>
+    <control-selection>
+      <include-control control-id="ac-1"/>
+      <include-control control-id="ac-2"/>
+      <include-control control-id="ac-3"/>
+      <include-control control-id="au-2"/>
+      <include-control control-id="au-6"/>
+      <include-control control-id="cm-2"/>
+      <include-control control-id="cm-6"/>
+      <include-control control-id="ia-2"/>
+    </control-selection>
+  </reviewed-controls>
+  <task uuid="353ba7c9-9813-4e91-a4e0-77a1f981ee58" type="action">
+    <title>Technical Verification and Interview Cycle</title>
+    <description><p>Review configuration evidence and interview system operators.</p></description>
+  </task>
+</assessment-plan>

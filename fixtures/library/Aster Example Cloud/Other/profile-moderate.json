@@ -1,0 +1,76 @@
+{
+  "profile": {
+    "uuid": "d33f15d0-6501-4dbe-ab70-e5d10f117bf9",
+    "metadata": {
+      "title": "Aster Example Cloud Moderate Baseline Profile",
+      "version": "1.0",
+      "oscal-version": "1.1.2",
+      "props": [
+        {
+          "name": "example-system-tier",
+          "ns": "https://example.com/ns/oscal-ext",
+          "value": "moderate"
+        }
+      ],
+      "roles": [
+        {
+          "id": "system-owner",
+          "title": "System Owner"
+        },
+        {
+          "id": "security-lead",
+          "title": "Information System Security Lead"
+        }
+      ],
+      "parties": [
+        {
+          "uuid": "7a5b5524-8da3-47b4-97b5-23846fa4dd6c",
+          "type": "organization",
+          "name": "Aster Example Cloud",
+          "email-addresses": [
+            "avery.example-chen@example.com"
+          ],
+          "telephone-numbers": [
+            {
+              "type": "office",
+              "number": "202-555-0100"
+            }
+          ],
+          "links": [
+            {
+              "href": "https://example.com",
+              "rel": "homepage"
+            }
+          ]
+        }
+      ],
+      "responsible-parties": [
+        {
+          "role-id": "system-owner",
+          "party-uuids": [
+            "7a5b5524-8da3-47b4-97b5-23846fa4dd6c"
+          ]
+        }
+      ],
+      "last-modified": "2026-02-01T08:00:00Z",
+      "published": "2026-02-01T08:00:00Z"
+    },
+    "imports": [
+      {
+        "href": "catalog-baseline.json",
+        "include-controls": [
+          {
+            "with-ids": [
+              "ac-1",
+              "ac-2",
+              "ac-3",
+              "au-2",
+              "au-6",
+              "cm-2"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

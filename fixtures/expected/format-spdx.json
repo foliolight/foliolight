@@ -1,0 +1,55 @@
+{
+  "source": "formats/spdx/valid.json",
+  "packages": {
+    "total": 24,
+    "fields": {
+      "purpose": {
+        "present": 24,
+        "missing": 0,
+        "byValue": {
+          "APPLICATION": 1,
+          "LIBRARY": 23
+        }
+      },
+      "concluded": {
+        "present": 24,
+        "missing": 0,
+        "byValue": {
+          "Apache-2.0": 5,
+          "BSD-3-Clause": 4,
+          "MIT": 7,
+          "MPL-2.0": 4,
+          "NOASSERTION": 4
+        }
+      },
+      "supplier": {
+        "present": 24,
+        "missing": 0,
+        "byValue": {
+          "Organization: Example Supplier A": 8,
+          "Organization: Example Supplier B": 8,
+          "Organization: Example Supplier C": 8
+        }
+      }
+    }
+  },
+  "relationships": {
+    "total": 24,
+    "fields": {
+      "type": {
+        "present": 24,
+        "missing": 0,
+        "byValue": {
+          "DEPENDENCY_OF": 20,
+          "DESCRIBES": 1,
+          "DEV_DEPENDENCY_OF": 3
+        }
+      }
+    }
+  },
+  "tiles": {
+    "Packages": 24,
+    "No license concluded": 4,
+    "Relationships": 24
+  }
+}

@@ -1,0 +1,283 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+# Written by tools/make-oscal-views.py. Do not edit by hand.
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: builtin:oscal/assessment-results
+  name: OSCAL Assessment Results
+  version: 1.0.0
+  description: What an assessment found, with its risks and observations.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - oscal: { model: assessment-results, versions: ">=1.0.0, <2.0.0" }
+display:
+  title: /assessment-results/metadata/title
+  summary:
+    - { path: /assessment-results/import-ap/href, label: Assessment plan, format: file-link }
+    - { path: /assessment-results/metadata/version, label: Version }
+    - { path: /assessment-results/metadata/last-modified, label: Last changed, format: datetime }
+datasets:
+  - id: risks
+    label: Risks
+    source: /assessment-results/results/*/risks/*
+    key: title
+    fields:
+      title: { path: title, label: Risk }
+      status: { path: status, label: Status }
+      deadline: { path: deadline, label: Deadline, type: datetime }
+      statement: { path: statement, label: Statement }
+  - id: observations
+    label: Observations
+    source: /assessment-results/results/*/observations/*
+    key: title
+    fields:
+      title: { path: title, label: Observation }
+      methods: { path: "methods/*", label: Methods, type: distinct }
+      collected: { path: collected, label: Collected, type: datetime }
+      description: { path: description, label: Description }
+  - id: findings
+    label: Findings
+    source: /assessment-results/results/*/findings/*
+    key: title
+    fields:
+      title: { path: title, label: Finding }
+      target: { path: target/target-id, label: About }
+      state: { path: target/status/state, label: State }
+      description: { path: description, label: Description }
+  - id: reviewed
+    label: Controls reviewed
+    source: /assessment-results/results/*/reviewed-controls/control-selections/*/include-controls/*
+    key: control
+    fields:
+      control: { path: control-id, label: Control }
+      family: { path: control-id, label: Family, type: family }
+  - id: resources
+    label: Attachments
+    source: /assessment-results/back-matter/resources/*
+    key: title
+    fields:
+      title: { path: title, label: Title }
+      embedded: { path: base64/filename, label: Embedded file }
+      links: { path: "rlinks/*", label: Linked files, type: count }
+      description: { path: description, label: Description }
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: findings-summary
+        label: Findings
+        layout: dashboard
+        dataset: findings
+        columns: 3
+        widgets:
+          - { type: tile, label: Findings }
+          - { type: bar, label: State, note: As stated in the file., groupBy: state, order: [not-satisfied, satisfied], span: 2 }
+      - id: risks-summary
+        label: Risks
+        layout: dashboard
+        dataset: risks
+        columns: 3
+        widgets:
+          - { type: tile, label: Risks }
+          - { type: bar, label: Risk status, note: As stated in the file., groupBy: status, span: 2 }
+      - id: results
+        label: Results
+        source: /assessment-results/results/*
+        layout: cards
+        fields:
+          - { path: title, label: Result }
+          - { path: description, label: Description, format: markdown }
+          - { path: start, label: Started, format: datetime }
+          - { path: end, label: Ended, format: datetime }
+  - id: findings
+    label: Findings
+    sections:
+      - id: findings-table
+        label: Findings
+        layout: table
+        dataset: findings
+        emptyText: This file lists no findings.
+        columns:
+          - { field: title, width: wide }
+          - { field: target }
+          - { field: state, format: badge, width: narrow, badges: { satisfied: success, not-satisfied: danger } }
+          - { field: description, width: wide }
+        filters: [ { field: state } ]
+        detail:
+          fields:
+            - { path: title, label: Finding }
+            - { path: target/target-id, label: About, format: code }
+            - { path: target/status/state, label: State }
+            - { path: target/status/reason, label: Reason }
+            - { path: description, label: Description, format: markdown }
+            - { path: "related-observations/*/observation-uuid", label: Observations, format: uuid-link }
+            - { path: "related-risks/*/risk-uuid", label: Risks, format: uuid-link }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: "props/*", label: Properties }
+            - { path: uuid, label: UUID, format: code }
+  - id: risks
+    label: Risks
+    sections:
+      - id: risks-table
+        label: Risks
+        layout: table
+        dataset: risks
+        emptyText: This file lists no risks.
+        columns:
+          - { field: title, width: wide }
+          - { field: status, width: narrow }
+          - { field: deadline, format: date, width: narrow }
+          - { field: statement, width: wide }
+        filters: [ { field: status } ]
+        detail:
+          fields:
+            - { path: title, label: Risk }
+            - { path: status, label: Status }
+            - { path: deadline, label: Deadline, format: datetime }
+            - { path: description, label: Description, format: markdown }
+            - { path: statement, label: Statement, format: markdown }
+            - { path: "remediations/*/title", label: Responses }
+            - { path: "remediations/*/description", label: Response details, format: markdown }
+            - { path: "mitigating-factors/*/description", label: Mitigating factors, format: markdown }
+            - { path: "related-observations/*/observation-uuid", label: Observations, format: uuid-link }
+            - { path: "props/*", label: Properties }
+            - { path: uuid, label: UUID, format: code }
+  - id: observations
+    label: Observations
+    sections:
+      - id: observations-table
+        label: Observations
+        layout: table
+        dataset: observations
+        emptyText: This file lists no observations.
+        columns:
+          - { field: title }
+          - { field: methods, width: narrow }
+          - { field: collected, format: date, width: narrow }
+          - { field: description, width: wide }
+        filters: [ { field: methods } ]
+        detail:
+          fields:
+            - { path: title, label: Observation }
+            - { path: description, label: Description, format: markdown }
+            - { path: "methods/*", label: Methods }
+            - { path: "types/*", label: Types }
+            - { path: collected, label: Collected, format: datetime }
+            - { path: expires, label: Expires, format: datetime }
+            - { path: "subjects/*/subject-uuid", label: Subjects, format: uuid-link }
+            - { path: "relevant-evidence/*/description", label: Evidence, format: markdown }
+            - { path: "relevant-evidence/*/href", label: Evidence files, format: file-link }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: "props/*", label: Properties }
+            - { path: uuid, label: UUID, format: code }
+  - id: reviewed
+    label: Controls reviewed
+    sections:
+      - id: reviewed-table
+        label: Controls reviewed
+        layout: table
+        dataset: reviewed
+        emptyText: This file does not list controls one by one.
+        columns:
+          - { field: control, format: control-id }
+          - { field: family }
+        defaultSort: { field: control }
+        filters: [ { field: family } ]
+  - id: people
+    label: People
+    sections:
+      - id: responsible
+        label: Responsible parties
+        source: /assessment-results/metadata/responsible-parties/*
+        layout: cards
+        emptyText: This file names no responsible parties.
+        fields:
+          - { path: role-id, label: Role, format: uuid-link }
+          - { path: "party-uuids/*", label: Party, format: uuid-link }
+      - id: parties
+        label: Parties
+        source: /assessment-results/metadata/parties/*
+        layout: cards
+        emptyText: This file names no parties.
+        fields:
+          - { path: name, label: Name }
+          - { path: type, label: Type }
+          - { path: "email-addresses/*", label: Email }
+          - { path: "telephone-numbers/*/number", label: Phone }
+          - { path: "links/*/href", label: Links, format: file-link }
+      - id: roles
+        label: Roles
+        source: /assessment-results/metadata/roles/*
+        layout: cards
+        collapsed: true
+        emptyText: This file names no roles.
+        fields:
+          - { path: title, label: Role }
+          - { path: id, label: ID, format: code }
+          - { path: description, label: Description, format: markdown }
+  - id: resources
+    label: Attachments
+    sections:
+      - id: resources-table
+        label: Attachments
+        layout: table
+        dataset: resources
+        emptyText: This file has no attachments.
+        columns:
+          - { field: title, width: wide }
+          - { field: embedded, label: Embedded file }
+          - { field: links, label: Linked files, format: number, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: title, label: Title }
+            - { path: description, label: Description, format: markdown }
+            - { path: base64, label: Embedded file, format: image }
+            - { path: "rlinks/*/href", label: Linked files, format: file-link }
+            - { path: "document-ids/*/identifier", label: Document IDs }
+            - { path: "citation/text", label: Citation, format: markdown }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: "props/*", label: Properties }
+            - { path: uuid, label: UUID, format: code }
+  - id: document
+    label: About this file
+    sections:
+      - id: about
+        label: About this file
+        source: /assessment-results/metadata
+        layout: fields
+        fields:
+          - { path: title, label: Title }
+          - { path: version, label: Version }
+          - { path: oscal-version, label: OSCAL version }
+          - { path: last-modified, label: Last changed, format: datetime }
+          - { path: published, label: Published, format: datetime }
+          - { path: "document-ids/*/identifier", label: Document IDs }
+          - { path: remarks, label: Remarks, format: markdown }
+      - id: properties
+        label: Properties
+        source: /assessment-results/metadata/props/*
+        layout: cards
+        emptyText: This file states no properties of its own.
+        fields:
+          - { path: name, label: Name }
+          - { path: value, label: Value }
+          - { path: ns, label: Defined by, format: url }
+      - id: revisions
+        label: Revisions
+        source: /assessment-results/metadata/revisions/*
+        layout: cards
+        emptyText: This file lists no earlier revisions.
+        fields:
+          - { path: version, label: Version }
+          - { path: title, label: Title }
+          - { path: last-modified, label: Changed, format: datetime }
+          - { path: remarks, label: Remarks, format: markdown }
+fit:
+  required:
+    - { path: /assessment-results/metadata }
+    - { path: /assessment-results/results }
+  expected: []

@@ -1,0 +1,33 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# Feed changed and random files to the parts that read untrusted input.
+#   scripts/fuzz                 60 seconds for each target
+#   scripts/fuzz 600 json xml    10 minutes for each of these
+# Needs cargo-fuzz and a nightly toolchain. A failing input is kept in
+# fuzz/artifacts. Turn it into an ordinary test before fixing it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+seconds=60
+if [[ "${1:-}" =~ ^[0-9]+$ ]]; then seconds="$1"; shift; fi
+targets=("$@")
+[ $# -gt 0 ] || targets=(json xml yaml csv path view pack comments archive text xsd)
+
+seeds=target/fuzz-seeds
+python3 fuzz/seeds.py "$seeds"
+failed=()
+for target in "${targets[@]}"; do
+  printf '== %s, %s seconds\n' "$target" "$seconds"
+  mkdir -p "target/fuzz-corpus/$target"
+  # The first folder keeps what is found. The second is only read.
+  cargo +nightly fuzz run "$target" "target/fuzz-corpus/$target" "$seeds/$target" -- \
+    -max_total_time="$seconds" -max_len=65536 -timeout=20 -rss_limit_mb=4096 \
+    -verbosity=0 -print_final_stats=1 || failed+=("$target")
+done
+if [ ${#failed[@]} -gt 0 ]; then
+  printf 'FAILED: %s\n' "${failed[*]}" >&2
+  exit 1
+fi
+printf 'Nothing found.\n'

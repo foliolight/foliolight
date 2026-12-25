@@ -1,0 +1,173 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/spdx
+  name: SPDX Document
+  version: 1.0.0
+  description: The packages and files of a product, their licenses, and how they relate.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - rootKey: spdxVersion
+    - rootKey: SPDXID
+display:
+  title: /name
+  summary:
+    - { path: /spdxVersion, label: SPDX version }
+    - { path: /creationInfo/created, label: Written, format: datetime }
+datasets:
+  - id: packages
+    label: Packages
+    source: "/packages/*"
+    key: name
+    fields:
+      name: { path: name, label: Package }
+      version: { path: versionInfo, label: Version }
+      concluded: { path: licenseConcluded, label: License concluded }
+      declared: { path: licenseDeclared, label: License declared }
+      supplier: { path: supplier, label: Supplier }
+      purpose: { path: primaryPackagePurpose, label: Purpose }
+      analyzed: { path: filesAnalyzed, label: Files analyzed, type: boolean }
+  - id: files
+    label: Files
+    source: "/files/*"
+    key: name
+    fields:
+      name: { path: fileName, label: File }
+      types: { path: "fileTypes/*", label: Type, type: distinct }
+      concluded: { path: licenseConcluded, label: License concluded }
+  - id: relationships
+    label: Relationships
+    source: "/relationships/*"
+    fields:
+      from: { path: spdxElementId, label: From }
+      type: { path: relationshipType, label: Relationship }
+      to: { path: relatedSpdxElement, label: To }
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: packages-summary
+        label: Packages
+        layout: dashboard
+        dataset: packages
+        columns: 3
+        widgets:
+          - { type: tile, label: Packages }
+          - type: tile
+            label: No license concluded
+            note: The file says NOASSERTION or NONE, or states nothing.
+            ofTotal: true
+            filter: { any: [ { field: concluded, missing: true }, { field: concluded, equals: NOASSERTION }, { field: concluded, equals: NONE } ] }
+          - { type: bar, label: Purpose, note: As stated in the file., groupBy: purpose }
+          - { type: bar, label: License concluded, groupBy: concluded, span: 2 }
+          - { type: bar, label: Supplier, groupBy: supplier }
+      - id: relationships-summary
+        label: Relationships
+        layout: dashboard
+        dataset: relationships
+        columns: 3
+        widgets:
+          - { type: tile, label: Relationships }
+          - { type: bar, label: Kind of relationship, groupBy: type, span: 2 }
+      - id: about
+        label: About this file
+        source: /
+        layout: fields
+        fields:
+          - { path: name, label: Name }
+          - { path: "creationInfo/creators/*", label: Written by, format: list }
+          - { path: creationInfo/created, label: Written, format: datetime }
+          - { path: creationInfo/licenseListVersion, label: License list version }
+          - { path: dataLicense, label: License of this file }
+          - { path: documentNamespace, label: Namespace, format: code }
+          - { path: comment, label: Comment }
+  - id: packages
+    label: Packages
+    sections:
+      - id: packages-table
+        label: Packages
+        layout: table
+        dataset: packages
+        emptyText: This file lists no packages.
+        columns:
+          - { field: name }
+          - { field: version, width: narrow }
+          - { field: concluded }
+          - { field: declared }
+          - { field: supplier }
+          - { field: purpose, width: narrow }
+        filters:
+          - { field: concluded }
+          - { field: purpose }
+          - { field: supplier }
+        detail:
+          fields:
+            - { path: name, label: Package }
+            - { path: versionInfo, label: Version }
+            - { path: summary, label: Summary }
+            - { path: description, label: Description }
+            - { path: licenseConcluded, label: License concluded }
+            - { path: licenseDeclared, label: License declared }
+            - { path: licenseComments, label: About the license }
+            - { path: copyrightText, label: Copyright }
+            - { path: supplier, label: Supplier }
+            - { path: originator, label: Originator }
+            - { path: downloadLocation, label: Download location, format: code }
+            - { path: homepage, label: Home page, format: url }
+            - { path: sourceInfo, label: About the source }
+            - { path: primaryPackagePurpose, label: Purpose }
+            - { path: filesAnalyzed, label: Files analyzed, format: boolean }
+            - { path: packageFileName, label: File name, format: code }
+            - { path: comment, label: Comment }
+            - { path: "externalRefs/*/referenceLocator", label: Identifiers, format: list }
+            - { path: "checksums/*/checksumValue", label: Checksums, format: list }
+            - { path: SPDXID, label: SPDX ID, format: code }
+  - id: files
+    label: Files
+    sections:
+      - id: files-table
+        label: Files
+        layout: table
+        dataset: files
+        emptyText: This file lists no single files.
+        columns:
+          - { field: name, width: wide }
+          - { field: types }
+          - { field: concluded }
+        filters: [ { field: types }, { field: concluded } ]
+        detail:
+          fields:
+            - { path: fileName, label: File, format: code }
+            - { path: "fileTypes/*", label: Types, format: list }
+            - { path: licenseConcluded, label: License concluded }
+            - { path: "licenseInfoInFiles/*", label: Licenses in the file, format: list }
+            - { path: copyrightText, label: Copyright }
+            - { path: "checksums/*/checksumValue", label: Checksums, format: list }
+            - { path: SPDXID, label: SPDX ID, format: code }
+  - id: relationships
+    label: Relationships
+    sections:
+      - id: relationships-table
+        label: Relationships
+        layout: table
+        dataset: relationships
+        emptyText: This file states no relationships.
+        columns:
+          - { field: from }
+          - { field: type }
+          - { field: to }
+        filters: [ { field: type } ]
+        detail:
+          fields:
+            - { path: spdxElementId, label: From, format: code }
+            - { path: relationshipType, label: Relationship }
+            - { path: relatedSpdxElement, label: To, format: code }
+            - { path: comment, label: Comment }
+fit:
+  required:
+    - { path: /spdxVersion }
+  expected: []

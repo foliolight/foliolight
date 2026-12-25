@@ -1,0 +1,115 @@
+{
+  "assessment-results": {
+    "uuid": "f54b6184-0456-4291-b6e8-f5fc33d6ca70",
+    "metadata": {
+      "title": "Aster Example Cloud Security Assessment Results (2026.10)",
+      "version": "2026.10",
+      "oscal-version": "1.1.2",
+      "props": [
+        {
+          "name": "example-system-tier",
+          "ns": "https://example.com/ns/oscal-ext",
+          "value": "moderate"
+        }
+      ],
+      "roles": [
+        {
+          "id": "system-owner",
+          "title": "System Owner"
+        },
+        {
+          "id": "security-lead",
+          "title": "Information System Security Lead"
+        }
+      ],
+      "parties": [
+        {
+          "uuid": "3ae5aeba-a109-4e82-8fb0-23df9f79040e",
+          "type": "organization",
+          "name": "Aster Example Cloud",
+          "email-addresses": [
+            "avery.example-chen@example.com"
+          ],
+          "telephone-numbers": [
+            {
+              "type": "office",
+              "number": "202-555-0100"
+            }
+          ],
+          "links": [
+            {
+              "href": "https://example.com",
+              "rel": "homepage"
+            }
+          ]
+        }
+      ],
+      "responsible-parties": [
+        {
+          "role-id": "system-owner",
+          "party-uuids": [
+            "3ae5aeba-a109-4e82-8fb0-23df9f79040e"
+          ]
+        }
+      ],
+      "last-modified": "2026-10-12T15:00:00Z",
+      "published": "2026-10-12T15:00:00Z"
+    },
+    "import-ap": {
+      "href": "../SAP/sap-2026-09.json"
+    },
+    "results": [
+      {
+        "uuid": "3704dc52-baff-4491-9240-6564bdfbacfb",
+        "title": "Annual Assessment Result (2026.10)",
+        "description": "Synthetic assessment findings for viewer testing.",
+        "start": "2026-10-12T15:00:00Z",
+        "reviewed-controls": {
+          "control-selections": [
+            {
+              "include-controls": [
+                {
+                  "control-id": "ac-2"
+                },
+                {
+                  "control-id": "ra-5"
+                }
+              ]
+            }
+          ]
+        },
+        "observations": [
+          {
+            "uuid": "3aed0a6b-cc3e-4b53-93f6-fd5466d7b0c0",
+            "title": "Scanner Coverage Verification",
+            "description": "Automated scans ran on schedule across test hosts.",
+            "methods": [
+              "EXAMINE",
+              "TEST"
+            ],
+            "collected": "2026-10-12T15:00:00Z"
+          }
+        ],
+        "findings": [
+          {
+            "uuid": "ceae4c72-1672-4e8e-b950-2be973934874",
+            "title": "Delayed Configuration Baseline Verification",
+            "description": "One test environment lagged behind baseline enforcement.",
+            "target": {
+              "type": "objective-id",
+              "target-id": "cm-6_obj",
+              "status": {
+                "state": "not-satisfied"
+              }
+            },
+            "related-observations": [
+              {
+                "observation-uuid": "3aed0a6b-cc3e-4b53-93f6-fd5466d7b0c0"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "description": "Source names for testing safe Windows export filename sanitization.",
+  "cases": [
+    {
+      "source": "bad<>:\"/\\|?*name.json",
+      "mustNotContain": "<>:\"/\\|?*"
+    },
+    {
+      "source": "ctrl\u0001\u001fname.json",
+      "mustNotContainControlChars": true
+    },
+    {
+      "source": "trailing-dots...",
+      "mustNotEndWithDotOrSpace": true
+    },
+    {
+      "source": "CON",
+      "mustNotBeReservedDeviceName": true
+    },
+    {
+      "source": "aux.json",
+      "mustNotBeReservedDeviceName": true
+    },
+    {
+      "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json",
+      "maxLength": 200
+    }
+  ]
+}

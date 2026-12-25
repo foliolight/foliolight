@@ -26,11 +26,11 @@ flowchart LR
 
 ## 3. Detection
 
-Detection runs in stages and records a confidence for each candidate. It reads at most the first 64 KB and only after the user selects a file.
+Detection runs in stages and records a confidence for each candidate. The file kind comes from the first 64 KB. Recognizing a known format needs every top-level field, which one capped streaming pass collects without building a tree. It runs when the user opens a file, and in the background for the files of a [new system](opening-files.md#3a-reviewing-a-new-systems-files).
 
 | Stage | Signal | Example |
 | --- | --- | --- |
-| 1. Extension | `.json`, `.xml`, `.yaml`, `.yml`, `.csv`, `.sarif`, and others | `ssp.json` |
+| 1. Extension | `.json`, `.xml`, `.yaml`, `.yml`, `.csv`, `.tsv`, `.sarif`, and `.json.gz`, `.xml.gz`, `.csv.gz` | `ssp.json` |
 | 2. Content sniff | Byte order mark, first non-whitespace character (`{`, `[`, `<`), YAML document marker or key pattern | `<?xml` |
 | 3. Schema hints | JSON `$schema`, XML root namespace, SARIF `version` plus `runs`, CycloneDX `bomFormat`, SPDX `spdxVersion` | `http://csrc.nist.gov/ns/oscal/1.0` |
 | 4. OSCAL model and version | JSON or YAML root key, or XML root element, plus `metadata/oscal-version` | `system-security-plan`, `1.1.2` |
@@ -128,7 +128,7 @@ Defaults (ASSUMPTION A-07). Policy can lower them; users can raise some of them.
 | Entity references other than the five predefined and numeric character references | Rejected | XML |
 | Aliases and anchors | Rejected by default | YAML |
 | Custom tags | Treated as plain strings | YAML |
-| Duplicate keys | Last value kept, warning shown, both locations listed | JSON, YAML |
+| Duplicate keys | Last value kept, warning shown, both locations listed. In JSON they are found while the whole file is read, so the warning can follow the first page. The first 20 are listed | JSON, YAML |
 | Invalid UTF-8 | Displayed with replacement characters and a warning | All |
 | Decoded base64 attachment | 25 MB | OSCAL back-matter and others |
 
@@ -149,12 +149,13 @@ YAML is interpreted with the YAML 1.2 core schema, so values like `no` and `on` 
 | JSON, XML, YAML (generic) | 1 | Outline and Source views |
 | OSCAL (all six model families) | 1 (generic OSCAL view), 2 (built-in Document views) | |
 | CSV | 2 | First-class machine-readable input: generic table view, datasets, charts, and dashboards. See Section 9A. Export of on-screen tables to CSV and XLSX is covered separately in [export](export.md). |
-| XLSX (read-only) | 7 | Many POA&M deliverables are spreadsheets. Values only; formulas shown as text, never evaluated; macros ignored. |
-| SARIF | 7 | Results table grouped by rule and severity |
-| CycloneDX (JSON, XML) | 7 | Components, licenses, vulnerabilities |
-| SPDX (JSON, tag-value) | 7 | Packages, relationships, licenses |
+| XLSX (read-only) | 7 | Built in. Many POA&M deliverables are spreadsheets. See Section 9B. |
+| SARIF 2.1 | 7 | Built in: results by level, rule and file, a table of results, and the rules. A result without a level is counted as not stated, because its level is then the one of its rule. |
+| CycloneDX (JSON, XML) | 7 | Built in: components, licenses, vulnerabilities, services, dependencies. Components inside other components are listed with the outer one and not counted. |
+| SPDX 2 (JSON, YAML) | 7 | Built in: packages, files, relationships, licenses. SPDX 3 opens in the outline. The tag-value form (`.spdx`) is not read. |
+| JSON Web Key Set (RFC 7517) | 7 | Built in: a table of the public keys. Foliolight does not check signatures with them. |
 | Markdown | 7 | Safe rendering, no raw HTML |
-| Zip archives (read-only) | 7 | Read in memory without extraction; strict limits on entry count, total expanded size, compression ratio, and path names |
+| Zip archives (read-only) | 7 | Opens like a folder in the library. See [library convention](library-convention.md#4a-archives) |
 | PDF, DOCX, VSDX, draw.io | Not planned in-app | Open in the default application through the safe launcher |
 
 ## 9A. CSV as a machine-readable input
@@ -168,7 +169,7 @@ CSV is accepted as a machine-readable format. It is flat and carries no types or
 | Standard | RFC 4180, including quoted fields with commas and line breaks. |
 | Delimiter | Sniffed from the first 64 KB: comma, semicolon, tab, or pipe. The status bar shows the result, and the reviewer can override it. |
 | Encoding | UTF-8 (with or without BOM) and UTF-16 with BOM. Anything else is read as Windows-1252, with a warning. |
-| Header row | The first non-empty row by default. A view can set `csv.headerRow` (for example 3) for reports with title lines above the table. Without headers, columns are named `Column 1`, `Column 2`, and so on. |
+| Header row | The first non-empty row, unless title lines stand above the table. Rows that fill one or two cells above a wider table are titles: they are kept as notes of the file and shown above its content, not as records. Without headers, columns are named `Column 1`, `Column 2`, and so on. |
 | Ragged rows | Rows with too few or too many cells are kept and flagged, and the extra cells are shown as `Extra 1`, `Extra 2`. |
 | Formulas | Cells that look like spreadsheet formulas (for example `=SUM(A1:A9)`) are shown as text. Nothing is ever evaluated. |
 | Types | Every cell is text until a view or the builder assigns a type. The builder suggests types by sampling (numbers, dates, booleans such as `Yes` and `No`). |
@@ -187,7 +188,7 @@ Headers containing spaces or punctuation are addressed with a quoted key (`/rows
 
 ### Minimal schema needs
 
-- **No view needed:** every CSV opens as a generic table with sorting, filtering, search, and "Chart this column" on every header.
+- **No view needed:** every CSV opens as a generic table with sorting, filtering, search, and "Chart this column". It shows every column, up to 100. A file with headings only has no table, so it opens in Outline.
 - **A small view unlocks dashboards:** a CSV view only needs a dataset that maps column headers to field names, plus date formats where the file does not use ISO 8601:
 
   ```yaml
@@ -222,6 +223,22 @@ Comments anchor to the view's row key (for example, `Finding ID`) so they surviv
 ### What CSV cannot do
 
 CSV cannot carry nested data (such as controls with statements), embedded attachments, or a declaration of which format version it follows, and spreadsheet tools often change dates and long numbers when saving. Foliolight shows exactly what is in the file and flags values that do not convert, for example dates counted as "Unparseable." Whether a program accepts CSV for a given submission is decided by that program, not by Foliolight.
+
+## 9B. Excel workbooks
+
+An `.xlsx` or `.xlsm` file opens as a set of tables, one for each sheet. It is read in memory and turned into lists of records, so the outline, tables, charts, views, comments, comparing and export work as they do for JSON. In a view it counts as `json`, and the name of a sheet is a field of the file: `/"Open items"/*`.
+
+- **Headings:** the first row, of the first 30, that fills most of the width of the table. What stands above it is shown in a notice. Repeated and empty headings get the same names as in CSV. A sheet with one column is a list of texts.
+- **Values:** as saved in the file. Nothing is calculated. A cell with a formula shows its saved value, and a notice counts these cells. A formula without a saved value is shown as text.
+- **Dates:** a number with a date format becomes `2026-10-14`, or `2026-10-14T09:30:00` with a time. Other number formats are not applied, so 50% is shown as `0.5`.
+- **Hidden sheets** are shown, and a notice names them. Hidden rows and columns are shown without a notice.
+- **Not read:** macros, links to other workbooks, charts, pictures, and the comments and colors of cells.
+- **Limits:** those of archives, 500 sheets, 1 GB expanded from all parts together, and 256 MB of text in all sheets together. A worksheet part that two sheets name is refused.
+- A column without a heading appears only in the rows where it has a value.
+- There is no source tab, because the file is not text.
+- A file with a password, and the older `.xls` format, are not read.
+
+The date of the plan inside the workbook is not used to order files. The date in the file name is, or else the date on disk.
 
 ## 10. Structure checks on open
 

@@ -1,0 +1,45 @@
+{
+  "cases": [
+    {
+      "file": "vdr-vs-avi-tie.json",
+      "tiedFormats": [
+        "vulnerability-detail-report",
+        "accepted-vulnerability-info"
+      ],
+      "expectedStatus": "tie",
+      "reason": "Satisfies all required root fields of both Vulnerability Detail Report and Accepted Vulnerabilities."
+    },
+    {
+      "file": "advisor-vs-assessor-tie.json",
+      "tiedFormats": [
+        "advisor-information",
+        "assessor-information"
+      ],
+      "expectedStatus": "tie",
+      "reason": "Satisfies all required root fields of both Advisor Information and Assessor Information."
+    },
+    {
+      "file": "scn-vs-incident-tie.json",
+      "tiedFormats": [
+        "significant-change-notifications",
+        "incident-report"
+      ],
+      "expectedStatus": "tie",
+      "reason": "Satisfies all required root fields of both Significant Change Notification and Incident Report."
+    },
+    {
+      "file": "shared-header-only-tie.json",
+      "tiedFormats": [],
+      "expectedStatus": "ambiguous_or_unrecognized",
+      "reason": "Only shared header fields present; must not decisively match any format alone."
+    },
+    {
+      "file": "avi-vs-hva-partial-tie.json",
+      "tiedFormats": [
+        "accepted-vulnerability-info"
+      ],
+      "expectedStatus": "likely",
+      "reason": "acceptedVulnerabilities is a list in both AVI and HVA, but AVI is closer (2 of 3 required fields, not 2 of 4). Must be shown as a likely match with a missing field."
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+# Written by tools/make-oscal-views.py. Do not edit by hand.
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: builtin:oscal/component-definition
+  name: OSCAL Component Definition
+  version: 1.0.0
+  description: Reusable components and the controls they help meet.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - oscal: { model: component-definition, versions: ">=1.0.0, <2.0.0" }
+display:
+  title: /component-definition/metadata/title
+  summary:
+    - { path: /component-definition/metadata/version, label: Version }
+    - { path: /component-definition/metadata/last-modified, label: Last changed, format: datetime }
+datasets:
+  - id: components
+    label: Components
+    source: /component-definition/components/*
+    key: title
+    fields:
+      title: { path: title, label: Component }
+      type: { path: type, label: Type }
+      controls: { path: "control-implementations/*/implemented-requirements/*", label: Controls, type: count }
+      description: { path: description, label: Description }
+  - id: requirements
+    label: Controls
+    source: /component-definition/components/*/control-implementations/*/implemented-requirements/*
+    key: control
+    fields:
+      control: { path: control-id, label: Control }
+      family: { path: control-id, label: Family, type: family }
+      description: { path: description, label: Implementation }
+  - id: resources
+    label: Attachments
+    source: /component-definition/back-matter/resources/*
+    key: title
+    fields:
+      title: { path: title, label: Title }
+      embedded: { path: base64/filename, label: Embedded file }
+      links: { path: "rlinks/*", label: Linked files, type: count }
+      description: { path: description, label: Description }
+pages:
+  - id: components
+    label: Components
+    sections:
+      - id: summary
+        label: Summary
+        layout: dashboard
+        dataset: components
+        columns: 3
+        widgets:
+          - { type: tile, label: Components }
+          - { type: bar, label: Type, groupBy: type, span: 2 }
+      - id: components-table
+        label: Components
+        layout: table
+        dataset: components
+        emptyText: This file lists no components.
+        columns:
+          - { field: title }
+          - { field: type, width: narrow }
+          - { field: controls, format: number, width: narrow }
+          - { field: description, width: wide }
+        filters: [ { field: type } ]
+        detail:
+          fields:
+            - { path: title, label: Component }
+            - { path: type, label: Type }
+            - { path: description, label: Description, format: markdown }
+            - { path: purpose, label: Purpose, format: markdown }
+            - { path: "control-implementations/*/source", label: Controls come from, format: file-link }
+            - { path: "control-implementations/*/implemented-requirements/*/control-id", label: Controls, format: control-id }
+            - { path: "responsible-roles/*/role-id", label: Responsible roles, format: uuid-link }
+            - { path: "links/*/href", label: Links, format: file-link }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: "props/*", label: Properties }
+            - { path: uuid, label: UUID, format: code }
+  - id: requirements
+    label: Controls
+    sections:
+      - id: requirements-table
+        label: Controls
+        layout: table
+        dataset: requirements
+        emptyText: This file links no controls to its components.
+        columns:
+          - { field: control, format: control-id, width: narrow }
+          - { field: description, width: wide }
+        defaultSort: { field: control }
+        groupBy: family
+        filters: [ { field: family } ]
+        detail:
+          fields:
+            - { path: control-id, label: Control, format: control-id }
+            - { path: description, label: Implementation, format: markdown }
+            - { path: "statements/*/description", label: Statements, format: markdown }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: "props/*", label: Properties }
+            - { path: uuid, label: UUID, format: code }
+  - id: capabilities
+    label: Capabilities
+    sections:
+      - id: capabilities-list
+        label: Capabilities
+        source: /component-definition/capabilities/*
+        layout: cards
+        emptyText: This file lists no capabilities.
+        fields:
+          - { path: name, label: Capability }
+          - { path: description, label: Description, format: markdown }
+          - { path: "incorporates-components/*/component-uuid", label: Components, format: uuid-link }
+  - id: people
+    label: People
+    sections:
+      - id: responsible
+        label: Responsible parties
+        source: /component-definition/metadata/responsible-parties/*
+        layout: cards
+        emptyText: This file names no responsible parties.
+        fields:
+          - { path: role-id, label: Role, format: uuid-link }
+          - { path: "party-uuids/*", label: Party, format: uuid-link }
+      - id: parties
+        label: Parties
+        source: /component-definition/metadata/parties/*
+        layout: cards
+        emptyText: This file names no parties.
+        fields:
+          - { path: name, label: Name }
+          - { path: type, label: Type }
+          - { path: "email-addresses/*", label: Email }
+          - { path: "telephone-numbers/*/number", label: Phone }
+          - { path: "links/*/href", label: Links, format: file-link }
+      - id: roles
+        label: Roles
+        source: /component-definition/metadata/roles/*
+        layout: cards
+        collapsed: true
+        emptyText: This file names no roles.
+        fields:
+          - { path: title, label: Role }
+          - { path: id, label: ID, format: code }
+          - { path: description, label: Description, format: markdown }
+  - id: resources
+    label: Attachments
+    sections:
+      - id: resources-table
+        label: Attachments
+        layout: table
+        dataset: resources
+        emptyText: This file has no attachments.
+        columns:
+          - { field: title, width: wide }
+          - { field: embedded, label: Embedded file }
+          - { field: links, label: Linked files, format: number, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: title, label: Title }
+            - { path: description, label: Description, format: markdown }
+            - { path: base64, label: Embedded file, format: image }
+            - { path: "rlinks/*/href", label: Linked files, format: file-link }
+            - { path: "document-ids/*/identifier", label: Document IDs }
+            - { path: "citation/text", label: Citation, format: markdown }
+            - { path: remarks, label: Remarks, format: markdown }
+            - { path: "props/*", label: Properties }
+            - { path: uuid, label: UUID, format: code }
+  - id: document
+    label: About this file
+    sections:
+      - id: about
+        label: About this file
+        source: /component-definition/metadata
+        layout: fields
+        fields:
+          - { path: title, label: Title }
+          - { path: version, label: Version }
+          - { path: oscal-version, label: OSCAL version }
+          - { path: last-modified, label: Last changed, format: datetime }
+          - { path: published, label: Published, format: datetime }
+          - { path: "document-ids/*/identifier", label: Document IDs }
+          - { path: remarks, label: Remarks, format: markdown }
+      - id: properties
+        label: Properties
+        source: /component-definition/metadata/props/*
+        layout: cards
+        emptyText: This file states no properties of its own.
+        fields:
+          - { path: name, label: Name }
+          - { path: value, label: Value }
+          - { path: ns, label: Defined by, format: url }
+      - id: revisions
+        label: Revisions
+        source: /component-definition/metadata/revisions/*
+        layout: cards
+        emptyText: This file lists no earlier revisions.
+        fields:
+          - { path: version, label: Version }
+          - { path: title, label: Title }
+          - { path: last-modified, label: Changed, format: datetime }
+          - { path: remarks, label: Remarks, format: markdown }
+fit:
+  required:
+    - { path: /component-definition/metadata }
+  expected: []

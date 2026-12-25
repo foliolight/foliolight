@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: foliolight/incident-report
+  name: Incident Report
+  version: 1.0.0
+  description: What happened, its effect, and the recovery so far.
+  license: Apache-2.0
+match:
+  formats: [json, yaml]
+  all:
+    - structure: incident-report
+display:
+  title: /providerTrackingId
+  summary:
+    - { path: /reportType, label: Type of report }
+    - { path: /providerTrackingId, label: Tracking ID }
+    - { path: /certificationPackageOverviewUri, label: Package overview, format: url }
+sections:
+  - id: incident
+    label: Incident
+    source: /
+    layout: fields
+    fields:
+      - { path: "incidentDescription", label: "Description" }
+      - { path: "federalIncidentCoordinator", label: "Federal incident coordinator" }
+      - { path: "functionalImpact", label: "Functional impact" }
+      - { path: "observedActivity", label: "Observed activity" }
+      - { path: "rootCause", label: "Root cause" }
+      - { path: "affectedAgencies", label: "Affected agencies", format: list }
+      - { path: "relatedCveIds", label: "Related CVEs", format: list }
+      - { path: "indicatorsOfCompromise", label: "Indicators of compromise", format: list }
+  - id: timeline
+    label: Timeline
+    source: /timeline
+    layout: fields
+    fields:
+      - { path: "startedAt", label: "Started", format: datetime }
+      - { path: "detectedAt", label: "Detected", format: datetime }
+      - { path: "detectionSource", label: "Detection source" }
+      - { path: "evaluationCompletedAt", label: "Evaluation completed", format: datetime }
+  - id: milestones
+    label: Milestones
+    source: /timeline/milestones/*
+    layout: cards
+    fields:
+      - { path: "occurredAt", label: "When", format: datetime }
+      - { path: "milestoneDescription", label: "What" }
+  - id: impact
+    label: Potential impact
+    source: /potentialImpact
+    layout: fields
+    fields:
+      - { path: "currentRating", label: "Current rating", format: number }
+      - { path: "historicalRating", label: "Earlier ratings", format: list }
+      - { path: "evaluationNotes", label: "Notes" }
+  - id: recovery
+    label: Recovery
+    source: /
+    layout: fields
+    fields:
+      - { path: "recoveryPlan", label: "Recovery plan" }
+      - { path: "responseAndRecoveryActivities", label: "Response and recovery so far" }
+      - { path: "resolvedAt", label: "Resolved", format: datetime }

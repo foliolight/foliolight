@@ -46,7 +46,7 @@ These decisions were made by the project owner during planning.
 | Comments storage | One sidecar file per document-type folder, next to the source files. Comments anchor to stable identifiers so they survive across file versions. | See [comments-store spec](specs/comments-store.md). |
 | Unwritable folders | Commenting is disabled for that folder, with a clear explanation. | No silent fallback location. |
 | Concurrent reviewers | Assume one reviewer per library at a time. | External-modification detection still included. |
-| Archives (.zip) | Deferred until after the beta. | Planned for Phase 7. |
+| Archives (.zip) | Deferred until after the beta. | Built in Phase 7: read-only, and nothing is extracted. |
 | Schema format | Accept YAML and JSON. The schema builder writes canonical YAML (safe subset). | |
 | Update model | Download and verify. The app never executes the download; the user replaces files manually. | |
 | OSCAL coverage | All six model families: SSP, SAR, POA&M, SAP, Catalog/Profile, Component Definition. | Delivered in priority order. |
@@ -58,7 +58,8 @@ These decisions were made by the project owner during planning.
 | Executable signing | Tentative: executables will probably **not** be Authenticode-signed. Releases still publish hashes, a minisign signature over the hashes, and GitHub build provenance attestations. | Consequences are in risk R-02 and the [release plan](release/release-and-distribution.md#signing). |
 | Documentation layout | Master plan plus split specs. | This document set. |
 | Program JSON artifacts ([issue #2](https://github.com/foliolight/foliolight/issues/2)) | Non-OSCAL JSON that declares a published program schema in `$schema` is detected and matched by pack views, with a synthetic fixture and an example pack from the start. | Core stays program-neutral. See [view-schema 6D](specs/view-schema.md#6d-where-program-specific-dashboards-live). |
-| Preloaded FedRAMP JSON schemas | Foliolight ships the eleven JSON schemas FedRAMP publishes for submission artifacts, as unmodified copies in a **bundled pack** with ready-made views and an informational structure check. They are not required: the pack can be switched off, and every file opens without them. | Data in a pack, not code in the core. Redistribution terms and use of the program name are to be confirmed before launch (A-32, question 12). See [bundled-program-schemas](specs/bundled-program-schemas.md). |
+| Preloaded FedRAMP JSON schemas | Foliolight ships the eleven JSON schemas FedRAMP publishes, as unmodified copies pulled from [github.com/FedRAMP/schemas](https://github.com/FedRAMP/schemas), in a **bundled pack** with ready-made views and an informational structure check. The same JSON is also published at [fedramp.gov/schemas](https://www.fedramp.gov/schemas/), minified. They are suggested schemas for industry use, not required, and not sensitive. The pack can be switched off. | Owner decision of 2026-11-20 on referencing them and on name use (A-32, A-33). The repository declares no license. See [bundled-program-schemas](specs/bundled-program-schemas.md). |
+| Public agency schemas | Foliolight intends to include schemas that government agencies publish publicly, FedRAMP first, using the name only to identify the schemas and without using trademarks, logos, or seals. | See [TRADEMARKS](../TRADEMARKS.md). |
 | Cross-document links ([issue #3](https://github.com/foliolight/foliolight/issues/3)) | A field holding an identifier (for example, a control ID in a POA&M item) can link to the matching item in another file from the same CSP, opened on selection. | No joins, no cross-CSP links. See [view-schema 8A](specs/view-schema.md#8a-cross-document-links). |
 | File identity and hash check ([issue #4](https://github.com/foliolight/foliolight/issues/4)) | The viewer's top-right corner shows the open file's name and the end of its SHA-256. Selecting it opens a popover with the full hash, a paste box to compare with a hash from the CSP, and the result of any `SHA256SUMS` file in the folder. | Wording stays narrow ("matches the hash you pasted"). See [ui 4A](specs/ui.md#4a-file-identity-badge-and-hash-check). |
 | Version ordering ([issue #5](https://github.com/foliolight/foliolight/issues/5)) | Default order uses the date inside the document, then a version or date in the file name, then file modified time marked "estimated." | Rationale in 7.1 and [library-convention](specs/library-convention.md#why-the-default-is-the-date-inside-the-document); the code must carry the same rationale as a comment. |
@@ -180,7 +181,7 @@ flowchart LR
 | Component | Responsibility | Key constraints |
 | --- | --- | --- |
 | Library scanner | Enumerate CSP and document-type folders, apply mapping rules, report name, type, size, and modified time. | Never reads file contents during listing. Does not follow symlinks or junctions. Skips OneDrive cloud-only placeholders for any content sniffing. |
-| Detection | Decide format (JSON, XML, YAML, others), OSCAL model and version, and matching view schema. | Reads at most the first 64 KB for sniffing, and only when the user selects a file. |
+| Detection | Decide format (JSON, XML, YAML, others), OSCAL model and version, and matching view schema. | Recognizes formats by structure, with one capped streaming pass over the top-level fields. Runs when the user opens a file, and in the background when a new system folder is added (see 7.1). Never during ordinary listing. |
 | Parsers | Convert bytes to a unified node model with byte spans. | Hard limits on size, depth, node count, string length. No DTDs, no YAML aliases. |
 | Structural index | For large files, build an offset index incrementally and serve child pages on demand. | UI never receives a whole large document; it requests pages. |
 | OSCAL module | Model detection, UUID index, back-matter resource resolution, internal `#uuid` link resolution, Markdown rendering of markup fields. | No remote fetches. Imports are displayed, not resolved remotely. |
@@ -203,7 +204,7 @@ sequenceDiagram
   participant Disk as Library folder
   User->>UI: Select file in library
   UI->>Core: detect(fileId)
-  Core->>Disk: Read first 64 KB (read-only, shared)
+  Core->>Disk: Stream top-level fields, capped (read-only, shared)
   Core-->>UI: Format, OSCAL model, candidate view schemas
   User->>UI: Open
   UI->>Core: open(fileId, schemaId)
@@ -293,14 +294,15 @@ Full spec: [specs/library-convention.md](specs/library-convention.md).
 
 - Default convention: `Packages/<CSP>/<DocType>/<files>` with document types `SSP`, `SAP`, `SAR`, `POAM`, and `Other` (ASSUMPTION A-14 adds `SAP` to the example layout because SAP is an in-scope OSCAL model).
 - Optional `foliolight-library.yaml` at the library root, or rules stored in app config, maps arbitrary folder names to document types using case-insensitive names, aliases, globs, or regular expressions.
-- Lazy listing: names, types (by extension), sizes, and modified dates only. Content sniffing happens only on selection.
+- Lazy listing: names, types (by extension), sizes, and modified dates only. Ordinary listing never reads contents.
+- **New systems are checked when they are added.** When a system folder is seen for the first time, Foliolight reads its files in the background, says which known format each one matches, and shows one screen to confirm them. This replaces the earlier rule that nothing is read until a file is opened. The work can be cancelled, skips cloud-only files, and never blocks reading. Files added later to a system already set up are checked when they are opened. See [opening-files Section 3A](specs/opening-files.md#3a-reviewing-a-new-systems-files).
 - "Current" file per document type: **challenge** to the original idea of "most recently modified" ([issue #5](https://github.com/foliolight/foliolight/issues/5)). The default `auto` order is:
   1. The date inside the document (OSCAL `metadata/last-modified`, or a date field named by the view or pack), read from the first 64 KB of each file only when that folder is expanded.
   2. A version or date in the file name (for example `ssp-v4` or `2026-10`).
   3. File modified time, with the ordering marked "estimated."
 
   **Why:** ideally agencies add files one by one as they download them and never modify them, so modified times would stay in order. But copying, unzipping, restoring, or syncing a folder can reset those times, while the date the provider's tool wrote inside the file does not change. Version numbers or dates in file names, where providers use them, are the next best indicator of which file is latest. Modified time stays as the fallback because every file has one. This rationale must also appear as a comment in the ordering code. When the two orders disagree, the folder shows a short note. Rules can force one strategy, and the user can always pin a different file as current.
-- Older versions are listed under the current file and can be opened or compared side by side in a later phase.
+- Older versions are listed under the current file and can be opened or [compared side by side](specs/ui.md#4c-comparing-two-files).
 - Large libraries: streaming enumeration, per-folder lazy expansion, depth limits, no symlink or junction following, and manual or on-focus refresh for network shares where change notifications are unreliable.
 
 ### 7.2 Rendering and viewing
@@ -309,9 +311,9 @@ Full spec: [specs/parsers-and-formats.md](specs/parsers-and-formats.md).
 
 - Three viewer modes for every file: **Outline** (navigable tree), **Document** (sections, fields, and tables driven by a view schema), and **Source** (read-only text with line numbers and syntax highlighting, paged for large files).
 - Search across the open file (keys and values), filters on table columns, collapse and expand all, breadcrumbs, and jump to OSCAL UUID or control ID.
-- v1 formats: JSON, XML, YAML, with OSCAL awareness for all six models, and **CSV as a first-class machine-readable input** (below). Roadmap: XLSX (many POA&M deliverables are spreadsheets), SARIF, CycloneDX, SPDX, Markdown, then archives.
+- v1 formats: JSON, XML, YAML, with OSCAL awareness for all six models, and **CSV as a first-class machine-readable input** (below). Later additions, now built: XLSX (many POA&M deliverables are spreadsheets), SARIF, CycloneDX, SPDX, and archives. Roadmap: Markdown.
 - **CSV input** (Phase 2, alongside the dataset engine). Some providers deliver vulnerability detail reports, inventories, or POA&M lists as CSV while others use JSON or XML, so CSV gets the same tables, filters, charts, and dashboards. Spec: [parsers-and-formats Section 9A](specs/parsers-and-formats.md#9a-csv-as-a-machine-readable-input).
-  - **Limited schema needs:** a CSV opens immediately as a sortable, filterable table, with "Chart this column" on every header and no view needed. A view only has to map column headers to field names (and, where needed, date formats) to unlock saved dashboards.
+  - **Limited schema needs:** a CSV opens immediately as a sortable, filterable table, with "Chart this column" and no view needed. A view only has to map column headers to field names (and, where needed, date formats) to unlock saved dashboards.
   - **Same dashboard, different formats:** a CSV view can extend a JSON or XML view and replace only its dataset mapping, so a VDR dashboard shows the same counts (totals, dispositions, IRV+LEV, NIRV+LEV, NLEV, impact ratings) whether one CSP sends JSON and another sends CSV.
   - CSV is treated as untrusted input like everything else: formulas are shown as text and never evaluated, and size, row, column, and cell limits apply.
 - Images: PNG, JPEG, GIF, WebP, BMP, and SVG render inline when embedded as base64 (for example, OSCAL back-matter `base64` resources) or when linked files are inside the library. SVG renders only through an image element, which cannot run scripts or load external resources.
@@ -427,7 +429,7 @@ foliolight-cli update verify <downloaded-zip>
 foliolight-cli doctor
 ```
 
-Every command supports `--json` with a stable envelope, never prompts unless `--interactive` is given, and uses documented exit codes.
+Every command supports `--json` with a stable envelope, never prompts, and uses documented exit codes.
 
 ## 10. Security summary
 
@@ -448,7 +450,7 @@ Full threat model: [security/threat-model.md](security/threat-model.md).
 
 Full plan: [release/release-and-distribution.md](release/release-and-distribution.md).
 
-- Primary artifact: a portable zip per architecture containing both executables, README, LICENSE, NOTICE, third-party license inventory, and SBOM. A larger fixed-version WebView2 variant exists for Windows Server.
+- Primary artifact: a portable zip per architecture containing both executables, README, LICENSE, NOTICE, third-party license inventory, and SBOM. A larger fixed-version WebView2 variant exists for Windows Server. For a Mac, a disk image with `Foliolight.app`, the command line and the same papers.
 - Each release publishes `SHA256SUMS`, a minisign signature over the checksums, a signed `latest.json`, a CycloneDX SBOM, and GitHub build provenance attestations.
 - Tentative decision: executables will probably not be Authenticode-signed. Integrity and origin are proven by the minisign-signed hashes and GitHub build provenance attestations. The cost is SmartScreen warnings, Smart App Control blocks, and hash-only allowlisting (risk R-02). If signing is adopted later, Azure Trusted Signing (Microsoft's managed signing service) is the preferred option, subject to eligibility of whichever legal entity holds the signing identity (ASSUMPTION A-03).
 - An MSI and a winget manifest are deferred; MSIX is not recommended because its container model complicates arbitrary folder access.
@@ -526,7 +528,24 @@ Phases are sized by scope, not dates, for a team of 1 to 3 part-time contributor
 | 6. Full CLI | Remaining commands (`library add`, `csp scaffold`, `config`, `update check`, `update verify`), stable JSON envelope, exit codes, documentation. | Golden tests cover every command and JSON output. Scripts run unattended with no prompts. |
 | 7. Polish and 1.0 | Download-and-verify update flow, XLSX viewer, SARIF, CycloneDX and SPDX views, read-only zip archive support with strict limits, informational structure check for OSCAL XML (XSD), side-by-side version compare, performance tuning, published ACR, full docs. | ACR published. External security review or community audit completed and findings addressed. All open questions marked critical are decided. 1.0 tagged by two maintainers. |
 
-Post-1.0 candidates: macOS and Linux builds, MSI and winget, Mermaid or draw.io rendering, OSCAL assessment-results export of comments, localization.
+Not built as of 2026-12-23:
+
+- The download-and-verify flow and the signed manifest (Phases 6 and 7). They need signing keys. The update check itself was built on 2026-12-24, without a signature, and leads to the download page. `update verify` checks a downloaded release without a network.
+- Release provenance attestation, which depends on a build service.
+- Everything that needs people: the moderated sessions and builder tests, screen reader walkthroughs, Windows 10 and Server testing, code signing, the external security review, the conformance report, and tagging 1.0.
+
+Added after the owner's first use on a Mac, 2026-12-23, in this order. All three are built:
+
+1. **Search stays in the Document tab.** *Built 2026-12-24.* A result found from Document used to open Outline. Now Document stays open and moves to the section, row or value that holds the result, on whichever page it is. When the view does not show that part of the file, Foliolight says so and offers **Show in outline**. Outline and Source keep working as they do now. Done when browser tests cover a result in a field, in a table row beyond the first page, in a row hidden by a filter, on another page of the view, and in a field the view does not show.
+2. **Views from providers.** *Built 2026-12-24.* Three parts:
+   - *Views in the package.* A provider can ship a view pack inside its package, at a documented place. Foliolight finds it and offers its views as "Suggested by the provider". They are never applied without the user's choice, because anyone who can write to the folder could have put them there. The pack rules stay as they are: no code, the same limits, hashes and signatures, revoked keys, and an administrator's `allowUnsignedPacks: false`.
+   - *A provider guide written for AI agents.* Steps in order, exact commands, a template to copy, and `foliolight-cli pack validate` as the test of success. It tells the agent to work from made-up samples and never to include package data.
+   - *Contributing views by pull request.* A folder for provider packs that ship with later releases, a pull request checklist, and checks in `scripts/check` for the format, made-up samples, license and namespace. Being listed means "follows the format", not "endorsed". Taking pull requests needs a public repository and maintainers to review them.
+
+   Done when a made-up provider package offers its own view, a changed or refused pack is not offered and the reason is shown, and an agent given only the guide and a made-up sample makes a pack that validates. The specs for packs, opening files and the library, and the threat model, are updated with it.
+3. **A Mac download.** *Built 2026-12-24, for Apple silicon.* `scripts/package` makes `Foliolight.app` in a `.dmg`, with the command line, notices, parts list and checksums. Without an Apple Developer ID and notarization, macOS warns about it or blocks it. Windows stays a portable zip with `foliolight.exe` and `foliolight-cli.exe`. Done when the app starts from the mounted image on a Mac.
+
+Post-1.0 candidates: Linux builds, MSI and winget, Mermaid or draw.io rendering, OSCAL assessment-results export of comments, localization.
 
 ## 15. Risk register
 
@@ -537,7 +556,7 @@ Post-1.0 candidates: macOS and Linux builds, MSI and winget, Mermaid or draw.io 
 | R-03 | Maintainer attrition (stopgap project, part-time volunteers). | High | Medium | Low-maintenance architecture, sunset plan, multi-organization org owners, documented release runbook. |
 | R-04 | Quality and security of AI-assisted contributions. | Medium | High | CI gates (tests, fuzz smoke, lint, cargo-deny), CODEOWNERS on sensitive paths, small PR guidance, hostile corpus regression tests. |
 | R-05 | Scope creep toward a product (storage, analysis, monitoring). | Medium | Medium | Non-goals list, governance rule that new scope must fit the stopgap mission. |
-| R-06 | Perceived government endorsement. | Low | High | No government marks in the product name, logo, or chrome. The bundled FedRAMP schema pack uses the program name descriptively only, with a not-affiliated disclaimer, no logos or styling, and a decision recorded in question 12. README disclaimer, trademark policy, neutral wording. |
+| R-06 | Perceived government endorsement. | Low | High | No government marks in the product name, logo, or chrome. Publicly published agency schemas, especially FedRAMP, are included by name only, with a not-affiliated disclaimer and no logos, seals, or styling. README disclaimer, trademark policy, neutral wording. |
 | R-07 | Real sensitive package data posted in issues or bug reports. | Medium | High | Issue template warnings, synthetic fixtures, maintainers delete and purge sensitive attachments promptly, SECURITY.md guidance. |
 | R-08 | Sidecar comments leak when folders are copied, zipped, sent to CSPs, or synced to OneDrive. | Medium | Medium | First-use warning, visible sidecar name, export-based sharing guidance, `library verify` lists sidecars. |
 | R-09 | Large files exceed memory or responsiveness budgets in WebView2. | Medium | Medium | Core-side indexing and paging, virtualization, hard size limits with clear messages, Phase 0 spike. |
@@ -559,7 +578,7 @@ Each item is an ASSUMPTION until the project owner or community confirms it.
 | A-01 | Remote URLs are copy-only by default. Opening them in the default browser is an opt-in setting that asks for confirmation each time. | Viewer, threat model, config |
 | A-02 | The YAML parser crate (candidates: yaml-rust2 or saphyr) is chosen during Phase 0 based on safety, maintenance, and license. | Parsers |
 | A-03 | Azure Trusted Signing eligibility depends on which legal entity holds the signing identity; it may need to be the trade organization or another established entity. | Release |
-| A-04 | MPL-2.0 (weak copyleft) dependencies are disallowed unless granted a documented exception by maintainers. | Dependency policy |
+| A-04 | MPL-2.0 (weak copyleft) dependencies are disallowed, except the five that Tauri itself needs, unmodified and named in `deny.toml` (owner decision, 2026-12-22). | Dependency policy |
 | A-05 | The UI is English-only in v1, with strings externalized so localization is possible later. | UI |
 | A-06 | OSCAL 1.1.x and later 1.x versions are supported. Pre-1.0 drafts are not. Version is read from `metadata/oscal-version`. | Parsers, view schemas |
 | A-07 | Default limits: 512 MB maximum file size, nesting depth 256, 64 MB maximum single string or text node, 25 MB maximum decoded attachment, 64 MB maximum YAML file. All configurable downward by policy and upward only by explicit user setting. | Parsers, threat model |
@@ -583,12 +602,12 @@ Each item is an ASSUMPTION until the project owner or community confirms it.
 | A-25 | Field names and category definitions for program-specific vulnerability reports (for example, exposure classes and impact ratings) are confirmed with whoever publishes that format. The plan's examples use illustrative names only. | View schemas, example pack |
 | A-26 | Document session cache defaults: at most 3 sessions or 768 MB total, whichever comes first. | Memory model |
 | A-27 | The hash check supports SHA-256 (default), SHA-384, and SHA-512. MD5 and SHA-1 hashes are recognized by length and explained as too weak, not computed. | UI, CLI, threat model |
-| A-28 | An XLSX writer crate with a streaming (constant-memory) mode and an allowed license is available (candidate: `rust_xlsxwriter`). If none passes the dependency policy, XLSX export slips and CSV ships alone. | Export, dependency policy |
+| A-28 | Settled: the core writes XLSX itself over the `zip` crate, because the candidate crate keeps rows in temporary files. See [export](specs/export.md#7-dependencies). | Export, dependency policy |
 | A-29 | Quick fit check defaults: sample 500 records per dataset, flag new fields present in at least 20 percent of sampled records, and refine once after full indexing. | Opening files, view schemas |
 | A-30 | Every export opens a Save As dialog that starts in the user's Downloads folder (owner preference), with a suggested name of `<source file> - <document type> - <page or table>` made safe for Windows file names. Saving inside a library folder needs one extra confirmation. | Export, principles |
-| A-31 | Documents that follow the FedRAMP JSON schemas carry a `$schema` value that names the published schema file, in a form a glob can match. Confirm against the published files before writing the match rules; otherwise fall back to structural matching. | Bundled schemas, detection |
-| A-32 | The published FedRAMP schema files may be redistributed unmodified inside an Apache-2.0 project. The schemas page does not state terms, so this must be confirmed with the publisher before the files are committed. If not confirmed, the pack ships views only and users add the schema files themselves. | Bundled schemas, licensing |
-| A-33 | The owner has stated that these schemas are not required for submissions. The plan therefore treats every check against them as informational and optional, and avoids any wording about what a program requires. | Bundled schemas, UI wording |
+| A-31 | **Corrected 2026-12-22.** Submission files cannot be relied on to set `$schema`. Files seen so far leave it out, and each still fits exactly one published schema. Structure is the main signal: the required top-level fields, with the right types. `$schema` is used when present (`https://fedramp.gov/schemas/` plus the file name, with or without `www.`) and is never required. | Bundled schemas, detection |
+| A-32 | Owner decision, 2026-11-20: these are suggested schemas published for industry use, and Foliolight references and includes unmodified copies pulled from the public GitHub repository. The repository declares no license and the website states no terms, so inclusion rests on that decision, with both sources cited. If a license is stated later, it is recorded and followed. | Bundled schemas, licensing |
+| A-33 | Owner decision, 2026-11-20: these schemas are not required, and the files are not sensitive. Every check against them is informational and optional, and the wording never says what a program requires. Foliolight will include other schemas that agencies publish publicly on the same terms. | Bundled schemas, UI wording |
 
 ## 17. Questions still needed from the project owner
 
@@ -597,7 +616,7 @@ These are not community questions; they are inputs only the project owner (or th
 1. **Trade organization and legal entity.** Which organization (if any) will hold the GitHub org ownership, the signing identity, a domain for contact addresses, and any trademark rights? This affects signing eligibility (A-03) and governance.
 2. **Contact channels.** What address or channel should receive Code of Conduct reports and security reports? GitHub private vulnerability reporting covers security, but conduct reports need a monitored address.
 3. **Update check default.** Confirm A-15 (off until opt-in) versus on by default.
-4. **MPL-2.0 dependencies.** Confirm A-04 (disallowed by default) or allow MPL-2.0 as file-level weak copyleft.
+4. **MPL-2.0 dependencies.** Decided 2026-12-22: only the five packages Tauri needs (A-04).
 5. **Logo.** Will there be a logo? The trademark policy covers it either way, but artwork needs its own license decision.
 6. **Beta audience.** Who are the first beta users (specific agencies, partner CSPs, the trade organization)? This sets the bar for signing and documentation at Phase 1.
 7. **Cross-platform appetite.** Is macOS or Linux support something partners would fund or staff, or community-only after 1.0?
@@ -605,4 +624,3 @@ These are not community questions; they are inputs only the project owner (or th
 9. **Comments author identity.** Confirm A-09 (free text, no Windows user name default).
 10. **Attachment handling.** Confirm A-20 (no automatic temp files for decoded attachments).
 11. **WebView2 fixed-version build.** That build bundles Microsoft's proprietary WebView2 runtime, which conflicts with the permissive-only dependency policy. Approve a documented exception, or drop that build and require Server administrators to install the WebView2 runtime (see [licensing-and-governance](community/licensing-and-governance.md#known-special-case-webview2-fixed-version-runtime)).
-12. **Bundled FedRAMP schemas: terms and naming.** Before the schema files are committed, confirm with the publisher that they may be redistributed unmodified in an Apache-2.0 project (A-32), and agree how "FedRAMP" may appear in the bundled pack's title and docs. The owner's original rule is no program marks in the product name or UI in a way that implies endorsement. The plan uses the name descriptively only, with a not-affiliated disclaimer, and no logos or styling (see [bundled-program-schemas](specs/bundled-program-schemas.md#7-names-marks-and-licensing)). Confirm that this is acceptable, or choose neutral wording such as "published program JSON schemas."

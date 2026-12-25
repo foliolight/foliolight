@@ -1,0 +1,67 @@
+{
+  "serviceIdentification": {
+    "fedRampPackageId": "EX-AEC-2026-001",
+    "ueiNumber": "EXAMP1234567",
+    "providerName": "Aster Example Cloud",
+    "serviceName": "Aster Example Cloud Core Service",
+    "serviceAcronym": "AEC",
+    "serviceDescription": "Aster Example Cloud Core Service is a synthetic cloud platform created for offline Foliolight testing.",
+    "certificationType": "20x",
+    "certificationPath": "Program",
+    "certificationClass": "B",
+    "website": "https://example.com/services/aec",
+    "logo": "https://example.com/assets/aec-logo.png"
+  },
+  "serviceProperties": "invalid",
+  "contactInformation": [
+    {
+      "contactType": "Security",
+      "contactName": "Avery Example-Chen",
+      "contactEmail": "avery.example-chen@example.com",
+      "contactPhone": "202-555-0100"
+    },
+    {
+      "contactType": "Sales",
+      "contactName": "Skyler Example-Santos",
+      "contactEmail": "skyler.example-santos@example.com",
+      "contactPhone": "202-555-0107"
+    }
+  ],
+  "assessor": {
+    "name": "Northwind Example Assessment Services",
+    "assessorID": "104200"
+  },
+  "advisors": [
+    {
+      "name": "Summit Example Advisory Group"
+    }
+  ],
+  "certifiedServices": [
+    {
+      "serviceName": "Aster Example Cloud Core API",
+      "serviceDescription": "Primary API plane for tenant workloads.",
+      "dateAvailable": "2025-06-01"
+    },
+    {
+      "serviceName": "Aster Example Cloud Audit Archive",
+      "serviceDescription": "Immutable audit log retention module.",
+      "dateAvailable": "2025-09-15"
+    }
+  ],
+  "thirdPartyInformationResources": {
+    "certified": [
+      {
+        "fedRampCertifiedThirdPartyInformationResource": "EX-INFRA-2025-010",
+        "useCase": "Underlying compute and object storage infrastructure."
+      }
+    ],
+    "nonCertified": [
+      {
+        "name": "Example Status Relay",
+        "provider": "Relay Example Tools",
+        "website": "https://relay.example.net",
+        "useCase": "Public uptime notice board without customer data."
+      }
+    ]
+  }
+}

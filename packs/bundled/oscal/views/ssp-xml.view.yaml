@@ -1,0 +1,292 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+# Written by tools/make-oscal-views.py. Do not edit by hand.
+apiVersion: foliolight/view-schema/v1
+kind: ViewSchema
+metadata:
+  id: builtin:oscal/ssp-xml
+  name: OSCAL System Security Plan (XML)
+  version: 1.0.0
+  description: The system, its components, and how each control is implemented.
+  license: Apache-2.0
+match:
+  formats: [xml]
+  all:
+    - oscal: { model: system-security-plan, versions: ">=1.0.0, <2.0.0" }
+display:
+  title: /system-security-plan/metadata/title
+  summary:
+    - { path: "/system-security-plan/system-characteristics/system-name", label: System }
+    - { path: "/system-security-plan/system-characteristics/status/@state", label: Status }
+    - { path: "/system-security-plan/system-characteristics/security-sensitivity-level", label: Sensitivity }
+    - { path: "/system-security-plan/metadata/version", label: Version }
+    - { path: "/system-security-plan/metadata/last-modified", label: Last changed, format: datetime }
+datasets:
+  - id: controls
+    label: Controls
+    source: "/system-security-plan/control-implementation/implemented-requirement"
+    key: control
+    fields:
+      control: { path: "@control-id", label: Control }
+      family: { path: "@control-id", label: Family, type: family }
+      status: { path: "**/implementation-status/@state", label: Implementation status, type: distinct }
+      property: { path: "prop[@name=implementation-status]/@value", label: Status property, type: distinct }
+      statements: { path: "statement", label: Statements, type: count }
+      implementation: { path: "**/by-component/description", label: Implementation }
+  - id: components
+    label: Components
+    source: "/system-security-plan/system-implementation/component"
+    key: title
+    fields:
+      title: { path: "title", label: Component }
+      type: { path: "@type", label: Type }
+      status: { path: "status/@state", label: Status }
+      description: { path: "description", label: Description }
+  - id: resources
+    label: Attachments
+    source: "/system-security-plan/back-matter/resource"
+    key: title
+    fields:
+      title: { path: "title", label: Title }
+      embedded: { path: "base64/@filename", label: Embedded file }
+      links: { path: "rlink", label: Linked files, type: count }
+      description: { path: "description", label: Description }
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: summary
+        label: Controls
+        layout: dashboard
+        dataset: controls
+        columns: 3
+        widgets:
+          - { type: tile, label: Controls }
+          - { type: tile, label: No status, note: Neither the components nor a property state one., ofTotal: true, filter: { all: [ { field: status, missing: true }, { field: property, missing: true } ] } }
+          - { type: tile, label: No implementation text, ofTotal: true, filter: { field: implementation, missing: true } }
+          - { type: bar, label: Implementation status, note: "As stated for the components. A control can have more than one.", groupBy: status, span: 2 }
+          - { type: bar, label: Status property, note: A property some tools add to each control., groupBy: property }
+          - { type: bar, label: Controls in each family, groupBy: family, span: 3 }
+  - id: system
+    label: System
+    sections:
+      - id: characteristics
+        label: System
+        source: "/system-security-plan/system-characteristics"
+        layout: fields
+        fields:
+          - { path: "system-name", label: Name }
+          - { path: "system-name-short", label: Short name }
+          - { path: "system-id", label: System ID }
+          - { path: "description", label: Description, format: markdown }
+          - { path: "status/@state", label: Status }
+          - { path: "date-authorized", label: Authorized, format: date }
+          - { path: "security-sensitivity-level", label: Sensitivity }
+          - { path: "security-impact-level/security-objective-confidentiality", label: Confidentiality impact }
+          - { path: "security-impact-level/security-objective-integrity", label: Integrity impact }
+          - { path: "security-impact-level/security-objective-availability", label: Availability impact }
+      - id: baseline
+        label: Baseline
+        source: "/system-security-plan/import-profile"
+        layout: fields
+        fields:
+          - { path: "@href", label: Profile, format: file-link }
+      - id: boundary
+        label: Authorization boundary
+        source: "/system-security-plan/system-characteristics/authorization-boundary"
+        layout: fields
+        fields:
+          - { path: "description", label: Description, format: markdown }
+          - { path: "diagram/caption", label: Diagrams }
+          - { path: "diagram/link/@href", label: Diagram files, format: file-link }
+      - id: network
+        label: Network architecture
+        source: "/system-security-plan/system-characteristics/network-architecture"
+        layout: fields
+        emptyText: This file does not describe the network.
+        fields:
+          - { path: "description", label: Description, format: markdown }
+          - { path: "diagram/caption", label: Diagrams }
+          - { path: "diagram/link/@href", label: Diagram files, format: file-link }
+      - id: data-flow
+        label: Data flow
+        source: "/system-security-plan/system-characteristics/data-flow"
+        layout: fields
+        emptyText: This file does not describe the data flow.
+        fields:
+          - { path: "description", label: Description, format: markdown }
+          - { path: "diagram/caption", label: Diagrams }
+          - { path: "diagram/link/@href", label: Diagram files, format: file-link }
+      - id: information-types
+        label: Information types
+        source: "/system-security-plan/system-characteristics/system-information/information-type"
+        layout: cards
+        emptyText: This file lists no information types.
+        fields:
+          - { path: "title", label: Type }
+          - { path: "description", label: Description, format: markdown }
+          - { path: "confidentiality-impact/base", label: Confidentiality }
+          - { path: "integrity-impact/base", label: Integrity }
+          - { path: "availability-impact/base", label: Availability }
+      - id: users
+        label: Users
+        source: "/system-security-plan/system-implementation/user"
+        layout: cards
+        emptyText: This file lists no users.
+        fields:
+          - { path: "title", label: User }
+          - { path: "description", label: Description, format: markdown }
+          - { path: "role-id", label: Roles, format: uuid-link }
+          - { path: "authorized-privilege/title", label: Privileges }
+  - id: components
+    label: Components
+    sections:
+      - id: components-table
+        label: Components
+        layout: table
+        dataset: components
+        emptyText: This file lists no components.
+        columns:
+          - { field: title }
+          - { field: type, width: narrow }
+          - { field: status, width: narrow }
+          - { field: description, width: wide }
+        filters: [ { field: type }, { field: status } ]
+        detail:
+          fields:
+            - { path: "title", label: Component }
+            - { path: "@type", label: Type }
+            - { path: "status/@state", label: Status }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "purpose", label: Purpose, format: markdown }
+            - { path: "responsible-role/@role-id", label: Responsible roles, format: uuid-link }
+            - { path: "protocol/name", label: Protocols }
+            - { path: "link/@href", label: Links, format: file-link }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: controls
+    label: Controls
+    sections:
+      - id: controls-table
+        label: Controls
+        layout: table
+        dataset: controls
+        emptyText: This file lists no controls.
+        columns:
+          - { field: control, format: control-id, width: narrow }
+          - { field: status, format: badge, badges: { implemented: success, partial: warning, planned: info, alternative: info, not-applicable: neutral } }
+          - { field: property, format: badge, badges: { implemented: success, partial: warning, planned: info, alternative: info, not-applicable: neutral } }
+          - { field: statements, format: number, width: narrow }
+          - { field: implementation, width: wide }
+        defaultSort: { field: control }
+        groupBy: family
+        filters: [ { field: status }, { field: property }, { field: family } ]
+        detail:
+          fields:
+            - { path: "**/implementation-status/@state", label: Implementation status }
+            - { path: "prop[@name=implementation-status]/@value", label: Status property }
+            - { path: "statement/@statement-id", label: Statements, format: code }
+            - { path: "**/by-component/description", label: Implementation, format: markdown }
+            - { path: "**/by-component/@component-uuid", label: Implemented by, format: uuid-link }
+            - { path: "responsible-role/@role-id", label: Responsible roles, format: uuid-link }
+            - { path: "**/set-parameter/value", label: Parameter values }
+            - { path: "link/@href", label: Links, format: file-link }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: people
+    label: People
+    sections:
+      - id: responsible
+        label: Responsible parties
+        source: "/system-security-plan/metadata/responsible-party"
+        layout: cards
+        emptyText: This file names no responsible parties.
+        fields:
+          - { path: "@role-id", label: Role, format: uuid-link }
+          - { path: "party-uuid", label: Party, format: uuid-link }
+      - id: parties
+        label: Parties
+        source: "/system-security-plan/metadata/party"
+        layout: cards
+        emptyText: This file names no parties.
+        fields:
+          - { path: "name", label: Name }
+          - { path: "@type", label: Type }
+          - { path: "email-address", label: Email }
+          - { path: "telephone-number", label: Phone }
+          - { path: "link/@href", label: Links, format: file-link }
+      - id: roles
+        label: Roles
+        source: "/system-security-plan/metadata/role"
+        layout: cards
+        collapsed: true
+        emptyText: This file names no roles.
+        fields:
+          - { path: "title", label: Role }
+          - { path: "@id", label: ID, format: code }
+          - { path: "description", label: Description, format: markdown }
+  - id: resources
+    label: Attachments
+    sections:
+      - id: resources-table
+        label: Attachments
+        layout: table
+        dataset: resources
+        emptyText: This file has no attachments.
+        columns:
+          - { field: title, width: wide }
+          - { field: embedded, label: Embedded file }
+          - { field: links, label: Linked files, format: number, width: narrow }
+          - { field: description, width: wide }
+        detail:
+          fields:
+            - { path: "title", label: Title }
+            - { path: "description", label: Description, format: markdown }
+            - { path: "base64", label: Embedded file, format: image }
+            - { path: "rlink/@href", label: Linked files, format: file-link }
+            - { path: "document-id", label: Document IDs }
+            - { path: "citation/text", label: Citation, format: markdown }
+            - { path: "remarks", label: Remarks, format: markdown }
+            - { path: "prop", label: Properties }
+            - { path: "@uuid", label: UUID, format: code }
+  - id: document
+    label: About this file
+    sections:
+      - id: about
+        label: About this file
+        source: "/system-security-plan/metadata"
+        layout: fields
+        fields:
+          - { path: "title", label: Title }
+          - { path: "version", label: Version }
+          - { path: "oscal-version", label: OSCAL version }
+          - { path: "last-modified", label: Last changed, format: datetime }
+          - { path: "published", label: Published, format: datetime }
+          - { path: "document-id", label: Document IDs }
+          - { path: "remarks", label: Remarks, format: markdown }
+      - id: properties
+        label: Properties
+        source: "/system-security-plan/metadata/prop"
+        layout: cards
+        emptyText: This file states no properties of its own.
+        fields:
+          - { path: "@name", label: Name }
+          - { path: "@value", label: Value }
+          - { path: "@ns", label: Defined by, format: url }
+      - id: revisions
+        label: Revisions
+        source: "/system-security-plan/metadata/revision"
+        layout: cards
+        emptyText: This file lists no earlier revisions.
+        fields:
+          - { path: "version", label: Version }
+          - { path: "title", label: Title }
+          - { path: "last-modified", label: Changed, format: datetime }
+          - { path: "remarks", label: Remarks, format: markdown }
+fit:
+  required:
+    - { path: /system-security-plan/metadata }
+    - { path: /system-security-plan/control-implementation }
+  expected: []

@@ -15,35 +15,33 @@ These wireframes are validated with a clickable prototype and reviewer sessions 
 
 ```
 +--------------------------------------------------------------------------------------+
-| [=] Foliolight  | Library: [Agency packages  v] | [Find in file...        ] | (o) [?] [*] |
+| [=] Foliolight  [Agency packages  v] [+]  [<] [>]                            [?] [*]   |
 +----------------------+---------------------------------------------+-----------------+
-| LIBRARY         [R]  | Aster Example Cloud > SSP > ssp-2026-10.json | DETAILS|COMMENTS|
-| [Filter CSPs...   ]  | Current | 12.4 MB      [ssp-2026-10 ..41ab] |                 |
-|                      | [Document] [Outline] [Source]   View as: [v]| (panel content) |
-| v Aster Example Cl.  |---------------------------------------------|                 |
-|   v SSP          (2) |                                             |                 |
-|     * ssp-2026-10    |              (viewer content)               |                 |
-|       ssp-2026-07    |                                             |                 |
-|   > SAP          (1) |                                             |                 |
-|   > SAR          (3) |                                             |                 |
-|   > POAM         (6) |                                             |                 |
-|   > Other        (4) |                                             |                 |
+| Library         [R]  | Agency packages / Aster Example Cloud / SSP | Details     [x] |
+| [Filter         ]    | ssp-2026-10.json  [# SHA-256 ending 41ab 9c03] [|] |          |
+| v Aster Example Cl.  | [Outline] [Source]        [Find in this file ] [^] [v] |      |
+|   v SSP              |---------------------------------------------| (panel content) |
+|     ssp-2026-10 Current                                            |                 |
+|     ssp-2026-07      |              (viewer content)               |                 |
+|   > SAP              |                                             |                 |
+|   > SAR              |                                             |                 |
 | > Brightwater Exam.  |                                             |                 |
-| > Cobalt Example S.  |                                             |                 |
 +----------------------+---------------------------------------------+-----------------+
-| JSON | OSCAL SSP 1.1.2 | View: builtin:oscal/ssp | Indexed | 2 comments (1 changed)  |
+| JSON | 12.4 MB | Read to the end                                                     |
 +--------------------------------------------------------------------------------------+
- Legend: [R] refresh  (o) update status icon  [?] help  [*] settings  * current version
-         [ssp-2026-10 ..41ab] file identity badge (file name and end of SHA-256), see Section 4A
+ [=] show or hide the library  [+] add a library  [<] [>] back and forward
+ [R] refresh  [?] help  [*] settings  [|] show or hide details
 ```
+
+One file is open at a time. Back and Forward return to files opened earlier, so there are no tabs for files. Find sits beside the view tabs because it searches the open file. The Document tab appears first when the file has a view, and the update indicator appears in the toolbar when update checks exist.
 
 Regions (each is an ARIA landmark):
 
 | Region | Landmark | Content |
 | --- | --- | --- |
-| Toolbar | `banner` | Library switcher, find, update status, help, settings |
+| Toolbar | `banner` | Library switcher, back and forward, update status, help, settings |
 | Library | `navigation` named "Library" | CSP and document tree |
-| Viewer | `main` | Breadcrumb, file header, view tabs, content |
+| Viewer | `main` | Breadcrumb, file header, view tabs, find, content |
 | Side panel | `complementary` named "Details and comments" | Details or Comments tab |
 | Status bar | `contentinfo` | Format, model, schema, indexing state, comment summary |
 
@@ -54,7 +52,6 @@ Panels are resizable with the mouse and with keyboard (focus the splitter, then 
 ```
 LIBRARY                                      [R]
 [Filter CSPs and files...                     ]
-Sort: [Name v]   Show: [x] Older versions  [ ] Unmapped
 
 v Aster Example Cloud                    3 types
   v SSP                                  2 files
@@ -65,7 +62,7 @@ v Aster Example Cloud                    3 types
   > POAM                                 6 files
 v Brightwater Example Hosting           mapped by rules
   > SSP  (from "01 - System Security Plan")
-  > Unmapped: "Misc 2"                   [map...]
+  > Misc 2                        Type not known
 v Cobalt Example Systems
   v POAM
     ! poam-full.xml       XML    610 MB  2026-09-30   [over size limit]
@@ -73,80 +70,100 @@ v Cobalt Example Systems
     ~ poam-2026-08.yaml   YAML    2 MB   cloud-only
 ```
 
-- Rows show only listing metadata. Nothing is parsed until the user opens a file.
+- Rows show only listing metadata. Listing never reads file contents. New systems are the exception: their files are checked in the background and shown in the [Review files screen](opening-files.md#3a-reviewing-a-new-systems-files).
 - Version ordering marked "estimated" when the strategy fell back (see [library-convention](library-convention.md#5-version-and-current-file-rules)).
-- Context menu (also Shift+F10): Open, Open in new tab, Pin as current, Show in Explorer, Copy path, Copy SHA-256, Map folder to type, Choose view for this folder.
+- Context menu (also Shift+F10): Open, Pin as the current version, Show in File Explorer, Copy path, Set what this folder holds. A view for a folder is chosen from the view list of an open file.
+- A `.zip` file opens like a folder. See [archives](library-convention.md#4a-archives).
+- A supporting file opens beside the library: a picture is shown, a Markdown file is drawn as headings, lists and tables (no HTML, no pictures, no live links; the first 512 KB), and anything else is offered to another application.
 - When the files in a folder are ordered by the date inside each file and that disagrees with the dates on disk, the folder shows a small note explaining which order is used.
 - Status markers (`*`, `!`, `@`, `~`) always come with text, so meaning never depends on a symbol or color alone.
+
+### Review files
+
+Shown in the main area for new systems ([opening-files Section 3A](opening-files.md#3a-reviewing-a-new-systems-files)). It opens by itself when a library is added. Later it opens from a quiet notice above the library tree ("New system found. Review its files"), which appears after a refresh or when a library is switched to.
+
+- A heading, the number of files in each status, a progress bar with **Cancel** while checking runs, **Confirm** for every matching file, **Skip the rest**, and **Open library now**.
+- One row per group of files: status icon and words, the folder and file names, then the view and what differs. Each row can be decided on its own: **Use this view**, **Change view** or **Choose a view**, **Open a file**, or **Skip**. When nothing is left to decide, **Done** closes the screen.
+- Rows that match come first, then those that look like a format, then the unrecognized ones.
+- In narrow panes each row stacks into one column. Nothing scrolls sideways.
 
 ## 4. File viewer
 
 ### Document view (schema-driven)
 
 ```
-Aster Example Cloud > SSP > ssp-2026-10.json
-[Document] [Outline] [Source]                         View as: [builtin:oscal/ssp v]
-Jump to: [Overview] [Parties] [Components] [Controls] [Back matter]
+Aster Example Cloud / SSP / ssp-2026-10.json            [# SHA-256 ending 41ab 9c03]
+[Document] [Outline] [Source]                           [Find in this file        ]
+View [OSCAL System Security Plan v] [... Options]  [Structure: no differences] [Compare...]
 -------------------------------------------------------------------------------
-v System overview
+System overview
     System name     Aster Example Cloud Platform
     Sensitivity     Moderate
-    Description     The platform provides ...                     [more]
+    Description     The platform provides ...
 
-v Control implementations (325)                 [Chart: by status]
-  Filter: Family [All v]  Status [All v]  Text [            ]   Group by: [Family v]
-  +----------+-------------+------------+--------------------------------+
-  | Control  | Status      | Statements | Notes                          |
-  +----------+-------------+------------+--------------------------------+
-  | AC-1     | Implemented | 2          |                                |
-  | AC-2     | Partial     | 5          | 2 comments (1 content changed) |
-  | AC-2(1)  | Planned     | 1          |                                |
-  +----------+-------------+------------+--------------------------------+
-  Rows 1 to 50 of 325                          [Export...]    [Load more]
+Control implementations
+  [Search these records ] [Filters]                        325 records  [Export...]
+  +----------+-------------+------------+
+  | Control  | Status      | Statements |
+  +----------+-------------+------------+
+  | Access control                  40 records
+  | AC-1     | Implemented | 2          |
+  | AC-2     | Partial     | 5          |
+  +----------+-------------+------------+
+  Showing 1 to 100 of 325                          [Load more]  [Show all 325]
 
-> Back matter (12 resources)
-    boundary-diagram  image/png  (inline preview)
-    policy-document   ./attachments/policy.pdf   [Open in default app...]
-    vendor-site       https://example.com        [Copy link]
+> Back matter
 ```
+
+- **View** lists **None**, the views made for this kind of file, and then the others. Under **Options**, **Use for this folder** saves the choice, **Stop using for this folder** removes it, and **Change this view** opens the builder. A file opened on its own has no folder to save a view for.
+- [Views that come with the package](schema-pack.md#5a-packs-that-come-with-a-package) are listed first, under **Suggested by the provider**, and offered in a notice. While one that is not signed is shown, **From the package, not signed** stands beside **View**. It cannot be saved for the folder or changed, so **Build a view** stands in place of **Options**.
+- A CSV file without a view opens as a **Plain table** of all its columns, with the headings, order and text of the file, and **View** lists it under None. It is not saved for a folder. The first 500 rows decide what kind of value a column holds. A later value of another kind is shown as it is and marked "Not in the expected form".
+- A view can split a file into pages, shown as tabs inside the Document view, and can mark a section as closed to start with.
+- A table has a search box, a **Filters** button that opens one list of values per filter, a count, and **Export...**. Column headings sort: first to last, last to first, then as in the file. A table can group its rows under headings with a count.
+- Selecting a row shows the whole record in the Details panel, with **Open larger**, **Show in outline** and **Show in source**. The arrow keys move from row to row.
+- **Open larger** shows the record in a window inside the app that fills most of it. Fields stand side by side, and long ones take the full width. The comments are below it, with the same choice of this record, the whole document or all as in the side panel, and can be written, changed and settled there. The record and the comments scroll separately, so the record can be read while writing. What was being written in the side panel goes along, and back again when the window closes. Esc closes it, and focus returns to **Open larger**.
+- Long tables are read 100 rows at a time, with **Load more**. **Show all** is offered below 5,000 rows. While records are being read, the table says how many it has read.
+- **Find in this file** searches the file, and each match is shown in the tab that is open. In Document, the view turns to the page, section, row or value that holds the match, marks it and brings it into sight. The keyboard stays in the search box.
+  - A row further down a long table is shown with its own 100 rows, and **Show earlier**, **Go to the first** and **Load more** lead to the others.
+  - A match that is only in the details of a record opens them in the Details panel. Where that panel would cover the view, **Show details** is offered instead.
+  - A record that the filters or the search of its table leave out is not shown at once. A notice says so, with **Show this record**, which lifts them, and **Show in outline**.
+  - A match in a part of the file the view leaves out is named as such, with **Show in outline**. The row or section it belongs to is marked, if there is one.
+  - When several places show the match, the open page comes first, and then the order of the pages. Charts and counts are not places.
+- A value that a view marks as an identifier or a file link can be followed. An embedded picture is shown within limits, and other embedded files are named with their type and size.
 
 ### Dashboard page (schema-driven)
 
-Pages defined by the view schema appear as tabs inside the Document view. Example: a vulnerability report with the example dashboard pack.
+A vulnerability report with the bundled FedRAMP views:
 
 ```
 Cobalt Example Systems > VulnReports > vuln-2026-10.json
-[Document] [Outline] [Source]          View as: [example-publisher/vuln-report-dashboard v]
-Pages: [Overview] [Open findings] [Accepted and false positive] [All findings]
+[Document] [Outline] [Source]          View [FedRAMP Vulnerability Detail Report v]
+[Overview] [Open] [Accepted] [All]
 -------------------------------------------------------------------------------------
-Filters: (none)                                              [Edit charts] [Show all as tables]
+                                                             [Show all as tables]
 +-------------------+ +-------------------+ +-------------------+
-| Total findings    | | Open              | | Overdue (!)       |
-|   1,284           | |   412  (32%)      | |   37              |
+| Total findings    | | Open              | | (!) Overdue       |
+|   1,284           | |  412  32% of 1,284| |   37              |
 +-------------------+ +-------------------+ +-------------------+
-Findings by disposition                    Open findings by exposure class
+Findings by disposition      [table][export]  Open findings by exposure  [table][export]
 Open            ######################  412   IRV+LEV       ######        58
 Accepted        ##############          268   NIRV+LEV      ##########   121
 False positive  ######                  104   NLEV          ############ 226
-Fixed           ####################### 500   Unclassified  #              7
-                         [Show as table]                           [Show as table]
-Open findings by impact rating, stacked by exposure class
-N5  ##=                 9      Legend: # IRV+LEV  = NIRV+LEV  . NLEV
-N4  ###===....         31
-N3  ####======.......  88                                         [Show as table]
+Fixed           ####################### 500   Not stated    #              7
 ```
 
-- Selecting "IRV+LEV" opens the **Open findings** page filtered to that class. The filter shows as a chip ("Exposure class: IRV+LEV  x") that can be removed by keyboard.
-- **Edit charts** opens the dashboard editor from the schema builder for this page, with live preview. Changes save to the user's copy of the schema for this document type.
-- **Chart this column** is available in every table column's header menu.
-- Charts that need fields this file does not have show "No data for this chart in this file."
-- Every chart menu has **Export chart data**, and every drill-down table has **Export...**, which writes exactly what is on screen to CSV or Excel (see [export](export.md)).
+- Every tile, bar, slice, and number in a chart table can be selected. It opens the page that lists those records, filtered to match. Each filter shows as a chip with its own remove button, and **Show all records** clears them. On a tab that lists only some records, the button is **Clear filters** and returns to those.
+- **Show all as tables** turns every chart into a table, and the choice is remembered. Each chart also has its own button to switch, and an **Export** button that writes the numbers shown (see [export](export.md)). Ctrl+Shift+E exports the table or chart that has the focus.
+- A chart whose field the file does not have says "Not stated in any of N records".
+- Charts are edited in the [view builder](#5-schema-builder).
+- **Chart** above a table counts its records by one column, chosen under **Chart this column**, without changing the view. It follows the filters and the search of the table. Dates are counted by month, or by quarter or year when there are many. With more than 20 values, the most common are shown and the rest are put together as "N other values". Records without a value keep their own bar. Selecting a bar narrows the table to its records, and the other bars stay.
 
 Chart accessibility:
 
-- Each chart is an SVG with `role="img"` and an accessible name and summary (for example, "Bar chart, open findings by exposure class, 4 categories, largest NLEV 226"), followed by a focusable list of its bars. Each bar announces its label, value, and percentage, and Enter drills down.
-- "Show as table" is always available and remembered per user.
-- Patterns or direct labels accompany colors; the palette is safe for color-vision deficiencies and adapts to Windows high contrast themes.
+- Nothing is shown only as a picture. Bars and columns are lists of buttons with their label and value as text. A donut's drawing is hidden from screen readers, and its legend is the list of buttons. Each slice carries the same pattern as its legend entry, and what is missing is drawn as an outline.
+- Every number is text, and parts of a stacked bar have an accessible name with their group, value, and record count.
+- "Show as table" is always available.
+- Colors are never the only signal: bars and legends carry their names, and the palette works with color-vision deficiencies and Windows high contrast themes.
 
 ### Outline view (any structured file)
 
@@ -168,7 +185,7 @@ Path: /system-security-plan/control-implementation/implemented-requirements/1  [
 
 ### Source view
 
-Read-only text with line numbers and syntax highlighting, paged by visible window. Go to line (Ctrl+G). Selection of a line range can start a line-range comment.
+Read-only text with line numbers and syntax highlighting, paged by visible window. Go to line (Ctrl+G). A comment is about the item selected in the outline or in a table, not about a range of lines, so that it can be found in the next version.
 
 ### Large-file states
 
@@ -182,9 +199,9 @@ Progress is announced through a polite live region at 25 percent steps, not ever
 
 ### 4A. File identity badge and hash check
 
-The top-right corner of the viewer header always shows which exact file is open: the file name (shortened in the middle if needed) and the **last 8 characters of its SHA-256 hash**. This answers "which version am I looking at?" at a glance and makes it quick to compare with a hash list from the CSP ([issue #4](https://github.com/foliolight/foliolight/issues/4)).
+The top-right corner of the viewer header always shows which exact file is open: the file name as the heading, and beside it the **last 8 characters of its SHA-256 hash**, in two groups of four. This answers "which version am I looking at?" at a glance and makes it quick to compare with a hash list from the CSP ([issue #4](https://github.com/foliolight/foliolight/issues/4)).
 
-- The hash is computed on the background worker during the same read that indexes the file, so it adds almost no cost. Until it is ready, the badge reads `ssp-2026-10 ..computing`.
+- The hash is computed in the background right after the file is indexed, so it never delays reading. Until it is ready, the badge reads "being worked out".
 - The accessible name is the full sentence: "Open file ssp-2026-10.json, SHA-256 ending 41ab 9c03. Select to check the hash."
 
 Selecting the badge (or pressing Ctrl+Shift+H) opens a small popover, not a blocking dialog:
@@ -219,6 +236,22 @@ Behavior:
 
 Whether the folder's view fits this file, suggested views for a new kind of file, and plain-language error panels are specified in [opening-files](opening-files.md). They appear as a notice region between the view tabs and the content, never as blocking dialogs.
 
+### 4C. Comparing two files
+
+**Compare...** in the bar above the view puts the open file next to another one. It replaces the view until it is closed.
+
+- **The other file** is the version before this one, or the one after it when this is the oldest. Another file of the folder can be picked from a list, and any other file with **Choose another file...**. A file in the cloud is downloaded only after someone agrees.
+- **What is compared** is one list of records of the view at a time, or **The rest of the file**, which is everything in no list. Without a view the whole file is compared. The rest of the file, or the whole of it, can be compared up to 64 MB. Lists of records have no such limit.
+- **Records are matched by the key field of the view.** Records that share a key are matched by content and then by order. Records without a key are matched by content alone, so a changed one is listed once for each file. The screen says how many of each there are.
+- **Every field counts,** also those that the view does not show. The order of fields does not. A list in another order is a difference, and is described as such.
+- Results are named after the files: "Only in this file" and "Only in report-2026-08.json". Nothing is called added or removed, because Foliolight does not decide which file came first.
+- Choosing a record shows each field that differs, with both values side by side. The words that differ are underlined as well as colored. Text that differs only in its formatting, such as bold or a link, says so.
+- **Leave out UUIDs** ignores identifiers that some tools make anew each time they write a file.
+- **Show in outline** opens the record in the outline. **Back to the comparison** returns to the same place.
+- JSON and YAML can be compared with each other. Other formats only with their own kind.
+
+The comparison is not saved or exported. It says what differs, and never whether a change is right.
+
 ## 5. Schema builder
 
 A guided, five-step flow with a live preview. Every step is a normal page, not a modal, so screen reader users can move freely.
@@ -250,44 +283,97 @@ STRUCTURE (inferred)                      | PREVIEW
 
 Sensible defaults: if the user clicks Next through every step, the result is still a usable view.
 
+As built:
+
+- The builder takes the place of the document. The library and the ways to other files are hidden until it is closed, so a click cannot throw away work. Closing with changes asks first. Undo and redo cover every change.
+- The sample is the open file. The first step offers a draft from the file, a copy of a view made for it, or any other view. One's own view is changed in place.
+- Changes show in the preview after a short pause. While a view has a mistake, the last good preview stays, and the mistake is named with the labels on screen.
+- With little room, or large text, the preview and the editing side take turns.
+- What the editor cannot show, such as a rule with "any" or "not", is kept as it is and can be changed in the file.
+- Comments use the key of a table to know its records, so there is nothing to choose for them here.
+- **Links to other files** says which field leads to which kind of document, what its values name there, and which version to open.
+- Not built: typing a new match or fit rule. Rules the draft found can be taken away.
+- Views made on this computer are listed in Settings, where they can be deleted.
+
+## 5A. View packs
+
+Settings, **Manage view packs…** opens one dialog with everything about packs (see [schema-pack](schema-pack.md)):
+
+- **Part of Foliolight**: the bundled packs, each with what it is and is not, and a checkbox to turn it off.
+- **From others**: each pack with its publisher, its views, who vouches for it, the notes of the publisher, and why it is not in use if it is not. A pack that was changed or has mistakes is listed with its folder and the first reason.
+- **Shared folders** that are looked in for packs.
+- **Add a pack from a folder…** shows the pack first and asks before copying it. For a pack nothing vouches for the button says **Install anyway**, and focus starts on the name of the pack, not on that button.
+
+Trust is always an icon and words: "Verified: Example Publisher", "Approved by its hash", "Not signed. Nothing shows who made it". Keys are added and withdrawn on the command line only, because adding one is a decision for later packs too.
+
 ## 6. Comments panel
 
+The side panel has two tabs, **Details** and **Comments (N)**. The [comments store](comments-store.md) says where comments are kept and how they are found again.
+
 ```
-DETAILS | COMMENTS (5)                                [+ Add comment]
-Filter: [Open v] [All severities v]      Export: [Markdown] [CSV] [JSON]
+Details | Comments (5)                                            [x]
+[+ Add comment] [Export...]
+[This item (1)] [Whole document (1)] [*All (5)*]  Status [Any v]
 -----------------------------------------------------------------------
-On this item: AC-2
-  [Open] [Moderate]  J. Reviewer  2026-08-03
+On AC-2
+  AC-2
+  [Open] [Moderate severity]  J. Reviewer, 2026-08-03
   Clarify the frequency of privileged account reviews.
-  ! Content changed since this comment (ssp-2026-07 -> ssp-2026-10)
-    Then: "Account management is implemented through the central..."
-    [Confirm still applies] [Resolve] [Edit]
+  ! The content changed since this comment, last checked in ssp-2026-07.json.
+    Then  ...reviewed every quarter
+    Now   ...reviewed every year
+  [Go to] [Still applies] [Resolve] [Edit] [Delete...]
 
-In this file (3)
-  AC-6(9)   [Open]      Logging scope unclear                 [Go to]
-  CM-8      [Resolved]  Inventory matches attachment          [Go to]
-  File      [Info]      Overall: well organized               
+Elsewhere in this file
+  Whole document
+  [Information]  J. Reviewer, 2026-08-03
+  Well organized.
 
-Orphaned (1)
-  SC-7(4)   [Open]  "Boundary protection for ..." not found in this version
-            [Re-anchor...] [Make file-level] [Resolve] [Delete]
+Not found in this version
+  SC-7
+  [Open]  J. Reviewer, 2026-08-03
+  ! This is not in the open version. Last seen in ssp-2026-07.json.
+  [Resolve] [Edit] [Attach elsewhere...] [Delete...]
 -----------------------------------------------------------------------
-Comments are saved in this folder (.foliolight-comments.yaml).  [Learn more]
+Comments are kept in the folder SSP, in .foliolight-comments.yaml.
+Anyone who can read the folder can read them.
 ```
 
-Read-only folder state:
+- **Add comment** (Ctrl+Alt+M) is about what is selected in the outline or in a table, or about the whole document. The first time in a library, the notice about who can read comments comes first. The first comment also asks for a name, which can be left out.
+- Three buttons choose which comments are listed, and each says how many it leads to with the chosen status:
+  - **This record** (**This item** in the outline): those on what is selected or on anything inside it. This is the choice at first. It is not offered while nothing is selected.
+  - **Whole document**: only those about the document as a whole. The **Add comment** button then begins one about the whole document. The shortcut is always about what is selected.
+  - **All**: both kinds, and those not found in this version.
+- The choice stays while the file is open, and is the same in the large window. After a new comment is saved, the list turns to where it is if it would not be shown.
+- "Then" and "Now" begin just before the first difference.
+- **Attach elsewhere** waits until another row is selected, and then offers **Attach here** or **Attach to the whole document**. In the large window, **Attach here** is the record in front. When the window closes first, the side panel shows the comments, so that another row can be selected.
+- What is being written is kept while another file is looked at, until Foliolight closes.
+- When someone else changed the same comment, both versions show, with **Keep mine** and **Keep theirs**.
+- The outline shows how many comments a row has. A closed row counts those inside it. The status bar shows how many there are, and how many changed or were not found.
+- Tables do not mark rows that have comments. Selecting a row shows its comments in the panel.
+- **Export** saves comments of the document, the system or the library as text, a table or JSON.
+
+When the folder cannot be written to, the panel says so in a notice with what to ask for, and shows existing comments without buttons that change them:
 
 ```
-COMMENTS
-Commenting is turned off for this folder because Foliolight cannot write here.
-Reason: Access denied on \\fileserver\ato\Packages\Aster Example Cloud\SSP
-Ask your administrator for write access to this folder, or copy the package
-to a folder you can write to. Existing comments (if any) are shown read-only.
+! Comments are turned off for this folder
+  Foliolight does not have permission to write in this folder.
+  Ask the person who manages the folder for write access, or copy the
+  documents to a folder you can write to.
+  [Try again]
 ```
 
-## 7. Update status indicator
+## 7. Updates
 
-A small icon in the toolbar. Its tooltip is also its accessible name, so screen readers hear the same text. Clicking opens a small popover, never a blocking dialog.
+What is built:
+
+- The first time, a notice above the document asks **Check for new versions of Foliolight?**, with **Check once a day** and **Do not check**. It blocks nothing, stays until it is answered, and does not come back. It is not shown when a policy decides.
+- When there is a newer version, a notice names it, with **Open the download page** (in the browser) and **Remind me later** (until the next start).
+- **Settings** has the switch, what the last check found and when, and **Check now**. A check that fails is said only there.
+
+### Planned: a status indicator
+
+It comes with **Download and verify**, which needs a release key. A small icon in the toolbar. Its tooltip is also its accessible name, so screen readers hear the same text. Clicking opens a small popover, never a blocking dialog.
 
 | State | Icon (shape) | Tooltip and accessible name |
 | --- | --- | --- |
@@ -324,7 +410,7 @@ Released 2026-11-10. Release notes: [Copy link]
 | \* (numpad) | Expand all siblings (tree pattern) |
 | Enter | Open item or activate |
 | Shift+F10 or Menu key | Context menu |
-| Ctrl+Alt+M | Add comment on the focused item |
+| Ctrl+Alt+M | Add a comment on the selected item |
 | Ctrl+G | Go to line (Source) or go to ID (Document, Outline) |
 | Ctrl+Shift+H | Open the file identity and hash check popover |
 | Ctrl+Shift+E | Export the focused table or chart data |

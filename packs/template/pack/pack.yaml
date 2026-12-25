@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: foliolight/schema-pack/v1
+kind: SchemaPack
+metadata:
+  # publisher/name. Small letters, digits and dashes.
+  id: example-provider/scan-views
+  name: Example scan views
+  version: 1.0.0
+  description: A view for an invented scan report.
+  license: Apache-2.0
+  publisher:
+    name: Example Provider
+    url: https://example.com
+requires:
+  foliolight: ">=0.1.0, <2.0.0"
+  viewSchemaApi: foliolight/view-schema/v1
+schemas:
+  - path: schemas/scan-report.view.yaml

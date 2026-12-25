@@ -1,0 +1,24 @@
+{
+  "$schema": "https://fedramp.gov/schemas/fedramp-advisor-information-schema-2027-01-15.json",
+  "advisorName": "Summit Example Advisory Group",
+  "logo": "https://example.org/assets/summit-advisor-logo.svg",
+  "a2laId": "EX-ADV-0001",
+  "serviceDescription": "Synthetic advisory organization assisting cloud providers with package readiness.",
+  "contactInformation": {
+    "pointOfContactName": "Harper Example-Alvarez",
+    "jobTitle": "Risk Advisor",
+    "email": "harper.example-alvarez@example.org",
+    "phone": "202-555-0109",
+    "companyWebsite": "https://example.org/advisory"
+  },
+  "servicesOffered": [
+    {
+      "serviceName": "Readiness Advisory",
+      "serviceDescription": "Gap analysis and architecture review prior to assessment."
+    },
+    {
+      "serviceName": "Continuous Monitoring Advisory",
+      "serviceDescription": "Automation design for monthly reporting workflows."
+    }
+  ]
+}

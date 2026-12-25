@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: The Foliolight Contributors
+# SPDX-License-Identifier: Apache-2.0
+model: assessment-results
+name: Assessment Results
+description: What an assessment found, with its risks and observations.
+base: /ROOT/results/*
+summary:
+    - { path: /ROOT/import-ap/href, label: Assessment plan, format: file-link }
+fit: /ROOT/results
+datasets:
+  FINDINGS
+  - id: reviewed
+    label: Controls reviewed
+    source: /ROOT/results/*/reviewed-controls/control-selections/*/include-controls/*
+    key: control
+    fields:
+      control: { path: control-id, label: Control }
+      family: { path: control-id, label: Family, type: family }
+pages:
+  - id: overview
+    label: Overview
+    sections:
+      - id: findings-summary
+        label: Findings
+        layout: dashboard
+        dataset: findings
+        columns: 3
+        widgets:
+          - { type: tile, label: Findings }
+          - { type: bar, label: State, note: As stated in the file., groupBy: state, order: [not-satisfied, satisfied], span: 2 }
+      - id: risks-summary
+        label: Risks
+        layout: dashboard
+        dataset: risks
+        columns: 3
+        widgets:
+          - { type: tile, label: Risks }
+          - { type: bar, label: Risk status, note: As stated in the file., groupBy: status, span: 2 }
+      - id: results
+        label: Results
+        source: /ROOT/results/*
+        layout: cards
+        fields:
+          - { path: title, label: Result }
+          - { path: description, label: Description, format: markdown }
+          - { path: start, label: Started, format: datetime }
+          - { path: end, label: Ended, format: datetime }
+  FINDINGS
+  - id: reviewed
+    label: Controls reviewed
+    sections:
+      - id: reviewed-table
+        label: Controls reviewed
+        layout: table
+        dataset: reviewed
+        emptyText: This file does not list controls one by one.
+        columns:
+          - { field: control, format: control-id }
+          - { field: family }
+        defaultSort: { field: control }
+        filters: [ { field: family } ]
